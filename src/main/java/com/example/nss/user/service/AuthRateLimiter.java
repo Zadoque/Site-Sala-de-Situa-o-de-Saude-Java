@@ -14,6 +14,7 @@ import java.util.List;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -37,7 +38,16 @@ public class AuthRateLimiter implements AutoCloseable {
   private final long windowMillis;
   private final int globalPerMinute;
   private final int ipPerMinute;
+  private final int postalCodeMaximum;
 
+  public AuthRateLimiter(String url, String secret, int loginMaximum, int resetMaximum,
+      long windowSeconds, int globalPerMinute, int ipPerMinute, long timeoutMillis,
+      MeterRegistry metrics) {
+    this(url, secret, loginMaximum, resetMaximum, windowSeconds, globalPerMinute, ipPerMinute,
+        30, timeoutMillis, metrics);
+  }
+
+  @Autowired
   public AuthRateLimiter(
       @Value("${api.auth.rate-limit.redis-url}") String url,
       @Value("${api.auth.rate-limit.key-secret}") String secret,
@@ -46,6 +56,7 @@ public class AuthRateLimiter implements AutoCloseable {
       @Value("${api.auth.rate-limit.window-seconds:900}") long windowSeconds,
       @Value("${api.auth.rate-limit.global-per-minute:6000}") int globalPerMinute,
       @Value("${api.auth.rate-limit.ip-per-minute:60}") int ipPerMinute,
+      @Value("${api.auth.rate-limit.postal-code-per-minute:30}") int postalCodeMaximum,
       @Value("${api.auth.rate-limit.redis-timeout-ms:200}") long timeoutMillis,
       MeterRegistry metrics) {
     if (loginMaximum < 1
@@ -53,6 +64,7 @@ public class AuthRateLimiter implements AutoCloseable {
         || windowSeconds < 1
         || globalPerMinute < 1
         || ipPerMinute < 1
+        || postalCodeMaximum < 1
         || timeoutMillis < 1
         || secret.isBlank()) {
       throw new IllegalArgumentException("Parâmetros inválidos para o rate limiter");
@@ -65,6 +77,7 @@ public class AuthRateLimiter implements AutoCloseable {
     this.windowMillis = Math.multiplyExact(windowSeconds, 1000);
     this.globalPerMinute = globalPerMinute;
     this.ipPerMinute = ipPerMinute;
+    this.postalCodeMaximum = postalCodeMaximum;
     this.metrics = metrics;
   }
 
@@ -74,6 +87,10 @@ public class AuthRateLimiter implements AutoCloseable {
 
   public void registerPasswordResetRequest(String email) {
     admit("password-reset", email, resetMaximum);
+  }
+
+  public void registerAccessRequestResend(String protocol) {
+    admit("access-request-resend", protocol, resetMaximum);
   }
 
   public void registerRefreshAttempt() {
@@ -86,6 +103,10 @@ public class AuthRateLimiter implements AutoCloseable {
 
   public void registerFirstAccessAttempt() {
     admit("first-access", null, 0);
+  }
+
+  public void registerPostalCodeAttempt(String account) {
+    admit("postal-code", account, postalCodeMaximum);
   }
 
   private void admit(String route, String account, int maximum) {

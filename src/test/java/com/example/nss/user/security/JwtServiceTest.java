@@ -43,6 +43,26 @@ class JwtServiceTest {
     assertThrows(IllegalStateException.class, () -> new JwtService("not-a-base64-secret", 60_000));
   }
 
+  @Test
+  void validatesStepUpProofOnlyForItsUser() {
+    String proof = jwt.generateStepUpProof(entity(42L));
+
+    assertTrue(jwt.isStepUpProofValid(proof, 42L));
+    assertFalse(jwt.isStepUpProofValid(proof, 43L));
+  }
+
+  @Test
+  void jwtRevisionUsesAuthorizationVersionWhenPresent() {
+    User entity = entity(42L);
+    entity.setAccountVersion(3L);
+    entity.setAuthorizationVersion(9L);
+
+    String token = jwt.generateToken(entity);
+    assertEquals(9L, VersionedUserDetails.revision(entity));
+    assertTrue(jwt.hasAccountRevision(token, 9L));
+    assertFalse(jwt.hasAccountRevision(token, 3L));
+  }
+
   private User entity(long id) {
     User user = new User();
     user.setAccountVersion(0L);

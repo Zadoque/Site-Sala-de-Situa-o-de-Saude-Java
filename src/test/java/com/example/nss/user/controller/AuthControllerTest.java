@@ -13,6 +13,7 @@ import com.example.nss.user.dto.request.LoginRequest;
 import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.service.AuthRateLimiter;
 import com.example.nss.user.service.FirstAccessService;
 import com.example.nss.user.service.RefreshSessionService;
@@ -41,6 +42,7 @@ class AuthControllerTest {
   @Mock UserService userService;
   @Mock AuthenticationManager authenticationManager;
   @Mock UserDetailsService userDetailsService;
+  @Mock CustomUserDetailsService roleUserDetailsService;
   @Mock JwtService jwtService;
   @Mock FirstAccessService firstAccessService;
   @Mock RefreshSessionService refreshSessions;
@@ -138,6 +140,7 @@ class AuthControllerTest {
     when(request.getCookies()).thenReturn(new Cookie[] {new Cookie("nss_refresh", "old-token")});
     when(refreshSessions.rotateWithToken("old-token"))
         .thenReturn(new RefreshSessionService.Rotation(user, "new-token"));
+    when(roleUserDetailsService.loadUserById(7L)).thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
     when(jwtService.generateToken(user)).thenReturn("new-access");
     when(userMapper.toResponse(user))
         .thenReturn(new UserResponse(null, "Ana", "ana@example.com", true));

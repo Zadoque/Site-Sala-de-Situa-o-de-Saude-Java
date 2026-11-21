@@ -10,13 +10,17 @@ import com.example.nss.analytics.entity.AnalyticsResult;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.entity.MetadataResult;
 import com.example.nss.analytics.service.EpidemiologyService;
+import com.example.nss.shared.service.GrantScopeAuthorization;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.Authentication;
 
 class EpidemiologyControllerTest {
   private final EpidemiologyService service = mock(EpidemiologyService.class);
+  private final GrantScopeAuthorization grantScope = mock(GrantScopeAuthorization.class);
+  private final Authentication authentication = mock(Authentication.class);
   private final EpidemiologyController controller =
-      new EpidemiologyController(service, new AnalyticsMapper());
+      new EpidemiologyController(service, new AnalyticsMapper(), grantScope);
   private final EpidemiologyController.FilterRequest request =
       new EpidemiologyController.FilterRequest(
           "DENG", 2024, 3, "F", "20_39", "3301009", "CG_DIST_SEDE");
@@ -38,8 +42,8 @@ class EpidemiologyControllerTest {
     when(service.query(Geography.REGION, request.toFilter())).thenReturn(response);
     when(service.query(Geography.STATE, request.toFilter())).thenReturn(response);
 
-    assertEquals(response.metric(), controller.region(request).metric());
-    assertEquals(response.metric(), controller.state(request).metric());
+    assertEquals(response.metric(), controller.region(request, authentication).metric());
+    assertEquals(response.metric(), controller.state(request, authentication).metric());
     verify(service).query(Geography.REGION, request.toFilter());
     verify(service).query(Geography.STATE, request.toFilter());
   }
@@ -62,9 +66,9 @@ class EpidemiologyControllerTest {
     when(service.query(Geography.DISTRICT, request.toFilter())).thenReturn(response);
     when(service.query(Geography.NEIGHBORHOOD, request.toFilter())).thenReturn(response);
 
-    assertEquals(response.metric(), controller.municipalities(request).metric());
-    assertEquals(response.metric(), controller.districts(request).metric());
-    assertEquals(response.metric(), controller.neighborhoods(request).metric());
+    assertEquals(response.metric(), controller.municipalities(request, authentication).metric());
+    assertEquals(response.metric(), controller.districts(request, authentication).metric());
+    assertEquals(response.metric(), controller.neighborhoods(request, authentication).metric());
     verify(service).query(Geography.MUNICIPALITY, request.toFilter());
     verify(service).query(Geography.DISTRICT, request.toFilter());
     verify(service).query(Geography.NEIGHBORHOOD, request.toFilter());

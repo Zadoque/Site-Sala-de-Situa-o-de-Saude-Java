@@ -11,6 +11,10 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronizationUtils;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import java.util.Map;
+import java.util.Properties;
 
 class MailServiceTest {
   @Test
@@ -37,6 +41,24 @@ class MailServiceTest {
     ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
     verify(sender).send(captor.capture());
     org.junit.jupiter.api.Assertions.assertNull(captor.getValue().getFrom());
+  }
+
+  @Test
+  void sendsNormativeTemplateAsMultipartHtmlAndPlainText() throws Exception {
+    JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
+    MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()));
+    org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(mime);
+    MailService service = new MailService(sender);
+    ReflectionTestUtils.setField(service, "from", "nss@example.com");
+
+    service.sendTemplate("user@example.com", EmailTemplateCatalog.Key.VET_NOTIFICATION_RECEIPT,
+        Map.of("protocol", "NSS-VET-1", "clinic", "Clínica NSS", "status", "RECEIVED"));
+
+    verify(sender).send(mime);
+    var wire = new java.io.ByteArrayOutputStream();
+    mime.writeTo(wire);
+    org.junit.jupiter.api.Assertions.assertTrue(wire.toString(java.nio.charset.StandardCharsets.UTF_8).contains("NSS-VET-1"));
+    org.junit.jupiter.api.Assertions.assertEquals("Recibo de notificação veterinária", mime.getSubject());
   }
 
   @Test

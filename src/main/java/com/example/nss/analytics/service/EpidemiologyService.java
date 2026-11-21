@@ -257,7 +257,8 @@ public class EpidemiologyService {
         catalogRows.stream()
             .filter(MetadataCatalogRow::municipalityOnly)
             .map(row -> new MetadataResult.MunicipalityOnlyScope(row.disease(), row.year()))
-            .toList());
+            .toList(),
+        repository.publicationFingerprint());
   }
 
   private AnalyticsResult buildResult(

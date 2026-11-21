@@ -5,6 +5,7 @@ import com.example.nss.analytics.exception.MetadataCatalogUnavailableException;
 import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.shared.exception.MailDeliveryException;
 import com.example.nss.user.exception.ActiveSessionException;
+import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.user.exception.AuthStoreUnavailableException;
 import com.example.nss.user.exception.RateLimitExceededException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,18 +18,44 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import java.util.Map;
+import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
+import com.example.nss.veterinary.exception.ClinicVersionConflictException;
+import com.example.nss.cms.exception.CmsVersionConflictException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import com.example.nss.shared.security.RequestIdFilter;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+  @ExceptionHandler(ClinicVersionConflictException.class)
+  public ResponseEntity<ErrorResponse> clinicConflict(HttpServletRequest request) {
+    return error(HttpStatus.CONFLICT, "VERSION_CONFLICT", "A clínica foi alterada; recarregue e tente novamente", request);
+  }
+  @ExceptionHandler(CmsVersionConflictException.class)
+  public ResponseEntity<ErrorResponse> cmsConflict(HttpServletRequest request) {
+    return error(HttpStatus.CONFLICT, "VERSION_CONFLICT", "A notícia foi alterada; recarregue e tente novamente", request);
+  }
+  @ExceptionHandler(AccessRequestTrackingNotFoundException.class)
+  public ResponseEntity<?> trackingNotFound() {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("title", "Solicitação não encontrada", "status", 404));
+  }
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorResponse> handleValidation(
       MethodArgumentNotValidException exception, HttpServletRequest request) {
     return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Dados de entrada inválidos", request);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpServletRequest request) {
+    return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Corpo JSON inválido", request);
   }
 
   @ExceptionHandler(BadCredentialsException.class)
@@ -42,9 +69,37 @@ public class GlobalExceptionHandler {
     return error(HttpStatus.CONFLICT, "ACTIVE_SESSION", exception.getMessage(), request);
   }
 
+  @ExceptionHandler(AccessVerificationExpiredException.class)
+  public ResponseEntity<ErrorResponse> handleAccessVerificationExpired(
+      AccessVerificationExpiredException exception, HttpServletRequest request) {
+    return error(HttpStatus.GONE, "TOKEN_EXPIRED", exception.getMessage(), request);
+  }
+
   @ExceptionHandler(AuthenticationException.class)
   public ResponseEntity<ErrorResponse> handleAuthentication(HttpServletRequest request) {
     return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Credenciais inválidas", request);
+  }
+
+  @ExceptionHandler(AuthorizationDeniedException.class)
+  public ResponseEntity<ErrorResponse> handleAuthorizationDenied(HttpServletRequest request) {
+    return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "Acesso não autorizado", request);
+  }
+
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ErrorResponse> handleServiceAccessDenied(HttpServletRequest request) {
+    return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "Acesso não autorizado", request);
+  }
+
+  @ExceptionHandler(ResponseStatusException.class)
+  public ResponseEntity<ErrorResponse> handleResponseStatus(
+      ResponseStatusException exception, HttpServletRequest request) {
+    HttpStatus status = HttpStatus.resolve(exception.getStatusCode().value());
+    if (status == null) status = HttpStatus.INTERNAL_SERVER_ERROR;
+    String code = status == HttpStatus.NOT_FOUND ? "NOT_FOUND"
+        : status == HttpStatus.BAD_REQUEST ? "INVALID_REQUEST" : "HTTP_ERROR";
+    String message = status == HttpStatus.NOT_FOUND ? "Recurso não encontrado"
+        : exception.getReason() == null ? status.getReasonPhrase() : exception.getReason();
+    return error(status, code, message, request);
   }
 
   @ExceptionHandler(AuthenticationServiceException.class)
@@ -141,6 +196,6 @@ public class GlobalExceptionHandler {
                 code,
                 message,
                 request.getRequestURI(),
-                UUID.randomUUID().toString()));
+                request.getAttribute(RequestIdFilter.ATTRIBUTE) instanceof String id ? id : UUID.randomUUID().toString()));
   }
 }

@@ -1,14 +1,17 @@
 package com.example.nss.shared.service;
 
 import com.example.nss.shared.exception.MailDeliveryException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 /**
  * Serviço de envio de e-mails transacionais.
@@ -17,11 +20,21 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * e senhas nunca devem ser registrados em logs.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class MailService {
 
   private final JavaMailSender mailSender;
+  private final EmailTemplateRenderer templateRenderer;
+
+  public MailService(JavaMailSender mailSender) {
+    this(mailSender, null);
+  }
+
+  @Autowired
+  public MailService(JavaMailSender mailSender, EmailTemplateRenderer templateRenderer) {
+    this.mailSender = mailSender;
+    this.templateRenderer = templateRenderer;
+  }
 
   @Value("${api.mail.from:}")
   private String from;
@@ -35,6 +48,49 @@ public class MailService {
     message.setSubject(subject);
     message.setText(body);
     mailSender.send(message);
+  }
+
+  public void sendTemplate(String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
+    EmailTemplateCatalog.Message template = templateRenderer == null
+        ? EmailTemplateCatalog.render(key, values)
+        : templateRenderer.render(key, values);
+    try {
+      var message = mailSender.createMimeMessage();
+      var helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+      if (from != null && !from.isBlank()) helper.setFrom(from);
+      helper.setTo(recipient);
+      helper.setSubject(template.subject());
+      helper.setText(template.plainText(), template.html());
+      mailSender.send(message);
+    } catch (jakarta.mail.MessagingException exception) {
+      throw new MailDeliveryException(exception);
+    }
+  }
+
+  public void sendTemplateRequired(String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
+    try {
+      sendTemplate(recipient, key, values);
+    } catch (RuntimeException exception) {
+      log.warn("Falha ao entregar template transacional por e-mail", exception);
+      throw new MailDeliveryException(exception);
+    }
+  }
+
+  public void sendTemplateAfterCommit(String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
+    Runnable send = () -> {
+      try {
+        sendTemplate(recipient, key, values);
+      } catch (RuntimeException exception) {
+        log.warn("Falha ao enviar template transacional após commit", exception);
+      }
+    };
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+      send.run();
+      return;
+    }
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      @Override public void afterCommit() { send.run(); }
+    });
   }
 
   /** Sends synchronously so an authenticated administrative action can report delivery failure. */

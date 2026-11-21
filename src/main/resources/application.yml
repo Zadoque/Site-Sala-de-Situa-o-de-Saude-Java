@@ -44,6 +44,10 @@ spring:
           connectiontimeout: ${MAIL_CONNECTION_TIMEOUT:5000}
           timeout: ${MAIL_TIMEOUT:5000}
           writetimeout: ${MAIL_WRITE_TIMEOUT:5000}
+  servlet:
+    multipart:
+      max-file-size: ${NSS_CMS_MAX_FILE_SIZE:10MB}
+      max-request-size: ${NSS_CMS_MAX_REQUEST_SIZE:12MB}
 
 api:
   mail:
@@ -69,6 +73,21 @@ api:
       redis-timeout-ms: ${AUTH_RATE_LIMIT_REDIS_TIMEOUT_MS:200}
       global-per-minute: ${AUTH_RATE_LIMIT_GLOBAL_PER_MINUTE:6000}
       ip-per-minute: ${AUTH_RATE_LIMIT_IP_PER_MINUTE:60}
+
+nss:
+  outbox:
+    enabled: ${NSS_OUTBOX_ENABLED:false}
+    poll-ms: ${NSS_OUTBOX_POLL_MS:5000}
+    payload-secret: ${NSS_OUTBOX_PAYLOAD_SECRET:${JWT_SECRET:}}
+  municipal-upload-root: ${NSS_MUNICIPAL_UPLOAD_ROOT:/data/municipal-uploads}
+  cms-asset-root: ${NSS_CMS_ASSET_ROOT:/data/cms-assets}
+  cms-orphan-cleanup-enabled: ${NSS_CMS_ORPHAN_CLEANUP_ENABLED:false}
+  cms-orphan-retention-days: ${NSS_CMS_ORPHAN_RETENTION_DAYS:30}
+  cms-orphan-cleanup-cron: ${NSS_CMS_ORPHAN_CLEANUP_CRON:0 20 3 * * *}
+  brand-asset-root: ${NSS_BRAND_ASSET_ROOT:/data/institutional-assets}
+  bulletins:
+    worker-enabled: ${NSS_BULLETINS_WORKER_ENABLED:false}
+    review-recipient: ${NSS_BULLETINS_REVIEW_RECIPIENT:}
 
 management:
   endpoints:

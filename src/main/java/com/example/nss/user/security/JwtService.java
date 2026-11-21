@@ -50,6 +50,18 @@ public class JwtService {
     return builder.signWith(signingKey).compact();
   }
 
+  public String generateStepUpProof(User user) {
+    Date issuedAt = new Date();
+    Date expirationDate = new Date(issuedAt.getTime() + 300_000L);
+    return Jwts.builder()
+        .subject(String.valueOf(user.getId()))
+        .claim("stepUp", true)
+        .issuedAt(issuedAt)
+        .expiration(expirationDate)
+        .signWith(signingKey)
+        .compact();
+  }
+
   public long extractUserId(String token) {
     return Long.parseLong(extractClaim(token, Claims::getSubject));
   }
@@ -67,6 +79,17 @@ public class JwtService {
 
   public String extractSessionGeneration(String token) {
     return extractClaim(token, claims -> claims.get("sessionGeneration", String.class));
+  }
+
+  public boolean isStepUpProofValid(String token, long userId) {
+    try {
+      Claims claims = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
+      return Boolean.TRUE.equals(claims.get("stepUp", Boolean.class))
+          && String.valueOf(userId).equals(claims.getSubject())
+          && claims.getExpiration().after(new Date());
+    } catch (RuntimeException exception) {
+      return false;
+    }
   }
 
   private boolean isTokenExpired(String token) {

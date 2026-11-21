@@ -20,6 +20,8 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import com.example.nss.shared.security.RequestIdFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 @Configuration
 @EnableWebSecurity
@@ -28,6 +30,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
   private final JwtAuthenticationFilter jwtAuthenticationFilter;
+  private final RequestIdFilter requestIdFilter;
 
   @Value("${api.cors.allowed-origins:}")
   private String allowedOrigins;
@@ -67,6 +70,19 @@ public class SecurityConfig {
                         "/api/v1/auth/first-access",
                         "/api/v1/auth/password-reset/request",
                         "/api/v1/auth/password-reset/complete",
+                        "/api/v1/users/*/roles",
+                        "/api/v1/users/*/roles/**",
+                        "/api/v1/users/*/grants",
+                        "/api/v1/users/*/grants/**",
+                        "/api/v1/animal/notifications",
+                        "/api/v1/animal/notifications/**",
+                        "/api/v1/access-requests/**",
+                        "/api/v1/clinics/**",
+                        "/api/v1/municipal/uploads/**",
+                        "/api/v1/posts/**",
+                        "/api/v1/bulletins/**",
+                        "/api/v1/institutional/**",
+                        "/api/v1/media/**",
                         // Admin mutations authenticate with the short-lived
                         // bearer token, not a browser cookie. They are not
                         // CSRF-sensitive and must remain usable by the SPA.
@@ -74,6 +90,13 @@ public class SecurityConfig {
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .headers(headers -> {
+          headers.contentTypeOptions(contentType -> { });
+          headers.frameOptions(frame -> frame.deny());
+          headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
+          headers.permissionsPolicy(permissions -> permissions.policy("camera=(), microphone=(), geolocation=(), payment=()"));
+          headers.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
+        })
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(
@@ -93,6 +116,8 @@ public class SecurityConfig {
                         "/actuator/health/**",
                         "/actuator/prometheus")
                     .permitAll()
+                    .requestMatchers("/api/public/**")
+                    .permitAll()
                     .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
                     .anyRequest()
@@ -104,6 +129,7 @@ public class SecurityConfig {
                 ex.authenticationEntryPoint(
                         (request, response, exception) -> response.sendError(401))
                     .accessDeniedHandler((request, response, exception) -> response.sendError(403)))
+        .addFilterBefore(requestIdFilter, UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
     return http.build();
@@ -114,9 +140,10 @@ public class SecurityConfig {
     CorsConfiguration config = new CorsConfiguration();
     if (!allowedOrigins.isBlank())
       config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).toList());
-    config.setAllowedMethods(java.util.List.of("GET", "POST", "PATCH", "OPTIONS"));
+    config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(
-        java.util.List.of("Authorization", "Content-Type", "X-Request-Id", "X-XSRF-TOKEN"));
+        java.util.List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Step-Up-Proof",
+            "If-Match", "X-Request-Id", "X-XSRF-TOKEN"));
     config.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", config);

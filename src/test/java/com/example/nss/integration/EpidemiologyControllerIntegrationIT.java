@@ -24,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -32,6 +33,7 @@ class EpidemiologyControllerIntegrationIT {
   @Autowired MockMvc mockMvc;
 
   @MockitoBean EpidemiologyRepository repository;
+  @MockitoBean com.example.nss.shared.service.GrantScopeAuthorization grantScope;
 
   @Test
   void returnsMunicipalityAnalyticsThroughTheRealService() throws Exception {
@@ -43,7 +45,7 @@ class EpidemiologyControllerIntegrationIT {
     mockMvc
         .perform(
             get("/api/v1/epidemiology/municipalities")
-                .with(user("analyst@nss.test").roles("USER"))
+                .with(user("analyst@nss.test").authorities(new SimpleGrantedAuthority("PERM_map.human.view")))
                 .param("disease", "DENG")
                 .param("year", "2026")
                 .accept(MediaType.APPLICATION_JSON))
@@ -58,7 +60,7 @@ class EpidemiologyControllerIntegrationIT {
     mockMvc
         .perform(
             get("/api/v1/epidemiology/neighborhoods")
-                .with(user("analyst@nss.test").roles("USER"))
+                .with(user("analyst@nss.test").authorities(new SimpleGrantedAuthority("PERM_map.human.view")))
                 .param("municipalityCode", "3302403"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalNotifications").doesNotExist())
@@ -74,12 +76,22 @@ class EpidemiologyControllerIntegrationIT {
         .thenReturn(List.of(new MetadataCatalogRow("DENG", 2026, List.of(1), false)));
 
     mockMvc
-        .perform(get("/api/v1/diseases").with(user("analyst@nss.test").roles("USER")))
+        .perform(get("/api/v1/diseases").with(user("analyst@nss.test").authorities(new SimpleGrantedAuthority("PERM_map.human.view"))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0]").value("DENG"));
     mockMvc
-        .perform(get("/api/v1/metadata").with(user("analyst@nss.test").roles("USER")))
+        .perform(get("/api/v1/metadata").with(user("analyst@nss.test").authorities(new SimpleGrantedAuthority("PERM_map.human.view"))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.availableYears[0]").value(2026));
+    mockMvc
+        .perform(get("/api/v1/epidemiology/metadata").with(user("analyst@nss.test").authorities(new SimpleGrantedAuthority("PERM_map.human.view"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.availableYears[0]").value(2026));
+  }
+
+  @Test
+  void rejectsHumanMapWithoutRoleOrGrant() throws Exception {
+    mockMvc.perform(get("/api/v1/epidemiology/municipalities").with(user("ordinary@nss.test").roles("USER")))
+        .andExpect(status().isForbidden());
   }
 }

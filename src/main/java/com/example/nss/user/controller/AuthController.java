@@ -5,14 +5,18 @@ import com.example.nss.user.dto.request.FirstAccessRequest;
 import com.example.nss.user.dto.request.LoginRequest;
 import com.example.nss.user.dto.request.PasswordResetCompleteRequest;
 import com.example.nss.user.dto.request.PasswordResetRequest;
+import com.example.nss.user.dto.request.StepUpInput;
 import com.example.nss.user.dto.response.FirstAccessDetailsResponse;
 import com.example.nss.user.dto.response.LoginResponse;
 import com.example.nss.user.dto.response.MeResponse;
 import com.example.nss.user.dto.response.UserResponse;
+import com.example.nss.user.dto.response.StepUpResponse;
 import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.PasswordResetCommand;
+import com.example.nss.user.entity.User;
 import com.example.nss.user.security.EmailNormalizer;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.service.AuthRateLimiter;
 import com.example.nss.user.service.RefreshSessionService;
 import com.example.nss.user.service.UserService;
@@ -48,6 +52,7 @@ public class AuthController {
   private final UserService userService;
   private final AuthenticationManager authenticationManager;
   private final JwtService jwtService;
+  private final CustomUserDetailsService userDetailsService;
   private final UserMapper userMapper;
 
   @Value("${jwt.expiration:3600000}")
@@ -168,8 +173,7 @@ public class AuthController {
     rateLimiter.registerRefreshAttempt();
     String token = cookie(request);
     RefreshSessionService.Rotation rotation = refreshSessions.rotateWithToken(token);
-    UserDetails userDetails =
-        new com.example.nss.user.security.VersionedUserDetails(rotation.user());
+    UserDetails userDetails = userDetailsService.loadUserById(rotation.user().getId());
     String generation = refreshSessions.currentGeneration(rotation.user().getId());
     String access =
         generation == null
@@ -193,6 +197,15 @@ public class AuthController {
     return ResponseEntity.noContent().build();
   }
 
+  @PostMapping("/step-up")
+  public ResponseEntity<StepUpResponse> stepUp(
+      @Valid @RequestBody StepUpInput input, Authentication authentication) {
+    User user = userService.entityByEmail(authentication.getName());
+    authenticationManager.authenticate(
+        new UsernamePasswordAuthenticationToken(user.getEmail(), input.currentPassword()));
+    return ResponseEntity.ok(new StepUpResponse(jwtService.generateStepUpProof(user), 300));
+  }
+
   private String cookie(HttpServletRequest request) {
     if (request.getCookies() == null) return null;
     for (jakarta.servlet.http.Cookie c : request.getCookies())
@@ -201,9 +214,19 @@ public class AuthController {
   }
 
   private java.util.List<String> permissions(UserDetails details) {
-    return details.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))
-        ? java.util.List.of("USER_MANAGEMENT")
-        : java.util.List.of();
+    var permissions = new java.util.ArrayList<String>();
+    if (details.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+      permissions.add("USER_MANAGEMENT");
+    }
+    if (details.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_REPRESENTANTE_MUNICIPAL".equals(a.getAuthority()))) {
+      permissions.add("MUNICIPAL_UPLOAD");
+    }
+    details.getAuthorities().stream()
+        .map(a -> a.getAuthority())
+        .filter(a -> a.startsWith("PERM_"))
+        .map(a -> a.substring("PERM_".length()))
+        .forEach(permissions::add);
+    return permissions;
   }
 
   private void addRefreshCookie(HttpServletResponse response, String token) {

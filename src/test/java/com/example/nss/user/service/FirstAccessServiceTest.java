@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.example.nss.shared.service.EmailTemplateCatalog;
 import com.example.nss.shared.service.MailService;
 import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.FirstAccessToken;
@@ -47,16 +48,16 @@ class FirstAccessServiceTest {
 
     String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(expectedBytes);
     ArgumentCaptor<FirstAccessToken> tokenCaptor = ArgumentCaptor.forClass(FirstAccessToken.class);
-    ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
+    ArgumentCaptor<java.util.Map<String, String>> valuesCaptor = ArgumentCaptor.forClass(java.util.Map.class);
     org.mockito.Mockito.verify(tokens).save(tokenCaptor.capture());
     org.mockito.Mockito.verify(mail)
-        .sendTextAfterCommit(
+        .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("deterministic@nss.test"),
-            org.mockito.ArgumentMatchers.anyString(),
-            bodyCaptor.capture());
+            org.mockito.ArgumentMatchers.eq(EmailTemplateCatalog.Key.INVITATION),
+            valuesCaptor.capture());
 
     assertEquals(hash(raw), tokenCaptor.getValue().getTokenHash());
-    org.junit.jupiter.api.Assertions.assertTrue(bodyCaptor.getValue().contains(raw));
+    org.junit.jupiter.api.Assertions.assertTrue(valuesCaptor.getValue().get("actionUrl").contains(raw));
   }
 
   @Test
@@ -189,10 +190,10 @@ class FirstAccessServiceTest {
     org.mockito.Mockito.verify(tokens).delete(previous);
     org.mockito.Mockito.verify(tokens).flush();
     org.mockito.Mockito.verify(mail)
-        .sendTextAfterCommit(
+        .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("invite@nss.test"),
-            org.mockito.ArgumentMatchers.contains("Convite"),
-            org.mockito.ArgumentMatchers.contains("primeiro-acesso"));
+            org.mockito.ArgumentMatchers.eq(EmailTemplateCatalog.Key.INVITATION),
+            org.mockito.ArgumentMatchers.argThat(values -> values.get("actionUrl").contains("primeiro-acesso")));
   }
 
   @Test
@@ -228,10 +229,10 @@ class FirstAccessServiceTest {
     org.mockito.Mockito.verify(tokens).delete(previous);
     org.mockito.Mockito.verify(tokens).flush();
     org.mockito.Mockito.verify(mail)
-        .sendTextAfterCommit(
+        .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("reset@nss.test"),
-            org.mockito.ArgumentMatchers.contains("Redefinição"),
-            org.mockito.ArgumentMatchers.contains("redefinir-senha"));
+            org.mockito.ArgumentMatchers.eq(EmailTemplateCatalog.Key.PASSWORD_RESET),
+            org.mockito.ArgumentMatchers.argThat(values -> values.get("actionUrl").contains("redefinir-senha")));
   }
 
   @Test
@@ -366,10 +367,10 @@ class FirstAccessServiceTest {
     assertEquals(23L, invitation.id());
     org.mockito.Mockito.verify(tokens).save(old);
     org.mockito.Mockito.verify(mail)
-        .sendTextRequired(
+        .sendTemplateRequired(
             org.mockito.ArgumentMatchers.eq("renew@nss.test"),
-            org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.any());
+            org.mockito.ArgumentMatchers.eq(EmailTemplateCatalog.Key.INVITATION),
+            org.mockito.ArgumentMatchers.anyMap());
   }
 
   @Test

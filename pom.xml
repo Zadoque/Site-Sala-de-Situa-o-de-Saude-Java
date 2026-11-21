@@ -71,6 +71,16 @@
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi</artifactId>
+			<version>5.4.1</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>3.0.8</version>
+		</dependency>
+		<dependency>
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-registry-prometheus</artifactId>
 		</dependency>
@@ -197,13 +207,13 @@
 	<build>
         <testResources>
             <testResource>
-                <directory>src/test/resources</directory>
-            </testResource>
-            <testResource>
                 <directory>${nss.database.root}/migrations/0001</directory>
                 <targetPath>nss-schema</targetPath>
                 <includes><include>app.sql</include></includes>
             </testResource>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
         </testResources>
 		<plugins>
 			<plugin>

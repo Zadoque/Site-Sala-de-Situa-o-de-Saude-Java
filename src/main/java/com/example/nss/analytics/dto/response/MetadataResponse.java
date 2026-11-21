@@ -9,7 +9,8 @@ public record MetadataResponse(
     List<String> supportedGeographies,
     List<String> supportedAgeBands,
     List<String> supportedSexes,
-    List<MunicipalityOnlyScope> municipalityOnlyScopes) {
+    List<MunicipalityOnlyScope> municipalityOnlyScopes,
+    String publicationFingerprint) {
   public MetadataResponse(
       List<Integer> availableYears,
       Map<String, List<Integer>> availableMonthsByYear,
@@ -22,7 +23,18 @@ public record MetadataResponse(
         supportedGeographies,
         supportedAgeBands,
         supportedSexes,
-        List.of());
+        List.of(),
+        "UNAVAILABLE");
+  }
+
+  public MetadataResponse(
+      List<Integer> availableYears,
+      Map<String, List<Integer>> availableMonthsByYear,
+      List<String> supportedGeographies,
+      List<String> supportedAgeBands,
+      List<String> supportedSexes,
+      List<MunicipalityOnlyScope> municipalityOnlyScopes) {
+    this(availableYears, availableMonthsByYear, supportedGeographies, supportedAgeBands, supportedSexes, municipalityOnlyScopes, "UNAVAILABLE");
   }
 
   public record MunicipalityOnlyScope(String disease, Integer year) {}

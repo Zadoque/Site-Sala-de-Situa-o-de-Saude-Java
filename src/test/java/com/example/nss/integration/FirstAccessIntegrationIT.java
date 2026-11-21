@@ -105,6 +105,23 @@ class FirstAccessIntegrationIT {
             org.mockito.ArgumentMatchers.any());
   }
 
+  @Test
+  void rejectsExpiredFirstAccessAndPasswordResetTokens() throws Exception {
+    User firstAccess = persistUser("expired-first-access@nss.test", false);
+    createToken(firstAccess, "expired-first-access-token", "FIRST_ACCESS", -1);
+    mockMvc.perform(post("/api/v1/auth/first-access")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"expired-first-access@nss.test\",\"name\":\"Expired\",\"password\":\"Password123!\",\"token\":\"expired-first-access-token\"}"))
+        .andExpect(status().isBadRequest());
+
+    User reset = persistUser("expired-password-reset@nss.test", true);
+    createToken(reset, "expired-password-reset-token", "PASSWORD_RESET", -1);
+    mockMvc.perform(post("/api/v1/auth/password-reset/complete")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"expired-password-reset@nss.test\",\"token\":\"expired-password-reset-token\",\"password\":\"NewPassword123!\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
   private User persistUser(String email, boolean active) {
     User user = new User();
     user.setEmail(email);
@@ -126,13 +143,17 @@ class FirstAccessIntegrationIT {
   }
 
   private void createToken(User user, String rawToken, String purpose) {
+    createToken(user, rawToken, purpose, 300);
+  }
+
+  private void createToken(User user, String rawToken, String purpose, long seconds) {
     FirstAccessToken token = new FirstAccessToken();
     token.setUser(user);
     token.setTokenHash(hash(rawToken));
     token.setStatus("PENDING");
     token.setPurpose(purpose);
     token.setSentAt(Instant.now());
-    token.setExpiresAt(Instant.now().plusSeconds(300));
+    token.setExpiresAt(Instant.now().plusSeconds(seconds));
     tokens.saveAndFlush(token);
   }
 

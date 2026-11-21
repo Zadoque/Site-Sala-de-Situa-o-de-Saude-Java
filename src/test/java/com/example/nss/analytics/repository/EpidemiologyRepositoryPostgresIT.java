@@ -76,5 +76,6 @@ class EpidemiologyRepositoryPostgresIT {
     assertEquals(4L, totals.mapped());
     assertEquals(
         List.of(2024), repository.metadataCatalog().stream().map(row -> row.year()).toList());
+    org.junit.jupiter.api.Assertions.assertNotEquals("UNAVAILABLE", repository.publicationFingerprint());
   }
 }

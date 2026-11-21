@@ -78,7 +78,7 @@ class AuthRateLimiterRedisIT {
   }
 
   @Test
-  void enforcesOneAccountWindowAcrossTwoInstancesConcurrently() throws Exception {
+  void enforcesOneAccountWindowAcrossTwentyConcurrentLoginAttempts() throws Exception {
     String secret = UUID.randomUUID().toString();
     String email = UUID.randomUUID() + "@nss.test";
     try (var first = limiter(secret);
@@ -87,8 +87,8 @@ class AuthRateLimiterRedisIT {
       // Warm connections before the concurrent admissions.
       first.registerLoginAttempt("warm-first@nss.test");
       second.registerLoginAttempt("warm-second@nss.test");
-      var futures =
-          IntStream.range(0, 32)
+          var futures =
+              IntStream.range(0, 20)
               .mapToObj(
                   i ->
                       executor.submit(

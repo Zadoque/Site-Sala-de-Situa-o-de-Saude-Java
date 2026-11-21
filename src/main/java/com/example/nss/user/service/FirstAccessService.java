@@ -1,5 +1,6 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.service.EmailTemplateCatalog;
 import com.example.nss.shared.service.MailService;
 import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.FirstAccessToken;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -86,13 +88,8 @@ public class FirstAccessService {
     token.setExpiresAt(Instant.now().plus(Duration.ofSeconds(expirationSeconds)));
     tokens.save(token);
     String link = frontendUrl.replaceAll("/$", "") + "/primeiro-acesso?token=" + raw;
-    sendNotification(
-        requireDelivery,
-        user.getEmail(),
-        "Convite de primeiro acesso ao NSS",
-        "Acesse o NSS pelo link abaixo para criar seu nome e senha:\n\n"
-            + link
-            + "\n\nEste convite expira em 24 horas e só pode ser usado uma vez.");
+    sendNotification(requireDelivery, user.getEmail(), EmailTemplateCatalog.Key.INVITATION,
+        Map.of("actionUrl", link, "organization", "o portal NSS", "invitationType", "primeiro acesso"));
   }
 
   @Transactional
@@ -118,19 +115,14 @@ public class FirstAccessService {
     token.setExpiresAt(Instant.now().plus(Duration.ofSeconds(expirationSeconds)));
     tokens.save(token);
     String link = frontendUrl.replaceAll("/$", "") + "/redefinir-senha?token=" + raw;
-    sendNotification(
-        requireDelivery,
-        user.getEmail(),
-        "Redefinição de senha do NSS",
-        "Use o link abaixo para criar uma nova senha:\n\n"
-            + link
-            + "\n\nEste link expira em 7 dias e só pode ser usado uma vez.");
+    sendNotification(requireDelivery, user.getEmail(), EmailTemplateCatalog.Key.PASSWORD_RESET,
+        Map.of("actionUrl", link));
   }
 
-  private void sendNotification(
-      boolean requireDelivery, String recipient, String subject, String body) {
-    if (requireDelivery) mail.sendTextRequired(recipient, subject, body);
-    else mail.sendTextAfterCommit(recipient, subject, body);
+  private void sendNotification(boolean requireDelivery, String recipient,
+      EmailTemplateCatalog.Key key, Map<String, String> values) {
+    if (requireDelivery) mail.sendTemplateRequired(recipient, key, values);
+    else mail.sendTemplateAfterCommit(recipient, key, values);
   }
 
   @Transactional

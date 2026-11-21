@@ -43,6 +43,9 @@ public class User {
   @Column(name = "account_version", nullable = false)
   private Long accountVersion;
 
+  @Column(name = "authorization_version", nullable = false)
+  private Long authorizationVersion = 0L;
+
   @Column(name = "password_created_at")
   private java.time.Instant passwordCreatedAt;
 

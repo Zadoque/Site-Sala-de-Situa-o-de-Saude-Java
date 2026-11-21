@@ -53,7 +53,8 @@ public class AnalyticsMapper {
         value.supportedSexes(),
         value.municipalityOnlyScopes().stream()
             .map(scope -> new MetadataResponse.MunicipalityOnlyScope(scope.disease(), scope.year()))
-            .toList());
+            .toList(),
+        value.publicationFingerprint());
   }
 
   public CasoResumoResponse toResponse(CasoResumo value) {

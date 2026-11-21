@@ -101,6 +101,25 @@ class AuthControllerContractIT {
   }
 
   @Test
+  void issuesShortLivedStepUpProofAfterReauthenticatingTheCurrentUser() throws Exception {
+    User user = new User();
+    user.setId(1L);
+    user.setEmail("user@nss.test");
+    user.setPassword("encoded");
+    org.mockito.Mockito.when(userService.entityByEmail("user@nss.test")).thenReturn(user);
+    org.mockito.Mockito.when(jwtService.generateStepUpProof(user)).thenReturn("step-up-proof");
+    mockMvc
+        .perform(
+            post("/api/v1/auth/step-up")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("user@nss.test"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"Password123!\"}"))
+        .andExpect(status().isOk());
+    verify(authenticationManager).authenticate(any());
+  }
+
+  @Test
   void refreshDoesNotRequireCsrfTokenBecauseItUsesSameSiteCookie() throws Exception {
     User user = new User();
     user.setId(1L);
@@ -109,6 +128,8 @@ class AuthControllerContractIT {
     user.setAccountVersion(0L);
     org.mockito.Mockito.when(refreshSessions.rotateWithToken("refresh-token"))
         .thenReturn(new RefreshSessionService.Rotation(user, "replacement-token"));
+    org.mockito.Mockito.when(userDetailsService.loadUserById(1L))
+        .thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
     org.mockito.Mockito.when(jwtService.generateToken(user)).thenReturn("access-token");
 
     mockMvc
@@ -135,6 +156,21 @@ class AuthControllerContractIT {
             header()
                 .string(
                     "Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("PATCH")));
+  }
+
+  @Test
+  void allowsIdentityMutationMethodsAndHeadersInTheBrowserCorsContract() throws Exception {
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options(
+                    "/api/v1/users/1/roles/ANALISTA_DADOS")
+                .header("Origin", "http://localhost:5173")
+                .header("Access-Control-Request-Method", "DELETE")
+                .header("Access-Control-Request-Headers", "Authorization,Idempotency-Key,X-Step-Up-Proof"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+        .andExpect(header().string("Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("DELETE")))
+        .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("Idempotency-Key")));
   }
 
   @Test
@@ -195,6 +231,8 @@ class AuthControllerContractIT {
     user.setAccountVersion(0L);
     org.mockito.Mockito.when(refreshSessions.rotateWithToken("old-token"))
         .thenReturn(new RefreshSessionService.Rotation(user, "new-token"));
+    org.mockito.Mockito.when(userDetailsService.loadUserById(7L))
+        .thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
     org.mockito.Mockito.when(jwtService.generateToken(user)).thenReturn("new-access");
 
     mockMvc
