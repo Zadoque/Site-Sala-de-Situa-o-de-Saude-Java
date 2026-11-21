@@ -18,8 +18,8 @@ public class PublicPostRepository {
     return jdbc.queryForObject(
         "SELECT COUNT(*) FROM cms.posts p JOIN cms.post_revisions r "
             + "ON r.id = p.current_published_revision_id "
-            + "WHERE r.state = 'PUBLISHED' AND (? IS NULL OR to_tsvector('portuguese', r.title || ' ' || r.body_json::text) "
-            + "@@ websearch_to_tsquery('portuguese', ?))",
+            + "WHERE r.state = 'PUBLISHED' AND (CAST(? AS text) IS NULL OR to_tsvector('portuguese', r.title || ' ' || r.body_json::text) "
+            + "@@ websearch_to_tsquery('portuguese', CAST(? AS text)))",
         Long.class, query, query);
   }
 
@@ -28,8 +28,8 @@ public class PublicPostRepository {
         "SELECT p.id, p.slug, r.title, r.body_json::text AS body, r.published_at "
             + "FROM cms.posts p JOIN cms.post_revisions r "
             + "ON r.id = p.current_published_revision_id "
-            + "WHERE r.state = 'PUBLISHED' AND (? IS NULL OR to_tsvector('portuguese', r.title || ' ' || r.body_json::text) "
-            + "@@ websearch_to_tsquery('portuguese', ?)) "
+            + "WHERE r.state = 'PUBLISHED' AND (CAST(? AS text) IS NULL OR to_tsvector('portuguese', r.title || ' ' || r.body_json::text) "
+            + "@@ websearch_to_tsquery('portuguese', CAST(? AS text))) "
             + "ORDER BY r.published_at DESC, p.id DESC LIMIT ? OFFSET ?",
         (rs, row) ->
             new PublicPostResponse(

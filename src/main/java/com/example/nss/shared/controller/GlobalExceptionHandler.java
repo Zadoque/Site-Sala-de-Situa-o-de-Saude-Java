@@ -32,9 +32,12 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.example.nss.shared.security.RequestIdFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
   @ExceptionHandler(ClinicVersionConflictException.class)
   public ResponseEntity<ErrorResponse> clinicConflict(HttpServletRequest request) {
     return error(HttpStatus.CONFLICT, "VERSION_CONFLICT", "A clínica foi alterada; recarregue e tente novamente", request);
@@ -179,6 +182,8 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ErrorResponse> handleOther(Exception e, HttpServletRequest r) {
+    log.error("Unhandled request failure requestId={} path={}",
+        r.getAttribute(RequestIdFilter.ATTRIBUTE), r.getRequestURI(), e);
     return error(
         HttpStatus.INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",

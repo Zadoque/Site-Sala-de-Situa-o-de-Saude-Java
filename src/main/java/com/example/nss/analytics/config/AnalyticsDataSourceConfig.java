@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 @Configuration
 public class AnalyticsDataSourceConfig {
@@ -26,6 +27,12 @@ public class AnalyticsDataSourceConfig {
         .initializeDataSourceBuilder()
         .type(HikariDataSource.class)
         .build();
+  }
+
+  @Bean
+  @Primary
+  public JdbcTemplate mainJdbcTemplate(@Qualifier("mainDataSource") DataSource dataSource) {
+    return new JdbcTemplate(dataSource);
   }
 
   @Bean
