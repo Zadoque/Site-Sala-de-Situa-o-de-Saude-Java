@@ -1,6 +1,8 @@
 package com.example.nss.municipal.service;
 
 import com.example.nss.municipal.dto.MunicipalUploadResponse;
+import com.example.nss.user.exception.IdempotencyConflictException;
+import com.example.nss.municipal.exception.DuplicateUploadException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -8,6 +10,7 @@ import java.util.UUID;
 import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -25,7 +28,7 @@ public class MunicipalUploadService {
   }
 
   @Transactional
-  public MunicipalUploadResponse receive(String municipality, String disease, String competence, MultipartFile file, UUID supersedes, String principal) {
+  public MunicipalUploadResponse receive(String municipality, String disease, String competence, MultipartFile file, UUID supersedes, String idempotencyKey, String principal) {
     if (file.isEmpty() || !municipality.matches("[0-9]{7}") || !competence.matches("\\d{4}-(0[1-9]|1[0-2])")) throw new IllegalArgumentException("Metadados do upload inválidos");
     Long actor = jdbc.queryForObject("SELECT id FROM public.users WHERE lower(email) = lower(?)", Long.class, principal);
     int member = jdbc.queryForObject("SELECT count(*) FROM municipal.municipality_memberships WHERE user_id = ? AND municipality_ibge = ? AND status = 'ACTIVE'", Integer.class, actor, municipality);
@@ -33,24 +36,36 @@ public class MunicipalUploadService {
     long limit = jdbc.queryForObject("SELECT max_size_bytes FROM municipal.upload_limits WHERE id = 1", Long.class);
     if (file.getSize() > limit) throw new IllegalArgumentException("Arquivo excede a quota configurada");
     String hash = hash(file);
-    if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM municipal.uploads WHERE municipality_ibge=? AND disease_code=? AND competence=? AND sha256=?)", Boolean.class, municipality, disease, competence, hash))) {
-      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Arquivo idêntico já recebido para esta competência");
-    }
+    long actorId = actor;
+    String fingerprint = sha256(municipality + "\u0000" + disease + "\u0000" + competence + "\u0000" + hash + "\u0000" + supersedes);
+    UUID replay = claim(actorId, idempotencyKey, fingerprint);
+    if (replay != null) return find(replay, principal, false);
+    UUID duplicate = jdbc.query("SELECT id FROM municipal.uploads WHERE municipality_ibge=? AND disease_code=? AND competence=? AND sha256=? ORDER BY received_at LIMIT 1", (rs, row) -> rs.getObject(1, UUID.class), municipality, disease, competence, hash).stream().findFirst().orElse(null);
+    if (duplicate != null) throw new DuplicateUploadException(duplicate);
     UUID id = UUID.randomUUID();
     String safetyReason = MunicipalUploadSafety.quarantineReason(file);
     String status = safeExtension(file.getOriginalFilename()) && safetyReason == null ? "VALIDATING" : "QUARANTINED";
     String objectKey = "municipal/" + id;
     Path stored = uploadRoot.resolve(objectKey).normalize();
+    Path temporary = uploadRoot.resolve(objectKey + ".part-" + UUID.randomUUID()).normalize();
     if (!stored.startsWith(uploadRoot)) throw new IllegalArgumentException("Caminho de armazenamento inválido");
+    if (!temporary.startsWith(uploadRoot)) throw new IllegalArgumentException("Caminho temporário inválido");
     try {
       Files.createDirectories(stored.getParent());
-      file.transferTo(stored);
+      file.transferTo(temporary);
+      try {
+        Files.move(temporary, stored, StandardCopyOption.ATOMIC_MOVE);
+      } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+        Files.move(temporary, stored, StandardCopyOption.REPLACE_EXISTING);
+      }
       jdbc.update("INSERT INTO municipal.uploads(id, municipality_ibge, submitter_user_id, disease_code, competence, original_filename, object_key, declared_mime, size_bytes, effective_limit_bytes, sha256, status, supersedes_upload_id, invalid_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, municipality, actor, disease, competence, file.getOriginalFilename(), objectKey, file.getContentType(), file.getSize(), limit, hash, status, supersedes, status.equals("QUARANTINED") ? (safetyReason == null ? "extensão de arquivo não permitida" : safetyReason) : null);
       jdbc.update("INSERT INTO messaging.outbox(id, event_key, template_key, recipient_email, payload, dedupe_key) VALUES (?, 'FILE_RECEIVED', 'FILE_RECEIVED', ?, ?::jsonb, ?)",
           UUID.randomUUID(), principal,
           "{\"values\":{\"protocol\":\"" + id + "\",\"municipality\":\"" + municipality + "\",\"status\":\"" + status + "\"}}",
           "file-received:" + id);
+      jdbc.update("UPDATE operational.idempotency_records SET status='COMPLETED', http_status=201, resource_ref=?, completed_at=now() WHERE principal_key=? AND route_key='POST:/api/v1/municipal/uploads' AND idempotency_key=?", id.toString(), Long.toString(actorId), UUID.fromString(idempotencyKey));
     } catch (Exception exception) {
+      try { Files.deleteIfExists(temporary); } catch (Exception ignored) { }
       try { Files.deleteIfExists(stored); } catch (Exception ignored) { }
       throw new IllegalArgumentException("Não foi possível armazenar o upload", exception);
     }
@@ -109,6 +124,25 @@ public class MunicipalUploadService {
       for (int read; (read = input.read(buffer)) != -1;) digest.update(buffer, 0, read);
       return HexFormat.of().formatHex(digest.digest());
     } catch (Exception exception) { throw new IllegalArgumentException("Não foi possível ler o arquivo", exception); }
+  }
+
+  private UUID claim(long actor, String key, String fingerprint) {
+    UUID id;
+    try { id = UUID.fromString(key); } catch (RuntimeException exception) { throw new IllegalArgumentException("Idempotency-Key deve ser UUID"); }
+    String route = "POST:/api/v1/municipal/uploads";
+    List<String> existing = jdbc.query("SELECT request_sha256, status, resource_ref FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=?", (rs, row) -> rs.getString("request_sha256") + "\u0000" + rs.getString("status") + "\u0000" + rs.getString("resource_ref"), Long.toString(actor), route, id);
+    if (!existing.isEmpty()) {
+      String[] value = existing.getFirst().split("\u0000", -1);
+      if (!fingerprint.equals(value[0]) || !"COMPLETED".equals(value[1]) || value.length < 3 || value[2].isBlank()) throw new IdempotencyConflictException();
+      return UUID.fromString(value[2]);
+    }
+    if (jdbc.update("INSERT INTO operational.idempotency_records(principal_key,route_key,idempotency_key,request_sha256,status,expires_at) VALUES (?,?,?,?, 'PROCESSING',now()+interval '24 hours') ON CONFLICT DO NOTHING", Long.toString(actor), route, id, fingerprint) != 1) throw new IdempotencyConflictException();
+    return null;
+  }
+
+  private String sha256(String value) {
+    try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
+    catch (Exception exception) { throw new IllegalStateException("SHA-256 indisponível", exception); }
   }
 
   private boolean safeExtension(String name) {

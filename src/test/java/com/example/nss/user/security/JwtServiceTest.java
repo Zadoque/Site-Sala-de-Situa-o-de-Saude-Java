@@ -2,12 +2,17 @@ package com.example.nss.user.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.nss.user.entity.User;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UserDetails;
+import java.util.Date;
 
 class JwtServiceTest {
   private final JwtService jwt =
@@ -45,10 +50,28 @@ class JwtServiceTest {
 
   @Test
   void validatesStepUpProofOnlyForItsUser() {
-    String proof = jwt.generateStepUpProof(entity(42L));
+    User user = entity(42L);
+    String proof = jwt.generateStepUpProof(user);
 
-    assertTrue(jwt.isStepUpProofValid(proof, 42L));
-    assertFalse(jwt.isStepUpProofValid(proof, 43L));
+    assertTrue(jwt.isStepUpProofValid(proof, user));
+    User other = entity(43L);
+    assertFalse(jwt.isStepUpProofValid(proof, other));
+  }
+
+  @Test
+  void rejectsStepUpProofAfterEitherAccountOrAuthorizationVersionChanges() {
+    User user = entity(42L);
+    user.setAuthorizationVersion(4L);
+    String proof = jwt.generateStepUpProof(user);
+
+    User accountChanged = entity(42L);
+    accountChanged.setAuthorizationVersion(4L);
+    accountChanged.setAccountVersion(1L);
+    assertFalse(jwt.isStepUpProofValid(proof, accountChanged));
+
+    User authorizationChanged = entity(42L);
+    authorizationChanged.setAuthorizationVersion(5L);
+    assertFalse(jwt.isStepUpProofValid(proof, authorizationChanged));
   }
 
   @Test
@@ -61,6 +84,31 @@ class JwtServiceTest {
     assertEquals(9L, VersionedUserDetails.revision(entity));
     assertTrue(jwt.hasAccountRevision(token, 9L));
     assertFalse(jwt.hasAccountRevision(token, 3L));
+    assertTrue(jwt.hasAccountVersion(token, 3L));
+    assertFalse(jwt.hasAccountVersion(token, 9L));
+  }
+
+  @Test
+  void carriesSessionGenerationOnlyWhenRefreshSessionProvidesIt() {
+    User entity = entity(42L);
+
+    assertEquals("generation-1", jwt.extractSessionGeneration(jwt.generateToken(entity, "generation-1")));
+    assertNull(jwt.extractSessionGeneration(jwt.generateToken(entity)));
+  }
+
+  @Test
+  void rejectsLegacyAccessTokensWithoutAnAccountVersionClaim() {
+    var key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(
+        "ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI="));
+    String legacyToken = Jwts.builder()
+        .subject("42")
+        .claim("accountRevision", 0L)
+        .issuedAt(new Date())
+        .expiration(new Date(System.currentTimeMillis() + 60_000))
+        .signWith(key)
+        .compact();
+
+    assertFalse(jwt.hasAccountVersion(legacyToken, 0L));
   }
 
   private User entity(long id) {

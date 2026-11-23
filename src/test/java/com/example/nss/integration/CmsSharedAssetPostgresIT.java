@@ -2,6 +2,7 @@ package com.example.nss.integration;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.file.Files;
@@ -72,6 +73,7 @@ class CmsSharedAssetPostgresIT {
 
     mockMvc.perform(get("/api/public/media/" + asset))
         .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
         .andExpect(content().contentType("image/png"))
         .andExpect(content().bytes(png));
 

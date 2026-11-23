@@ -1,7 +1,7 @@
 package com.example.nss.institutional.controller;
 
 import com.example.nss.institutional.service.AboutService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;

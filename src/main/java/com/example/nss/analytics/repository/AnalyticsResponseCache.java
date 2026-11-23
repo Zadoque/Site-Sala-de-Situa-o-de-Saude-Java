@@ -10,6 +10,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 /** Best-effort response cache. Redis failures never make analytics unavailable. */
 public final class AnalyticsResponseCache {
+  private static final org.slf4j.Logger log =
+      org.slf4j.LoggerFactory.getLogger(AnalyticsResponseCache.class);
   private final StringRedisTemplate redis;
   private final ObjectMapper mapper;
   private final Duration ttl;
@@ -27,7 +29,8 @@ public final class AnalyticsResponseCache {
     try {
       String value = redis.opsForValue().get(key(requestKey));
       return value == null ? null : mapper.readValue(value, AnalyticsResult.class);
-    } catch (Exception ignored) {
+    } catch (Exception exception) {
+      log.debug("Analytics cache read failed: {}", exception.getClass().getSimpleName());
       return null;
     }
   }
@@ -36,8 +39,9 @@ public final class AnalyticsResponseCache {
     try {
       String value = mapper.writeValueAsString(response);
       redis.opsForValue().set(key(requestKey), value, ttl);
-    } catch (Exception ignored) {
+    } catch (Exception exception) {
       // Analytics remains available when the optional cache is unavailable.
+      log.debug("Analytics cache write failed: {}", exception.getClass().getSimpleName());
     }
   }
 

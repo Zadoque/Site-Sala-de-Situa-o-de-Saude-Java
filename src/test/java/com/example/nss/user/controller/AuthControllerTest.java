@@ -106,6 +106,31 @@ class AuthControllerTest {
   }
 
   @Test
+  void rejectsLoginWhenAuthorizationChangedAfterAuthentication() {
+    User authenticated = new User();
+    authenticated.setId(7L);
+    authenticated.setEmail("ana@example.com");
+    authenticated.setPassword("encoded");
+    authenticated.setAccountVersion(1L);
+    authenticated.setAuthorizationVersion(0L);
+    User current = new User();
+    current.setId(7L);
+    current.setEmail("ana@example.com");
+    current.setPassword("encoded");
+    current.setAccountVersion(1L);
+    current.setAuthorizationVersion(1L);
+    when(authentication.getPrincipal())
+        .thenReturn(new com.example.nss.user.security.VersionedUserDetails(authenticated));
+    when(authenticationManager.authenticate(any())).thenReturn(authentication);
+    when(userService.entityById(7L)).thenReturn(current);
+
+    assertThrows(
+        BadCredentialsException.class,
+        () -> controller.login(new LoginRequest("ana@example.com", "secret"), response));
+    verify(refreshSessions, never()).issue(any());
+  }
+
+  @Test
   void recordsFailedLoginAttemptsWhenAuthenticationFails() {
     BadCredentialsException failure = new BadCredentialsException("invalid");
     when(authenticationManager.authenticate(any())).thenThrow(failure);

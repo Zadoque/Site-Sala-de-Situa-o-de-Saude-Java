@@ -41,7 +41,7 @@ public class AccessRequestAdminController {
       @Valid @RequestBody AccessDecisionInput input,
       org.springframework.security.core.Authentication authentication) {
     var actor = userService.entityByEmail(authentication.getName());
-    if (!jwtService.isStepUpProofValid(stepUpProof, actor.getId())) {
+    if (!jwtService.isStepUpProofValid(stepUpProof, actor)) {
       throw new org.springframework.security.access.AccessDeniedException("Step-up inválido ou expirado");
     }
     var result = service.decide(requestId, new AccessDecisionCommand(input.decision(), input.reason(), input.targetRoles()), idempotencyKey, authentication.getName());

@@ -20,6 +20,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -42,6 +43,7 @@ class BulletinPublicationPostgresIT {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired @Qualifier("analyticsJdbcTemplate") JdbcTemplate analyticsJdbc;
   @Autowired UserRepository users;
   @Autowired BulletinAdminService bulletinAdmin;
   @Autowired PublicationCheckpointWorker checkpointWorker;
@@ -100,6 +102,52 @@ class BulletinPublicationPostgresIT {
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bulletins.issues WHERE disease_code='DENG'", Integer.class));
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bulletins.revisions", Integer.class));
     assertEquals(10L, jdbc.queryForObject("SELECT (snapshot_json->>'casesTotal')::BIGINT FROM bulletins.revisions", Long.class));
+  }
+
+  @Test
+  void restartKeepsTheSamePublicationIdempotent() {
+    String scopeHash = "r".repeat(64);
+    jdbc.update("INSERT INTO bulletins.auto_scopes(disease_code,scope_type,scope_code,source_dataset,enabled) VALUES ('DENG','BRAZIL','BR','GOLD_HUMAN',true)");
+    jdbc.update("INSERT INTO analytics.pipeline_publications(disease_codigo,ano,batch_id,geographic_scope_sha256,published_at,groups_total,cases_total,cd_mun) VALUES ('DENG',2026,'analytics-restart',?,TIMESTAMPTZ '2026-10-15 12:00:00+00',3,10,'3301009')", scopeHash);
+
+    checkpointWorker.poll();
+    var restartedWorker = new PublicationCheckpointWorker(analyticsJdbc, jdbc);
+    ReflectionTestUtils.setField(restartedWorker, "enabled", true);
+    restartedWorker.poll();
+
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bulletins.issues WHERE disease_code='DENG'", Integer.class));
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bulletins.revisions", Integer.class));
+    assertEquals("GENERATED", jdbc.queryForObject("SELECT result FROM bulletins.publication_checkpoints WHERE batch_id='analytics-restart'", String.class));
+  }
+
+  @Test
+  void concurrentPollsGenerateOneRevisionForTheSamePublication() throws Exception {
+    String scopeHash = "b".repeat(64);
+    jdbc.update("INSERT INTO bulletins.auto_scopes(disease_code,scope_type,scope_code,source_dataset,enabled) VALUES ('DENG','BRAZIL','BR','GOLD_HUMAN',true)");
+    jdbc.update("INSERT INTO analytics.pipeline_publications(disease_codigo,ano,batch_id,geographic_scope_sha256,published_at,groups_total,cases_total,cd_mun) VALUES ('DENG',2026,'analytics-concurrent',?,TIMESTAMPTZ '2026-10-15 12:00:00+00',3,10,'3301009')", scopeHash);
+
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    Future<?> first = pool.submit(() -> pollAfter(start));
+    Future<?> second = pool.submit(() -> pollAfter(start));
+    start.countDown();
+    first.get();
+    second.get();
+    pool.shutdownNow();
+
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bulletins.issues WHERE disease_code='DENG'", Integer.class));
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bulletins.revisions", Integer.class));
+    assertEquals("GENERATED", jdbc.queryForObject("SELECT result FROM bulletins.publication_checkpoints WHERE batch_id='analytics-concurrent'", String.class));
+  }
+
+  private void pollAfter(CountDownLatch start) {
+    try {
+      start.await();
+      checkpointWorker.poll();
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError(exception);
+    }
   }
 
   @Test

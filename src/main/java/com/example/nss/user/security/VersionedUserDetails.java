@@ -9,6 +9,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 public final class VersionedUserDetails extends org.springframework.security.core.userdetails.User {
   private static final long serialVersionUID = 1L;
   private final long revisionValue;
+  private final long accountVersionValue;
   private final long userId;
 
   public VersionedUserDetails(User user) {
@@ -29,6 +30,7 @@ public final class VersionedUserDetails extends org.springframework.security.cor
         true,
         authorities(user, roleCodes, grantCodes));
     revisionValue = revision(user);
+    accountVersionValue = accountVersion(user);
     userId = user.getId();
   }
 
@@ -53,11 +55,22 @@ public final class VersionedUserDetails extends org.springframework.security.cor
     return user.getAccountVersion();
   }
 
+  public static long accountVersion(User user) {
+    if (user.getAccountVersion() == null) {
+      throw new IllegalStateException("Conta ainda não foi persistida");
+    }
+    return user.getAccountVersion();
+  }
+
   public long accountId() {
     return userId;
   }
 
   public long accountRevision() {
     return revisionValue;
+  }
+
+  public long accountVersion() {
+    return accountVersionValue;
   }
 }

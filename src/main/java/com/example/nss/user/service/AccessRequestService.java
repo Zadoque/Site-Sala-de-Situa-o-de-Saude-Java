@@ -12,8 +12,10 @@ import java.util.HexFormat;
 import java.util.UUID;
 import java.util.List;
 import java.time.Instant;
+import java.util.Base64;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
+import com.example.nss.user.exception.RateLimitExceededException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,16 +26,18 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AccessRequestService {
   private final JdbcTemplate jdbc;
-  @Value("${nss.outbox.payload-secret:${JWT_SECRET:unit-test-only}}")
-  private String outboxPayloadSecret = "unit-test-only";
+  private final TokenGenerator tokenGenerator;
+  @Value("${nss.outbox.payload-secret}")
+  private String outboxPayloadSecret;
 
   @Transactional
   public AccessRequestSubmission submit(AccessRequestCommand input) {
     UUID requestId = UUID.randomUUID();
     String protocol = "NSS-" + requestId.toString().replace("-", "").substring(0, 12).toUpperCase();
     String email = input.email().trim().toLowerCase(java.util.Locale.ROOT);
-    String rawToken = UUID.randomUUID().toString() + UUID.randomUUID();
-    String trackingSecret = UUID.randomUUID().toString() + UUID.randomUUID();
+    enforceSubmissionPolicy(email);
+    String rawToken = newToken();
+    String trackingSecret = newToken();
     UUID tokenId = UUID.randomUUID();
     String tokenHash = sha256(rawToken);
     jdbc.update(
@@ -74,6 +78,20 @@ public class AccessRequestService {
         "INSERT INTO messaging.outbox(id,event_key,template_key,recipient_email,payload,dedupe_key) VALUES(?, 'ACCESS_REQUEST_RECEIVED', 'ACCESS_REQUEST_RECEIVED', ?, ?::jsonb, ?)",
         UUID.randomUUID(), email, "{\"values\":{\"protocol\":\"" + protocol + "\"}}", "access-request-received:" + requestId);
     return new AccessRequestSubmission(protocol, trackingSecret);
+  }
+
+  private void enforceSubmissionPolicy(String email) {
+    List<Long> rejectedRetry = jdbc.query(
+        "SELECT GREATEST(1, EXTRACT(EPOCH FROM (decided_at + interval '72 hours' - now()))::bigint) "
+            + "FROM identity.access_requests WHERE email_normalized=? AND status='REJECTED' "
+            + "AND decided_at > now() - interval '72 hours' ORDER BY decided_at DESC LIMIT 1",
+        (rs, row) -> rs.getLong(1), email);
+    if (!rejectedRetry.isEmpty()) throw new RateLimitExceededException(rejectedRetry.getFirst());
+    List<Long> confirmed = jdbc.query(
+        "SELECT count(*) FROM identity.access_requests WHERE email_normalized=? "
+            + "AND verified_at IS NOT NULL AND submitted_at > now() - interval '30 days'",
+        (rs, row) -> rs.getLong(1), email);
+    if (!confirmed.isEmpty() && confirmed.getFirst() >= 3) throw new RateLimitExceededException(30L * 24 * 60 * 60);
   }
 
   @Transactional(readOnly = true)
@@ -128,14 +146,20 @@ public class AccessRequestService {
         (rs, row) -> new PendingVerification(rs.getObject("id", UUID.class), rs.getString("email_normalized")), protocol.trim());
     if (rows.isEmpty()) return;
     PendingVerification request = rows.getFirst();
-    String rawToken = UUID.randomUUID() + UUID.randomUUID().toString();
+    String rawToken = newToken();
     UUID tokenId = UUID.randomUUID();
-    jdbc.update("UPDATE identity.one_time_tokens SET revoked_at=now() WHERE subject_id=? AND purpose='VERIFY_EMAIL' AND consumed_at IS NULL AND revoked_at IS NULL", request.id());
+    jdbc.update("UPDATE identity.one_time_tokens SET revoked_at=now() WHERE subject_id=? AND purpose='VERIFY_EMAIL' AND consumed_at IS NULL AND revoked_at IS NULL", request.id().toString());
     jdbc.update("INSERT INTO identity.one_time_tokens(id,purpose,subject_id,token_hash,email_normalized,expires_at) VALUES(?, 'VERIFY_EMAIL', ?, ?, ?, now() + interval '24 hours')",
-        tokenId, request.id(), sha256(rawToken), request.email());
+        tokenId, request.id().toString(), sha256(rawToken), request.email());
     jdbc.update("INSERT INTO messaging.outbox(id,event_key,template_key,recipient_email,payload,dedupe_key) VALUES(?, 'ACCESS_REQUEST_VERIFY', 'access-request-verify', ?, ?::jsonb, ?)",
         UUID.randomUUID(), request.email(), "{\"requestId\":\"" + request.id() + "\",\"tokenCiphertext\":\"" + com.example.nss.shared.service.OutboxPayloadCrypto.encrypt(outboxPayloadSecret, rawToken) + "\"}",
         "access-request-verify:" + request.id() + ":" + tokenId);
+  }
+
+  private String newToken() {
+    byte[] bytes = new byte[32];
+    tokenGenerator.nextBytes(bytes);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   }
 
   @Transactional(readOnly = true)

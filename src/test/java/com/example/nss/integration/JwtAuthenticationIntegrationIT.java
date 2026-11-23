@@ -69,11 +69,13 @@ class JwtAuthenticationIntegrationIT {
   @Test
   void rejectsTokenIssuedBeforeAccountWasDisabledAndReactivated() throws Exception {
     User user = persistUser("jwt-reactivated@nss.test", AccountType.USER, true);
+    Long issuedAccountVersion = user.getAccountVersion();
     String token = jwtService.generateToken(user);
     user.setAtivo(false);
     user = users.saveAndFlush(user);
     user.setAtivo(true);
     user = users.saveAndFlush(user);
+    org.junit.jupiter.api.Assertions.assertNotEquals(issuedAccountVersion, user.getAccountVersion());
 
     mockMvc
         .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))

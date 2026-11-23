@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,6 +21,7 @@ public class PublicAssetController {
   @GetMapping("/{assetId}")
   public ResponseEntity<Resource> get(@PathVariable UUID assetId) {
     var asset = service.resource(assetId);
-    return ResponseEntity.ok().contentType(MediaType.parseMediaType(asset.contentType())).body(asset.resource());
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+        .contentType(MediaType.parseMediaType(asset.contentType())).body(asset.resource());
   }
 }

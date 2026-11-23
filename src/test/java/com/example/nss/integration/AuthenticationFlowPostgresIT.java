@@ -59,12 +59,14 @@ class AuthenticationFlowPostgresIT {
   void accountVersionRejectsTokenAfterReactivationInPostgres() throws Exception {
     persistUser("versioned@nss.test", "Versioned", AccountType.USER, true, "Password123!");
     User user = users.findByEmailIgnoreCase("versioned@nss.test").orElseThrow();
+    Long issuedAccountVersion = user.getAccountVersion();
     String oldToken = jwtService.generateToken(user);
     user.setAtivo(false);
     user = users.saveAndFlush(user);
     user.setAtivo(true);
     users.saveAndFlush(user);
     User fresh = users.findById(user.getId()).orElseThrow();
+    org.junit.jupiter.api.Assertions.assertNotEquals(issuedAccountVersion, fresh.getAccountVersion());
 
     mockMvc
         .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + oldToken))

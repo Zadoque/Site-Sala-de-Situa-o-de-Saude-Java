@@ -72,10 +72,12 @@ public class ClinicController {
 
   @PostMapping("/{clinicId}/invitations")
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
-  public ResponseEntity<com.example.nss.user.dto.response.AcceptedResponse> invite(@PathVariable UUID clinicId, @Valid @RequestBody ClinicInvitationInput input, Authentication auth) {
-    String token = service.invite(clinicId, input.email(), input.reason(), auth.getName());
-    return ResponseEntity.accepted().body(new com.example.nss.user.dto.response.AcceptedResponse(true, "Convite criado e válido por 72 horas.", token));
+  public ResponseEntity<InvitationQueuedResponse> invite(@PathVariable UUID clinicId, @Valid @RequestBody ClinicInvitationInput input, Authentication auth) {
+    service.invite(clinicId, input.email(), input.reason(), auth.getName());
+    return ResponseEntity.accepted().body(new InvitationQueuedResponse(true, "Convite registrado para envio; válido por 72 horas."));
   }
+
+  public record InvitationQueuedResponse(boolean accepted, String message) {}
 
   @PostMapping("/invitations/accept")
   @PreAuthorize("isAuthenticated()")

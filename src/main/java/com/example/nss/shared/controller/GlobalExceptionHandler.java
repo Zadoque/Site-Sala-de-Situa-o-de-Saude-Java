@@ -8,6 +8,8 @@ import com.example.nss.user.exception.ActiveSessionException;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.user.exception.AuthStoreUnavailableException;
 import com.example.nss.user.exception.RateLimitExceededException;
+import com.example.nss.user.exception.IdempotencyConflictException;
+import com.example.nss.municipal.exception.DuplicateUploadException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.UUID;
@@ -32,12 +34,21 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.example.nss.shared.security.RequestIdFilter;
+import com.example.nss.audit.service.AuditWriteService;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+  private final ObjectProvider<AuditWriteService> auditWriters;
+
+  public GlobalExceptionHandler(ObjectProvider<AuditWriteService> auditWriters) {
+    this.auditWriters = auditWriters;
+  }
   @ExceptionHandler(ClinicVersionConflictException.class)
   public ResponseEntity<ErrorResponse> clinicConflict(HttpServletRequest request) {
     return error(HttpStatus.CONFLICT, "VERSION_CONFLICT", "A clínica foi alterada; recarregue e tente novamente", request);
@@ -85,12 +96,27 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(AuthorizationDeniedException.class)
   public ResponseEntity<ErrorResponse> handleAuthorizationDenied(HttpServletRequest request) {
+    recordAuthorizationDenied(request);
     return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "Acesso não autorizado", request);
   }
 
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<ErrorResponse> handleServiceAccessDenied(HttpServletRequest request) {
+    recordAuthorizationDenied(request);
     return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "Acesso não autorizado", request);
+  }
+
+  private void recordAuthorizationDenied(HttpServletRequest request) {
+    try {
+      Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+      AuditWriteService auditWriter = auditWriters.getIfAvailable();
+      if (auditWriter != null) {
+        auditWriter.recordAuthorizationDenied(authentication == null ? null : authentication.getName(),
+            request.getRequestURI());
+      }
+    } catch (RuntimeException ignored) {
+      // A falha do registro não pode alterar o 403 já determinado pela autorização.
+    }
   }
 
   @ExceptionHandler(ResponseStatusException.class)
@@ -149,6 +175,19 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ErrorResponse> handleConflict(HttpServletRequest request) {
     return error(HttpStatus.CONFLICT, "CONFLICT", "Recurso já existente", request);
+  }
+
+  @ExceptionHandler(IdempotencyConflictException.class)
+  public ResponseEntity<ErrorResponse> handleIdempotencyConflict(HttpServletRequest request) {
+    return error(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT", "Idempotency-Key já utilizado", request);
+  }
+
+  @ExceptionHandler(DuplicateUploadException.class)
+  public ResponseEntity<?> handleDuplicateUpload(DuplicateUploadException exception, HttpServletRequest request) {
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+        "timestamp", Instant.now(), "status", 409, "code", "DUPLICATE_UPLOAD",
+        "message", exception.getMessage(), "existingUploadId", exception.existingUploadId(),
+        "path", request.getRequestURI(), "requestId", request.getAttribute(RequestIdFilter.ATTRIBUTE) instanceof String id ? id : UUID.randomUUID().toString()));
   }
 
   @ExceptionHandler(InvalidFilterException.class)

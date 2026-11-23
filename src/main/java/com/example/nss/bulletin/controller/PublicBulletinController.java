@@ -8,18 +8,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
 
 @RestController
 @RequestMapping("/api/public/bulletins")
 @RequiredArgsConstructor
 public class PublicBulletinController {
   private final PublicBulletinService service;
-  @GetMapping public PublicBulletinPage page(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) { return service.page(page, size); }
-  @GetMapping("/{bulletinId}") public PublicBulletinResponse byId(@PathVariable UUID bulletinId) { return service.byId(bulletinId); }
+  @GetMapping public ResponseEntity<PublicBulletinPage> page(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.page(page, size)); }
+  @GetMapping("/{bulletinId}") public ResponseEntity<PublicBulletinResponse> byId(@PathVariable UUID bulletinId) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.byId(bulletinId)); }
   @GetMapping(value = "/{bulletinId}/html", produces = MediaType.TEXT_HTML_VALUE)
-  public ResponseEntity<String> html(@PathVariable UUID bulletinId) { return ResponseEntity.ok(service.html(bulletinId)); }
+  public ResponseEntity<String> html(@PathVariable UUID bulletinId) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.html(bulletinId)); }
   @GetMapping(value = "/{bulletinId}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
   public ResponseEntity<byte[]> pdf(@PathVariable UUID bulletinId) {
-    return ResponseEntity.ok().header("Content-Disposition", "inline; filename=boletim-" + bulletinId + ".pdf").body(service.pdf(bulletinId));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("Content-Disposition", "inline; filename=boletim-" + bulletinId + ".pdf").body(service.pdf(bulletinId));
   }
 }

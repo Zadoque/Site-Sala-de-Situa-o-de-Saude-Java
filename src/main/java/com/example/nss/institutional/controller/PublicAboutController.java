@@ -1,7 +1,7 @@
 package com.example.nss.institutional.controller;
 
 import com.example.nss.institutional.service.AboutService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

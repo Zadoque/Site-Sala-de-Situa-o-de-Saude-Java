@@ -1,5 +1,7 @@
 package com.example.nss.shared.service;
 
+import java.net.URI;
+import java.util.Set;
 import java.util.Map;
 
 /** Normative transactional e-mail catalog. Values are escaped before entering HTML. */
@@ -22,7 +24,11 @@ public final class EmailTemplateCatalog {
   public record Message(String subject, String plainText, String html) {}
 
   public static Message render(Key key, Map<String, String> values) {
-    String actionUrl = secureUrl(values.get("actionUrl"));
+    return render(key, values, Set.of());
+  }
+
+  static Message render(Key key, Map<String, String> values, Set<String> allowedOrigins) {
+    String actionUrl = secureUrl(values.get("actionUrl"), allowedOrigins);
     String title;
     String body;
     switch (key) {
@@ -91,15 +97,21 @@ public final class EmailTemplateCatalog {
   }
 
   static Message renderVersion(String subject, String plainText, String html, Map<String, String> values) {
+    return renderVersion(subject, plainText, html, values, Set.of());
+  }
+
+  static Message renderVersion(String subject, String plainText, String html,
+      Map<String, String> values, Set<String> allowedOrigins) {
     if (html.toLowerCase(java.util.Locale.ROOT).contains("<script")
         || html.toLowerCase(java.util.Locale.ROOT).contains("javascript:")
         || html.matches("(?is).*\\bon[a-z]+\\s*=.*")) {
       throw new IllegalArgumentException("template HTML contém conteúdo executável");
     }
-    String plain = expand(plainText, values, false)
+    String plain = expand(plainText, values, false, allowedOrigins)
         + "\n\nNSS/UENF — Esta mensagem é transacional. Não responda com senhas ou tokens.\n"
         + "Consulte a política de privacidade no portal institucional.";
-    return new Message(expand(subject, values, false), plain, expand(html, values, true));
+    return new Message(expand(subject, values, false, allowedOrigins), plain,
+        expand(html, values, true, allowedOrigins));
   }
 
   private static String value(Map<String, String> values, String key) {
@@ -107,20 +119,42 @@ public final class EmailTemplateCatalog {
     return value == null || value.isBlank() ? "não informado" : value;
   }
 
-  private static String secureUrl(String value) {
-    return value != null && value.startsWith("https://") ? value : "#";
+  private static String secureUrl(String value, Set<String> allowedOrigins) {
+    if (value == null) return "#";
+    try {
+      URI uri = URI.create(value);
+      String scheme = uri.getScheme();
+      String host = uri.getHost();
+      if (!"https".equalsIgnoreCase(scheme) || host == null || uri.getUserInfo() != null) return "#";
+      return allowedOrigins.stream().anyMatch(origin -> origin.equalsIgnoreCase(origin(uri)))
+          ? value : "#";
+    } catch (IllegalArgumentException exception) {
+      return "#";
+    }
   }
 
-  private static String expand(String template, Map<String, String> values, boolean html) {
+  private static String expand(String template, Map<String, String> values, boolean html,
+      Set<String> allowedOrigins) {
     String result = template;
     if (values != null) {
       for (Map.Entry<String, String> entry : values.entrySet()) {
         String value = entry.getValue() == null ? "" : entry.getValue();
-        if ("actionUrl".equals(entry.getKey())) value = secureUrl(value);
+        if ("actionUrl".equals(entry.getKey())) value = secureUrl(value, allowedOrigins);
         result = result.replace("{{" + entry.getKey() + "}}", html ? escape(value) : value);
       }
     }
     return result;
+  }
+
+  private static String origin(URI uri) {
+    int port = uri.getPort();
+    return "https://" + uri.getHost().toLowerCase(java.util.Locale.ROOT)
+        + (port == -1 || port == 443 ? "" : ":" + port);
+  }
+
+  private static String origin(String value) {
+    try { return origin(URI.create(value)); }
+    catch (IllegalArgumentException exception) { return ""; }
   }
 
   private static String escape(String value) {

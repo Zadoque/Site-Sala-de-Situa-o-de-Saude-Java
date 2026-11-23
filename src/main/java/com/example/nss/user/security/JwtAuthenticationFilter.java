@@ -18,10 +18,14 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+  private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
   private final JwtService jwtService;
   private final CustomUserDetailsService userDetailsService;
@@ -54,6 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (userDetails instanceof VersionedUserDetails versioned
             && jwtService.isTokenValid(token, userId, userDetails.isEnabled())
             && jwtService.hasAccountRevision(token, versioned.accountRevision())
+            && jwtService.hasAccountVersion(token, versioned.accountVersion())
             && activeSession(token, userId)) {
           UsernamePasswordAuthenticationToken authentication =
               new UsernamePasswordAuthenticationToken(
@@ -75,9 +80,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private boolean activeSession(String token, long userId) {
     String tokenGeneration = jwtService.extractSessionGeneration(token);
     if (tokenGeneration == null) return true;
-    StringRedisTemplate template = redis.getIfAvailable();
-    if (template == null) return false;
-    String activeGeneration = template.opsForValue().get("nss:auth:refresh:active:" + userId);
-    return Objects.equals(tokenGeneration, activeGeneration);
+    try {
+      StringRedisTemplate template = redis.getIfAvailable();
+      if (template == null) return false;
+      String activeGeneration = template.opsForValue().get("nss:auth:refresh:active:" + userId);
+      return Objects.equals(tokenGeneration, activeGeneration);
+    } catch (RuntimeException exception) {
+      log.warn("Falha ao consultar sessão Redis ({}); requisição permanecerá anônima",
+          exception.getClass().getSimpleName());
+      return false;
+    }
   }
 }

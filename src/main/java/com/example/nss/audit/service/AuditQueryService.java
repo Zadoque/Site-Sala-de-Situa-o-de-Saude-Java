@@ -15,8 +15,8 @@ public class AuditQueryService {
     long actor = jdbc.queryForObject("SELECT id FROM public.users WHERE lower(email)=lower(?)", Long.class, principal);
     long target = chief && requestedActor != null ? requestedActor : actor;
     String event = action == null || action.isBlank() ? null : action.trim();
-    long total = jdbc.queryForObject("SELECT count(*) FROM audit.user_activity_events WHERE actor_user_id=? AND (? IS NULL OR event_code=?)", Long.class, target, event, event);
-    List<AuditEvent> items = jdbc.query("SELECT id,event_code,result,resource_type,resource_id,occurred_at FROM audit.user_activity_events WHERE actor_user_id=? AND (? IS NULL OR event_code=?) ORDER BY occurred_at DESC,id DESC LIMIT ? OFFSET ?", (rs,row) -> new AuditEvent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getObject(6,OffsetDateTime.class)), target,event,event,size,page*size);
+    long total = jdbc.queryForObject("SELECT count(*) FROM audit.user_activity_events WHERE actor_user_id=? AND (CAST(? AS text) IS NULL OR event_code=?)", Long.class, target, event, event);
+    List<AuditEvent> items = jdbc.query("SELECT id,event_code,result,resource_type,resource_id,occurred_at FROM audit.user_activity_events WHERE actor_user_id=? AND (CAST(? AS text) IS NULL OR event_code=?) ORDER BY occurred_at DESC,id DESC LIMIT ? OFFSET ?", (rs,row) -> new AuditEvent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getObject(6,OffsetDateTime.class)), target,event,event,size,page*size);
     int pages = (int)Math.ceil(total/(double)size);
     return new Page(items,page,size,total,pages,page+1<pages);
   }

@@ -29,7 +29,7 @@ public class IdentityAuthorizationController {
   @DeleteMapping("/roles/{role}") @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL')")
   public UserSummaryResponse revokeRole(@PathVariable long userId, @PathVariable String role, @RequestHeader("Idempotency-Key") String key, @RequestHeader("X-Step-Up-Proof") String proof, @RequestParam(defaultValue="revogação administrativa") String reason, Authentication authentication) {
     var actor = users.entityByEmail(authentication.getName());
-    if (!jwt.isStepUpProofValid(proof, actor.getId())) throw new org.springframework.security.access.AccessDeniedException("Step-up inválido ou expirado");
+    if (!jwt.isStepUpProofValid(proof, actor)) throw new org.springframework.security.access.AccessDeniedException("Step-up inválido ou expirado");
     return response(service.revokeRole(userId, actor.getId(), role, reason, key));
   }
 
@@ -39,18 +39,18 @@ public class IdentityAuthorizationController {
   }
 
   @DeleteMapping("/grants/{permission}") @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
-  public UserSummaryResponse revokeGrant(@PathVariable long userId, @PathVariable String permission, @RequestHeader("Idempotency-Key") String key, @RequestParam(defaultValue="revogação administrativa") String reason, Authentication authentication) {
+  public UserSummaryResponse revokeGrant(@PathVariable long userId, @PathVariable String permission, @RequestHeader("Idempotency-Key") String key, @RequestParam(defaultValue="revogação administrativa") String reason, @RequestParam(required=false) java.util.UUID clinicId, Authentication authentication) {
     var actor = users.entityByEmail(authentication.getName());
-    return response(service.revokeGrant(userId, actor.getId(), permission, reason, key));
+    return response(service.revokeGrant(userId, actor.getId(), permission, reason, clinicId, key));
   }
 
   private void verifyStepUp(String proof, Authentication authentication) {
     var actor = users.entityByEmail(authentication.getName());
-    if (!jwt.isStepUpProofValid(proof, actor.getId())) throw new org.springframework.security.access.AccessDeniedException("Step-up inválido ou expirado");
+    if (!jwt.isStepUpProofValid(proof, actor)) throw new org.springframework.security.access.AccessDeniedException("Step-up inválido ou expirado");
   }
 
   private UserSummaryResponse response(UserAuthorizationSummary value) {
     return new UserSummaryResponse(value.id(), value.displayName(), value.email(), value.roles(),
-        value.permissions(), value.accountVersion(), value.active());
+        value.permissions(), value.accountVersion(), value.active(), value.grants());
   }
 }

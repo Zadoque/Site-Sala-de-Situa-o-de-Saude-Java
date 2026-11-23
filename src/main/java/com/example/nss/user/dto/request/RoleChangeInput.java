@@ -2,4 +2,4 @@ package com.example.nss.user.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 
-public record RoleChangeInput(@NotBlank String role, @NotBlank String reason, String stepUpProof) {}
+public record RoleChangeInput(@NotBlank String role, @NotBlank String reason, @NotBlank String stepUpProof) {}

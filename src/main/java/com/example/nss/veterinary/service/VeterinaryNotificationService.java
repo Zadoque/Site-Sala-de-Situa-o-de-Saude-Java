@@ -22,6 +22,9 @@ public class VeterinaryNotificationService {
   @Transactional
   public VetNotificationResponse submit(VetNotificationInput input, String principal, String idempotencyKey) {
     UUID sourceEvent = UUID.fromString(idempotencyKey);
+    Long actor = jdbc.queryForObject("SELECT id FROM public.users WHERE lower(email) = lower(?)", Long.class, principal);
+    int eligible = jdbc.queryForObject("SELECT count(*) FROM veterinary.clinics c JOIN veterinary.clinic_memberships m ON m.clinic_id = c.id AND m.status = 'ACTIVE' WHERE c.id = ? AND c.status = 'ACTIVE' AND m.user_id = ?", Integer.class, input.clinicId(), actor);
+    if (eligible != 1) throw new org.springframework.security.access.AccessDeniedException("Vínculo clínico ativo necessário");
     var existing = jdbc.query("SELECT id, clinic_id, status, created_at, version, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, territory_basis, municipality_ibge, neighborhood_id FROM veterinary.notifications WHERE source_event_id = ?", (rs, row) -> new ExistingNotification(
         new VetNotificationResponse(rs.getObject("id", UUID.class), rs.getObject("clinic_id", UUID.class), rs.getString("status"), "VET-" + rs.getObject("id", UUID.class).toString().replace("-", "").substring(0, 12).toUpperCase(), rs.getTimestamp("created_at").toInstant(), rs.getLong("version"), "VETERINARY_CLINICAL_V1"),
         rs.getObject("clinic_id", UUID.class), rs.getInt("species_code"), rs.getString("sex_code"), rs.getInt("castration_code"), rs.getInt("age_band_code"), rs.getString("breed_name"), (Boolean) rs.getObject("is_mixed_breed"), rs.getObject("notification_date", java.time.LocalDate.class), rs.getString("territory_basis"), rs.getString("municipality_ibge"), rs.getString("neighborhood_id")), sourceEvent);
@@ -30,14 +33,11 @@ public class VeterinaryNotificationService {
       if (!matches(value, input)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Idempotency-Key reutilizado com conteúdo diferente");
       return value.response();
     }
-    Long actor = jdbc.queryForObject("SELECT id FROM public.users WHERE lower(email) = lower(?)", Long.class, principal);
-    int eligible = jdbc.queryForObject("SELECT count(*) FROM veterinary.clinics c JOIN veterinary.clinic_memberships m ON m.clinic_id = c.id AND m.status = 'ACTIVE' WHERE c.id = ? AND c.status = 'ACTIVE' AND m.user_id = ?", Integer.class, input.clinicId(), actor);
-    if (eligible != 1) throw new org.springframework.security.access.AccessDeniedException("Vínculo clínico ativo necessário");
     UUID id = UUID.randomUUID();
     String territory = input.residenceMunicipalityIbge() == null ? "UNKNOWN_TERRITORY" : "ANIMAL_RESIDENCE_VERIFIED";
     int ageBand = ageBand(input.ageValue(), input.ageUnit());
     jdbc.update("INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)", id, input.clinicId(), actor, input.speciesCode(), input.sexCode(), input.castrationCode(), ageBand, input.breedName(), input.mixedBreed(), input.notificationDate(), input.notificationDate() == null ? input.ageUnknownReason() == null ? "NOT_INFORMED" : input.ageUnknownReason() : null, territory, input.residenceMunicipalityIbge(), input.residenceTerritoryCode(), sourceEvent);
-    jdbc.update("INSERT INTO veterinary.notification_events(notification_id, event_type, actor_user_id, event_payload) VALUES (?, 'SUBMIT', ?, '{}'::jsonb)", id, actor);
+    jdbc.update("INSERT INTO veterinary.notification_events(id, notification_id, event_type, actor_user_id, event_payload) VALUES (?, ?, 'SUBMIT', ?, '{}'::jsonb)", UUID.randomUUID(), id, actor);
     jdbc.update("INSERT INTO messaging.outbox(id, event_key, template_key, recipient_email, payload, dedupe_key) VALUES (?, 'VET_NOTIFICATION_RECEIVED', 'VET_NOTIFICATION_RECEIPT', ?, ?::jsonb, ?)",
         UUID.randomUUID(), principal,
         "{\"values\":{\"protocol\":\"VET-" + id.toString().replace("-", "").substring(0, 12).toUpperCase() + "\",\"clinic\":\"" + input.clinicId() + "\",\"status\":\"SUBMITTED\"}}",
@@ -49,6 +49,9 @@ public class VeterinaryNotificationService {
   public VetNotificationPage page(UUID clinicId, int page, int size, String principal, boolean broadScope) {
     if (page < 0 || size < 1 || size > 60) throw new IllegalArgumentException("page/size inválidos");
     Long actor = jdbc.queryForObject("SELECT id FROM public.users WHERE lower(email) = lower(?)", Long.class, principal);
+    if (!broadScope && !jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM veterinary.clinic_memberships WHERE clinic_id=? AND user_id=? AND status='ACTIVE')", Boolean.class, clinicId, actor)) {
+      throw new org.springframework.security.access.AccessDeniedException("Vínculo clínico ativo necessário");
+    }
     String scope = broadScope ? "" : " AND EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id = n.clinic_id AND m.user_id = ? AND m.status = 'ACTIVE')";
     long total = broadScope ? jdbc.queryForObject("SELECT count(*) FROM veterinary.notifications WHERE clinic_id = ?", Long.class, clinicId) : jdbc.queryForObject("SELECT count(*) FROM veterinary.notifications n WHERE n.clinic_id = ?" + scope, Long.class, clinicId, actor);
     List<VetNotificationResponse> items = broadScope ? jdbc.query("SELECT id, clinic_id, status, created_at, version FROM veterinary.notifications WHERE clinic_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?", this::map, clinicId, size, page * size) : jdbc.query("SELECT n.id, n.clinic_id, n.status, n.created_at, n.version FROM veterinary.notifications n WHERE n.clinic_id = ?" + scope + " ORDER BY n.created_at DESC LIMIT ? OFFSET ?", this::map, clinicId, actor, size, page * size);
@@ -70,7 +73,7 @@ public class VeterinaryNotificationService {
     if (eligible != 1) throw new org.springframework.security.access.AccessDeniedException("Vínculo clínico ativo necessário");
     if ("CANCELLATION".equals(input.kind())) {
       jdbc.update("UPDATE veterinary.notifications SET status = 'CANCELLED', version = version + 1 WHERE id = ? AND status NOT IN ('CANCELLED', 'SUPERSEDED')", notificationId);
-      jdbc.update("INSERT INTO veterinary.notification_events(notification_id, event_type, actor_user_id, reason) VALUES (?, 'CANCEL', ?, ?)", notificationId, actor, input.reason());
+      jdbc.update("INSERT INTO veterinary.notification_events(id, notification_id, event_type, actor_user_id, reason) VALUES (?, ?, 'CANCEL', ?, ?)", UUID.randomUUID(), notificationId, actor, input.reason());
       complete(actor, route, key, notificationId);
       return jdbc.queryForObject("SELECT id, clinic_id, status, created_at, version FROM veterinary.notifications WHERE id = ?", this::map, notificationId);
     }
@@ -80,7 +83,7 @@ public class VeterinaryNotificationService {
     String territory = corrected.residenceMunicipalityIbge() == null ? "UNKNOWN_TERRITORY" : "ANIMAL_RESIDENCE_VERIFIED";
     jdbc.update("INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, supersedes_notification_id, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)", id, original, actor, notificationId, corrected.speciesCode(), corrected.sexCode(), corrected.castrationCode(), ageBand(corrected.ageValue(), corrected.ageUnit()), corrected.breedName(), corrected.mixedBreed(), corrected.notificationDate(), corrected.notificationDate() == null ? "NOT_INFORMED" : null, territory, corrected.residenceMunicipalityIbge(), corrected.residenceTerritoryCode(), UUID.randomUUID());
     jdbc.update("UPDATE veterinary.notifications SET status = 'SUPERSEDED', version = version + 1 WHERE id = ? AND status NOT IN ('CANCELLED', 'SUPERSEDED')", notificationId);
-    jdbc.update("INSERT INTO veterinary.notification_events(notification_id, event_type, actor_user_id, reason) VALUES (?, 'RECTIFY', ?, ?)", id, actor, input.reason());
+    jdbc.update("INSERT INTO veterinary.notification_events(id, notification_id, event_type, actor_user_id, reason) VALUES (?, ?, 'RECTIFY', ?, ?)", UUID.randomUUID(), id, actor, input.reason());
     complete(actor, route, key, id);
     return jdbc.queryForObject("SELECT id, clinic_id, status, created_at, version FROM veterinary.notifications WHERE id = ?", this::map, id);
   }

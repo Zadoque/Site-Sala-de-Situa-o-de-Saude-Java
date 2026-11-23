@@ -46,8 +46,8 @@ spring:
           writetimeout: ${MAIL_WRITE_TIMEOUT:5000}
   servlet:
     multipart:
-      max-file-size: ${NSS_CMS_MAX_FILE_SIZE:10MB}
-      max-request-size: ${NSS_CMS_MAX_REQUEST_SIZE:12MB}
+      max-file-size: 104857600B
+      max-request-size: 115343360B
 
 api:
   mail:
@@ -78,7 +78,7 @@ nss:
   outbox:
     enabled: ${NSS_OUTBOX_ENABLED:false}
     poll-ms: ${NSS_OUTBOX_POLL_MS:5000}
-    payload-secret: ${NSS_OUTBOX_PAYLOAD_SECRET:${JWT_SECRET:}}
+    payload-secret: ${NSS_OUTBOX_PAYLOAD_SECRET}
   municipal-upload-root: ${NSS_MUNICIPAL_UPLOAD_ROOT:/data/municipal-uploads}
   cms-asset-root: ${NSS_CMS_ASSET_ROOT:/data/cms-assets}
   cms-orphan-cleanup-enabled: ${NSS_CMS_ORPHAN_CLEANUP_ENABLED:false}

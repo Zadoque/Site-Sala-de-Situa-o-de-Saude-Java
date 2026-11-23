@@ -29,7 +29,10 @@ public interface UserMapper {
         value.accountType(),
         value.active(),
         value.firstAccessPending(),
-        value.passwordCreatedAt());
+        value.passwordCreatedAt(),
+        value.roles(),
+        value.permissions(),
+        value.grants());
   }
 
   default UserPageResponse toPageResponse(UserPageView value) {

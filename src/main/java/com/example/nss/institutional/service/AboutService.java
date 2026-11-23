@@ -1,7 +1,7 @@
 package com.example.nss.institutional.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
@@ -30,8 +30,7 @@ public class AboutService {
 
   @Transactional
   public JsonNode publish(JsonNode content, long expectedRevision, String principal) {
-    if (content == null || !content.isObject() || !content.hasNonNull("mission")
-        || !content.path("institutions").isArray() || !content.path("team").isArray()) {
+    if (!validContent(content)) {
       throw new IllegalArgumentException("página institucional inválida");
     }
     jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext('nss.institutional.about'))", Object.class);
@@ -46,9 +45,32 @@ public class AboutService {
     return withRevision(content, revision);
   }
 
+  private boolean validContent(JsonNode content) {
+    if (content == null || !content.isObject() || !content.path("mission").isTextual()
+        || content.path("mission").asText().isBlank()
+        || (content.has("description") && !content.path("description").isTextual())
+        || !content.path("institutions").isArray() || !content.path("team").isArray()) return false;
+    for (JsonNode institution : content.path("institutions")) {
+      if (!institution.isObject() || !institution.path("name").isTextual()
+          || institution.path("name").asText().isBlank() || !institution.path("level").isIntegralNumber()
+          || (institution.has("logoAssetId") && !institution.path("logoAssetId").isTextual())
+          || (institution.has("officialUrl") && !institution.path("officialUrl").isTextual())) return false;
+    }
+    for (JsonNode member : content.path("team")) {
+      if (!member.isObject() || !member.path("displayName").isTextual()
+          || member.path("displayName").asText().isBlank() || !member.path("role").isTextual()
+          || member.path("role").asText().isBlank()
+          || (member.has("bio") && !member.path("bio").isTextual())
+          || (member.has("visible") && !member.path("visible").isBoolean())
+          || (member.has("socialLinks") && (!member.path("socialLinks").isArray()
+              || !java.util.stream.StreamSupport.stream(member.path("socialLinks").spliterator(), false).allMatch(JsonNode::isTextual)))) return false;
+    }
+    return true;
+  }
+
   private JsonNode withRevision(JsonNode content, int revision) {
     if (!content.isObject()) throw new IllegalStateException("conteúdo institucional inválido");
-    ((com.fasterxml.jackson.databind.node.ObjectNode) content).put("revision", revision);
+    ((tools.jackson.databind.node.ObjectNode) content).put("revision", revision);
     return content;
   }
 

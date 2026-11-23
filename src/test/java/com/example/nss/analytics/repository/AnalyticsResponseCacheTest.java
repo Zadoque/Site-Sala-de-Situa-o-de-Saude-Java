@@ -1,6 +1,7 @@
 package com.example.nss.analytics.repository;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,6 +15,7 @@ import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -35,7 +37,7 @@ class AnalyticsResponseCacheTest {
 
     cache.put("municipalities|DENG|2024", response);
 
-    assertNotNull(cache.get("municipalities|DENG|2024"));
+    assertEquals(response, cache.get("municipalities|DENG|2024"));
     verify(values).set(anyString(), anyString(), any(Duration.class));
   }
 
@@ -84,8 +86,8 @@ class AnalyticsResponseCacheTest {
         1L,
         new AnalyticsResult.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
         List.of(),
-        null,
-        null);
+        Instant.parse("2026-11-21T12:00:00Z"),
+        Instant.parse("2026-11-21T12:05:00Z"));
   }
 
   private String json(AnalyticsResult value) {

@@ -92,10 +92,7 @@ class AuthControllerContractIT {
         .perform(
             org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
                 "/api/v1/auth/csrf"))
-        .andExpect(status().isOk())
-        .andExpect(
-            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.blankOrNullString())))
+        .andExpect(status().isNoContent())
         .andExpect(
             header().string("Set-Cookie", org.hamcrest.Matchers.containsString("XSRF-TOKEN=")));
   }

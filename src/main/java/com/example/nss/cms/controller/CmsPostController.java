@@ -31,12 +31,11 @@ public class CmsPostController {
   }
 
   @PatchMapping("/{postId}")
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasAnyRole('ESCRITOR','ESCRITOR_CHEFE')")
   public PostResponse edit(@PathVariable UUID postId, @RequestHeader("If-Match") String etag,
       @Valid @RequestBody PostInput input, Authentication auth) {
     long version = Long.parseLong(etag.replace("\"", ""));
-    boolean chief = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
-        || a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
+    boolean chief = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
     return service.edit(postId, version, input, auth.getName(), chief);
   }
 

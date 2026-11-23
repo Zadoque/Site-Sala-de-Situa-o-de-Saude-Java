@@ -99,10 +99,12 @@ class FirstAccessIntegrationIT {
     assertEquals("PASSWORD_RESET", token.getPurpose());
     assertEquals("PENDING", token.getStatus());
     org.mockito.Mockito.verify(mail)
-        .sendTextAfterCommit(
+        .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("password-request-http@nss.test"),
-            org.mockito.ArgumentMatchers.contains("Redefinição"),
-            org.mockito.ArgumentMatchers.any());
+            org.mockito.ArgumentMatchers.eq(
+                com.example.nss.shared.service.EmailTemplateCatalog.Key.PASSWORD_RESET),
+            org.mockito.ArgumentMatchers.argThat(values ->
+                values.get("actionUrl").contains("/redefinir-senha?token=")));
   }
 
   @Test

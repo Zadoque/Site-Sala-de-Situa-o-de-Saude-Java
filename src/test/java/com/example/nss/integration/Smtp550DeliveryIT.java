@@ -41,6 +41,7 @@ class Smtp550DeliveryIT {
         MailDeliveryException exception = assertThrows(MailDeliveryException.class,
             () -> new MailService(sender).sendTextRequired("recipient@nss.test", "teste", "corpo"));
         assertEquals("Não foi possível enviar o e-mail. Verifique a configuração SMTP.", exception.getMessage());
+        assertEquals(true, exception.isPermanentSmtpFailure());
         served.get(5, TimeUnit.SECONDS);
       } finally {
         executor.shutdownNow();

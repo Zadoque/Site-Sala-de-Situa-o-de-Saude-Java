@@ -62,7 +62,8 @@ public class SecurityConfig {
 
     http.csrf(
             csrf ->
-                csrf.csrfTokenRepository(csrfTokenRepository())
+                csrf.spa()
+                    .csrfTokenRepository(csrfTokenRepository())
                     .ignoringRequestMatchers(
                         "/api/v1/auth/login",
                         "/api/v1/auth/refresh",

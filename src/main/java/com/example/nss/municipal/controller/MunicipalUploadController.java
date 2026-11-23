@@ -23,9 +23,9 @@ public class MunicipalUploadController {
   @PreAuthorize("hasAnyRole('ADMIN','REPRESENTANTE_MUNICIPAL')")
   public MunicipalUploadResponse receive(@RequestParam String municipalityIbge, @RequestParam String disease,
       @RequestParam String competence, @RequestParam MultipartFile file, @RequestParam(required = false) UUID supersedesUploadId,
-      @RequestParam @AssertTrue boolean sourceDeclaration, Authentication auth) {
+      @RequestParam @AssertTrue boolean sourceDeclaration, @RequestHeader("Idempotency-Key") String idempotencyKey, Authentication auth) {
     if (!sourceDeclaration) throw new IllegalArgumentException("sourceDeclaration é obrigatório");
-    return service.receive(municipalityIbge, disease, competence, file, supersedesUploadId, auth.getName());
+    return service.receive(municipalityIbge, disease, competence, file, supersedesUploadId, idempotencyKey, auth.getName());
   }
 
   @GetMapping

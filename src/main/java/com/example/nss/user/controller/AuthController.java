@@ -119,10 +119,13 @@ public class AuthController {
   }
 
   @org.springframework.web.bind.annotation.GetMapping("/csrf")
-  public ResponseEntity<String> csrf(
-      CsrfToken token, HttpServletRequest request, HttpServletResponse response) {
-    csrfTokenRepository.saveToken(token, request, response);
-    return ResponseEntity.ok(token.getToken());
+  public ResponseEntity<Void> csrf(HttpServletRequest request, HttpServletResponse response) {
+    CsrfToken token = csrfTokenRepository.loadToken(request);
+    if (token == null) {
+      token = csrfTokenRepository.generateToken(request);
+      csrfTokenRepository.saveToken(token, request, response);
+    }
+    return ResponseEntity.noContent().build();
   }
 
   @PostMapping("/login")
@@ -148,7 +151,9 @@ public class AuthController {
     com.example.nss.user.entity.User entity = userService.entityById(userDetails.accountId());
     if (!entity.isAtivo()
         || entity.getPassword() == null
-        || !java.util.Objects.equals(entity.getAccountVersion(), userDetails.accountRevision())) {
+        || !java.util.Objects.equals(entity.getAccountVersion(), userDetails.accountVersion())
+        || com.example.nss.user.security.VersionedUserDetails.revision(entity)
+            != userDetails.accountRevision()) {
       throw new org.springframework.security.authentication.BadCredentialsException(
           "Conta inválida");
     }

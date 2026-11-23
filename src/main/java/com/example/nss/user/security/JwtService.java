@@ -42,6 +42,7 @@ public class JwtService {
         Jwts.builder()
             .subject(String.valueOf(user.getId()))
             .claim("accountRevision", VersionedUserDetails.revision(user))
+            .claim("accountVersion", VersionedUserDetails.accountVersion(user))
             .issuedAt(issuedAt)
             .expiration(expirationDate);
     if (sessionGeneration != null && !sessionGeneration.isBlank()) {
@@ -56,6 +57,8 @@ public class JwtService {
     return Jwts.builder()
         .subject(String.valueOf(user.getId()))
         .claim("stepUp", true)
+        .claim("accountRevision", VersionedUserDetails.revision(user))
+        .claim("accountVersion", VersionedUserDetails.accountVersion(user))
         .issuedAt(issuedAt)
         .expiration(expirationDate)
         .signWith(signingKey)
@@ -77,16 +80,25 @@ public class JwtService {
     return tokenRevision != null && tokenRevision == revision;
   }
 
+  public boolean hasAccountVersion(String token, long accountVersion) {
+    Long tokenVersion = extractClaim(token, claims -> claims.get("accountVersion", Long.class));
+    return tokenVersion != null && tokenVersion == accountVersion;
+  }
+
   public String extractSessionGeneration(String token) {
     return extractClaim(token, claims -> claims.get("sessionGeneration", String.class));
   }
 
-  public boolean isStepUpProofValid(String token, long userId) {
+  public boolean isStepUpProofValid(String token, User user) {
     try {
       Claims claims = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
       return Boolean.TRUE.equals(claims.get("stepUp", Boolean.class))
-          && String.valueOf(userId).equals(claims.getSubject())
-          && claims.getExpiration().after(new Date());
+          && String.valueOf(user.getId()).equals(claims.getSubject())
+          && claims.getExpiration().after(new Date())
+          && Long.valueOf(VersionedUserDetails.revision(user)).equals(
+              claims.get("accountRevision", Long.class))
+          && Long.valueOf(VersionedUserDetails.accountVersion(user)).equals(
+              claims.get("accountVersion", Long.class));
     } catch (RuntimeException exception) {
       return false;
     }

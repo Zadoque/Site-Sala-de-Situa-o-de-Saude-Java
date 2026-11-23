@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/api/public/posts")
@@ -17,15 +19,15 @@ public class PublicPostController {
   private final PublicPostService service;
 
   @GetMapping
-  public PublicPostPage page(
+  public ResponseEntity<PublicPostPage> page(
       @RequestParam(required = false) String q,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
-    return service.page(q, page, size);
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.page(q, page, size));
   }
 
   @GetMapping("/{slug}")
-  public PublicPostResponse bySlug(@PathVariable String slug) {
-    return service.bySlug(slug);
+  public ResponseEntity<PublicPostResponse> bySlug(@PathVariable String slug) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.bySlug(slug));
   }
 }

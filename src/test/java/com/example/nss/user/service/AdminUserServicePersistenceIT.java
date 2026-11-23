@@ -66,8 +66,11 @@ class AdminUserServicePersistenceIT {
     assertEquals("PASSWORD_RESET", invitation.getPurpose());
     assertEquals("PENDING", invitation.getStatus());
     verify(mail)
-        .sendTextRequired(
-            eq(email), eq("Redefinição de senha do NSS"), org.mockito.ArgumentMatchers.any());
+        .sendTemplateRequired(
+            eq(email),
+            eq(com.example.nss.shared.service.EmailTemplateCatalog.Key.PASSWORD_RESET),
+            org.mockito.ArgumentMatchers.argThat(values ->
+                values.get("actionUrl").contains("/redefinir-senha?token=")));
   }
 
   @Test
