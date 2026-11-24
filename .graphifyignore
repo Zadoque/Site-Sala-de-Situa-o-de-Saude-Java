@@ -1,0 +1,5 @@
+# Saídas de build e documentos binários gerados
+presentation/*.pdf
+presentation/*.docx
+presentation/_book/
+load-tests/results/
