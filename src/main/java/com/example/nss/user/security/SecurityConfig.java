@@ -1,5 +1,6 @@
 package com.example.nss.user.security;
 
+import com.example.nss.shared.security.RequestIdFilter;
 import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,11 +18,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import com.example.nss.shared.security.RequestIdFilter;
-import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 @Configuration
 @EnableWebSecurity
@@ -91,13 +91,23 @@ public class SecurityConfig {
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .headers(headers -> {
-          headers.contentTypeOptions(contentType -> { });
-          headers.frameOptions(frame -> frame.deny());
-          headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
-          headers.permissionsPolicy(permissions -> permissions.policy("camera=(), microphone=(), geolocation=(), payment=()"));
-          headers.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
-        })
+        .headers(
+            headers -> {
+              headers.contentTypeOptions(contentType -> {});
+              headers.frameOptions(frame -> frame.deny());
+              headers.referrerPolicy(
+                  referrer ->
+                      referrer.policy(
+                          ReferrerPolicyHeaderWriter.ReferrerPolicy
+                              .STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
+              headers.permissionsPolicy(
+                  permissions ->
+                      permissions.policy("camera=(), microphone=(), geolocation=(), payment=()"));
+              headers.contentSecurityPolicy(
+                  csp ->
+                      csp.policyDirectives(
+                          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
+            })
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(
@@ -143,8 +153,14 @@ public class SecurityConfig {
       config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).toList());
     config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(
-        java.util.List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Step-Up-Proof",
-            "If-Match", "X-Request-Id", "X-XSRF-TOKEN"));
+        java.util.List.of(
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-Step-Up-Proof",
+            "If-Match",
+            "X-Request-Id",
+            "X-XSRF-TOKEN"));
     config.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", config);

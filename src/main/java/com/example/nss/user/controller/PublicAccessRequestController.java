@@ -1,20 +1,20 @@
 package com.example.nss.user.controller;
 
-import com.example.nss.user.dto.request.AccessRequestInput;
-import com.example.nss.user.dto.request.AccessVerificationInput;
+import com.example.nss.user.dto.request.AccessRequestRequest;
+import com.example.nss.user.dto.request.AccessVerificationRequest;
 import com.example.nss.user.dto.response.AcceptedResponse;
+import com.example.nss.user.entity.AccessRequestCommand;
 import com.example.nss.user.entity.AccessRequestTracking;
 import com.example.nss.user.service.AccessRequestService;
 import com.example.nss.user.service.AuthRateLimiter;
-import com.example.nss.user.entity.AccessRequestCommand;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -25,23 +25,38 @@ public class PublicAccessRequestController {
   private final AuthRateLimiter rateLimiter;
 
   @PostMapping
-  public ResponseEntity<AcceptedResponse> submit(@Valid @RequestBody AccessRequestInput input) {
-    var submission = service.submit(new AccessRequestCommand(input.name(), input.email(), input.reason(), input.requestedRole()));
-    return ResponseEntity.accepted().body(new AcceptedResponse(true, "Solicitação recebida. Confirme o e-mail para entrar na fila de análise.", submission.protocol() + ":" + submission.trackingSecret()));
+  public ResponseEntity<AcceptedResponse> submit(@Valid @RequestBody AccessRequestRequest input) {
+    var submission =
+        service.submit(
+            new AccessRequestCommand(
+                input.name(), input.email(), input.reason(), input.requestedRole()));
+    return ResponseEntity.accepted()
+        .body(
+            new AcceptedResponse(
+                true,
+                "Solicitação recebida. Confirme o e-mail para entrar na fila de análise.",
+                submission.protocol() + ":" + submission.trackingSecret()));
   }
 
   @PostMapping("/verify")
   public ResponseEntity<AcceptedResponse> verify(
-      @Valid @RequestBody AccessVerificationInput input) {
+      @Valid @RequestBody AccessVerificationRequest input) {
     service.verify(input.token());
-    return ResponseEntity.ok(new AcceptedResponse(true, "E-mail confirmado. Solicitação encaminhada para análise.", null));
+    return ResponseEntity.ok(
+        new AcceptedResponse(
+            true, "E-mail confirmado. Solicitação encaminhada para análise.", null));
   }
 
   @PostMapping("/resend")
   public ResponseEntity<AcceptedResponse> resend(@RequestParam String protocol) {
     rateLimiter.registerAccessRequestResend(protocol);
     service.resendVerification(protocol);
-    return ResponseEntity.accepted().body(new AcceptedResponse(true, "Se a solicitação puder receber nova confirmação, um e-mail será enviado.", null));
+    return ResponseEntity.accepted()
+        .body(
+            new AcceptedResponse(
+                true,
+                "Se a solicitação puder receber nova confirmação, um e-mail será enviado.",
+                null));
   }
 
   @GetMapping("/status")

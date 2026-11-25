@@ -2,18 +2,16 @@ package com.example.nss.cms.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.example.nss.cms.dto.mapper.AssetMapper;
+import com.example.nss.cms.repository.CmsAssetRepository;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -22,14 +20,20 @@ class CmsAssetServiceTest {
   void storesDecodedPngWithHashAndDimensions() throws Exception {
     var root = Files.createTempDirectory("nss-cms-assets-");
     var bytes = png();
-    var jdbc = mock(JdbcTemplate.class);
-    when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(42L);
-    var service = new CmsAssetService(jdbc);
+    var repository = mock(CmsAssetRepository.class);
+    when(repository.findOwnerId("writer@example.com")).thenReturn(42L);
+    var service = new CmsAssetService(repository, new AssetMapper());
     var field = CmsAssetService.class.getDeclaredField("assetRoot");
     field.setAccessible(true);
     field.set(service, root.toString());
 
-    var result = service.upload(new MockMultipartFile("file", "x.png", "text/plain", bytes), "logo", null, null, "writer@example.com");
+    var result =
+        service.upload(
+            new MockMultipartFile("file", "x.png", "text/plain", bytes),
+            "logo",
+            null,
+            null,
+            "writer@example.com");
 
     assertEquals("image/png", result.mimeType());
     assertEquals(2, result.widthPx());
@@ -39,10 +43,12 @@ class CmsAssetServiceTest {
 
   @Test
   void rejectsContentWithAnUntrustedSignature() {
-    var service = new CmsAssetService(mock(JdbcTemplate.class));
+    var service = new CmsAssetService(mock(CmsAssetRepository.class), new AssetMapper());
     var file = new MockMultipartFile("file", "x.jpg", "image/jpeg", "not-an-image".getBytes());
 
-    assertThrows(ResponseStatusException.class, () -> service.upload(file, null, null, null, "writer@example.com"));
+    assertThrows(
+        ResponseStatusException.class,
+        () -> service.upload(file, null, null, null, "writer@example.com"));
   }
 
   private byte[] png() throws Exception {

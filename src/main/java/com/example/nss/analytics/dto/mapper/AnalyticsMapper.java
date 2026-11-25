@@ -1,15 +1,18 @@
 package com.example.nss.analytics.dto.mapper;
 
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
-import com.example.nss.analytics.dto.response.CasoResumoResponse;
+import com.example.nss.analytics.dto.response.DiseaseListResponse;
 import com.example.nss.analytics.dto.response.MetadataResponse;
 import com.example.nss.analytics.entity.AnalyticsResult;
 import com.example.nss.analytics.entity.MetadataResult;
-import com.example.nss.analytics.repository.CasoResumo;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AnalyticsMapper {
+  public DiseaseListResponse toDiseaseListResponse(java.util.List<String> diseases) {
+    return new DiseaseListResponse(diseases);
+  }
+
   public AnalyticsResponse toResponse(AnalyticsResult value) {
     return new AnalyticsResponse(
         value.metric(),
@@ -55,20 +58,5 @@ public class AnalyticsMapper {
             .map(scope -> new MetadataResponse.MunicipalityOnlyScope(scope.disease(), scope.year()))
             .toList(),
         value.publicationFingerprint());
-  }
-
-  public CasoResumoResponse toResponse(CasoResumo value) {
-    return new CasoResumoResponse(
-        value.codigoDoenca(),
-        value.ano(),
-        value.mes(),
-        value.codigoMunicipio(),
-        value.codigoUnidade(),
-        value.classificacao(),
-        value.evolucao(),
-        value.sexo(),
-        value.semanaNotificacao(),
-        value.anoNascimento(),
-        value.totalCasos());
   }
 }

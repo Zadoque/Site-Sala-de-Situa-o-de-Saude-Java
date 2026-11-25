@@ -5,8 +5,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -25,13 +25,17 @@ final class MunicipalUploadSafety {
   private MunicipalUploadSafety() {}
 
   static String quarantineReason(MultipartFile file) {
-    String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+    String name =
+        file.getOriginalFilename() == null
+            ? ""
+            : file.getOriginalFilename().toLowerCase(Locale.ROOT);
     try {
       if (!isAllowedExtension(name)) return "extensão de arquivo não permitida";
       if (!isCompatibleMime(name, file.getContentType())) return "MIME declarado incompatível";
       if (name.endsWith(".xls")) return xlsReason(file);
       if (name.endsWith(".xlsx")) return xlsxReason(file);
-      if (name.endsWith(".csv")) return hasCsvFormula(file) ? "fórmula de planilha detectada" : null;
+      if (name.endsWith(".csv"))
+        return hasCsvFormula(file) ? "fórmula de planilha detectada" : null;
       return "extensão de arquivo não permitida";
     } catch (Exception exception) {
       return "não foi possível inspecionar o conteúdo";
@@ -46,8 +50,11 @@ final class MunicipalUploadSafety {
     if (contentType == null || contentType.isBlank()) return false;
     String mime = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
     if (name.endsWith(".csv")) {
-      return mime.equals("text/csv") || mime.equals("text/plain") || mime.equals("application/csv")
-          || mime.equals("application/vnd.ms-excel") || mime.equals("application/octet-stream");
+      return mime.equals("text/csv")
+          || mime.equals("text/plain")
+          || mime.equals("application/csv")
+          || mime.equals("application/vnd.ms-excel")
+          || mime.equals("application/octet-stream");
     }
     if (name.endsWith(".xls")) {
       return mime.equals("application/vnd.ms-excel") || mime.equals("application/octet-stream");
@@ -61,15 +68,24 @@ final class MunicipalUploadSafety {
       if (hasVbaStream(poifs.getRoot())) return "macro ou conteúdo incorporado não permitido";
     }
     try (var workbook = new HSSFWorkbook(file.getInputStream())) {
-      if (!workbook.getAllEmbeddedObjects().isEmpty()) return "macro ou conteúdo incorporado não permitido";
-      if (workbook.getInternalWorkbook().getHyperlinks().stream().anyMatch(link ->
-          link.getAddress() != null && !link.getAddress().isBlank() && !link.isDocumentLink())) {
+      if (!workbook.getAllEmbeddedObjects().isEmpty())
+        return "macro ou conteúdo incorporado não permitido";
+      if (workbook.getInternalWorkbook().getHyperlinks().stream()
+          .anyMatch(
+              link ->
+                  link.getAddress() != null
+                      && !link.getAddress().isBlank()
+                      && !link.isDocumentLink())) {
         return "link externo não permitido";
       }
-      for (var sheet : workbook) for (var row : sheet) for (var cell : row) if (cell.getCellType() == CellType.FORMULA) {
-        if (cell.getCellFormula().contains("[") && cell.getCellFormula().contains("]")) return "link externo não permitido";
-        return "fórmula de planilha detectada";
-      }
+      for (var sheet : workbook)
+        for (var row : sheet)
+          for (var cell : row)
+            if (cell.getCellType() == CellType.FORMULA) {
+              if (cell.getCellFormula().contains("[") && cell.getCellFormula().contains("]"))
+                return "link externo não permitido";
+              return "fórmula de planilha detectada";
+            }
     }
     return null;
   }
@@ -77,7 +93,10 @@ final class MunicipalUploadSafety {
   private static boolean hasVbaStream(DirectoryNode directory) {
     for (var entry : directory) {
       String name = entry.getName().toUpperCase(Locale.ROOT);
-      if (name.equals("VBA") || name.startsWith("_VBA_") || name.equals("PROJECT") || name.equals("PROJECTWM")) return true;
+      if (name.equals("VBA")
+          || name.startsWith("_VBA_")
+          || name.equals("PROJECT")
+          || name.equals("PROJECTWM")) return true;
       if (entry instanceof DirectoryNode child && hasVbaStream(child)) return true;
     }
     return false;
@@ -88,7 +107,8 @@ final class MunicipalUploadSafety {
     try (InputStream input = file.getInputStream()) {
       signature = input.readNBytes(4);
     }
-    if (signature.length < 4 || signature[0] != 'P' || signature[1] != 'K') return "assinatura XLSX inválida";
+    if (signature.length < 4 || signature[0] != 'P' || signature[1] != 'K')
+      return "assinatura XLSX inválida";
     try (ZipInputStream zip = new ZipInputStream(file.getInputStream())) {
       ZipEntry entry;
       byte[] buffer = new byte[8192];
@@ -97,25 +117,36 @@ final class MunicipalUploadSafety {
       boolean contentTypes = false;
       boolean workbook = false;
       boolean worksheetFound = false;
-      while ((entry = zip.getNextEntry()) != null) {
-        if (++entries > MAX_ZIP_ENTRIES) throw new IllegalArgumentException("planilha compactada excede o limite de entradas");
+      while (true) {
+        entry = zip.getNextEntry();
+        if (entry == null) break;
+        entries++;
+        if (entries > MAX_ZIP_ENTRIES)
+          throw new IllegalArgumentException("planilha compactada excede o limite de entradas");
         String entryName = entry.getName();
         if (!isSafeZipEntryName(entryName)) return "estrutura XLSX inválida";
         contentTypes |= "[Content_Types].xml".equals(entryName);
         workbook |= "xl/workbook.xml".equals(entryName);
         worksheetFound |= entryName.startsWith("xl/worksheets/") && entryName.endsWith(".xml");
-        if (entryName.equals("xl/vbaProject.bin") || entryName.startsWith("xl/embeddings/")) return "macro ou conteúdo incorporado não permitido";
+        if (entryName.equals("xl/vbaProject.bin") || entryName.startsWith("xl/embeddings/"))
+          return "macro ou conteúdo incorporado não permitido";
         if (entryName.startsWith("xl/externalLinks/")) return "link externo não permitido";
         boolean worksheet = entryName.startsWith("xl/worksheets/") && entryName.endsWith(".xml");
         boolean relationships = entryName.endsWith(".rels");
-        ByteArrayOutputStream xml = (worksheet || relationships) ? new ByteArrayOutputStream() : null;
-        for (int read; (read = zip.read(buffer)) != -1;) {
+        ByteArrayOutputStream xml =
+            (worksheet || relationships) ? new ByteArrayOutputStream() : null;
+        while (true) {
+          int read = zip.read(buffer);
+          if (read == -1) break;
           expanded += read;
-          if (expanded > MAX_XLSX_UNCOMPRESSED_BYTES || expanded > Math.max(1L, file.getSize()) * MAX_XLSX_COMPRESSION_RATIO) throw new IllegalArgumentException("planilha compactada excede o limite de expansão");
+          if (expanded > MAX_XLSX_UNCOMPRESSED_BYTES
+              || expanded > Math.max(1L, file.getSize()) * MAX_XLSX_COMPRESSION_RATIO)
+            throw new IllegalArgumentException("planilha compactada excede o limite de expansão");
           if (xml != null) xml.write(buffer, 0, read);
         }
         if (worksheet && containsFormula(xml.toByteArray())) return "fórmula de planilha detectada";
-        if (relationships && containsExternalRelationship(xml.toByteArray())) return "link externo não permitido";
+        if (relationships && containsExternalRelationship(xml.toByteArray()))
+          return "link externo não permitido";
       }
       if (!contentTypes || !workbook || !worksheetFound) return "estrutura XLSX inválida";
     }
@@ -129,8 +160,10 @@ final class MunicipalUploadSafety {
   }
 
   private static boolean isSafeZipEntryName(String name) {
-    if (name == null || name.isBlank() || name.startsWith("/") || name.indexOf('\\') >= 0) return false;
-    for (String segment : name.split("/", -1)) if (segment.equals(".") || segment.equals("..")) return false;
+    if (name == null || name.isBlank() || name.startsWith("/") || name.indexOf('\\') >= 0)
+      return false;
+    for (String segment : name.split("/", -1))
+      if (segment.equals(".") || segment.equals("..")) return false;
     return true;
   }
 
@@ -162,9 +195,16 @@ final class MunicipalUploadSafety {
   }
 
   private static boolean hasCsvFormula(MultipartFile file) throws Exception {
-    var decoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT);
-    try (InputStream input = file.getInputStream(); BufferedReader reader = new BufferedReader(new InputStreamReader(input, decoder))) {
-      for (String line; (line = reader.readLine()) != null;) {
+    var decoder =
+        StandardCharsets.UTF_8
+            .newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT);
+    try (InputStream input = file.getInputStream();
+        BufferedReader reader = new BufferedReader(new InputStreamReader(input, decoder))) {
+      while (true) {
+        String line = reader.readLine();
+        if (line == null) break;
         if (line.indexOf('\u0000') >= 0) throw new IllegalArgumentException("CSV binário");
         for (String cell : line.split(",", -1)) {
           String value = cell.trim();

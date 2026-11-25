@@ -49,63 +49,90 @@ class InstitutionalAboutPostgresIT {
   @BeforeEach
   void clean() {
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS institutional");
-    jdbc.execute("CREATE TABLE IF NOT EXISTS institutional.about_revisions (id UUID PRIMARY KEY, revision_number INTEGER NOT NULL UNIQUE, content_json JSONB NOT NULL, created_by BIGINT NOT NULL, published_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), published_at TIMESTAMPTZ, state VARCHAR(16) NOT NULL)");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS institutional.about_revisions (id UUID PRIMARY KEY, revision_number INTEGER NOT NULL UNIQUE, content_json JSONB NOT NULL, created_by BIGINT NOT NULL, published_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), published_at TIMESTAMPTZ, state VARCHAR(16) NOT NULL)");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS institutional.legal_revisions (id UUID PRIMARY KEY, document_slug VARCHAR(120) NOT NULL, revision_number INTEGER NOT NULL, html TEXT NOT NULL, legal_approval_id VARCHAR(120) NOT NULL, created_by BIGINT NOT NULL, published_at TIMESTAMPTZ NOT NULL DEFAULT now(), state VARCHAR(16) NOT NULL, UNIQUE(document_slug,revision_number))");
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS operational");
-    jdbc.execute("CREATE TABLE IF NOT EXISTS operational.cache_epochs (namespace VARCHAR(40) PRIMARY KEY, epoch BIGINT NOT NULL DEFAULT 1, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
-    jdbc.update("INSERT INTO operational.cache_epochs(namespace, epoch) VALUES ('institutional', 1) ON CONFLICT (namespace) DO NOTHING");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS operational.cache_epochs (namespace VARCHAR(40) PRIMARY KEY, epoch BIGINT NOT NULL DEFAULT 1, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    jdbc.update(
+        "INSERT INTO operational.cache_epochs(namespace, epoch) VALUES ('institutional', 1) ON CONFLICT (namespace) DO NOTHING");
     jdbc.update("DELETE FROM institutional.about_revisions");
+    jdbc.update("DELETE FROM institutional.legal_revisions");
     jdbc.update("UPDATE operational.cache_epochs SET epoch=1 WHERE namespace='institutional'");
   }
 
   @Test
   void publishesVersionedAboutPageAndExposesOnlyCurrentRevision() throws Exception {
     User chief = persist("about-chief@nss.test", "About chief");
-    String content = "{\"mission\":\"Saúde pública baseada em evidências\",\"institutions\":[{\"name\":\"UENF\",\"level\":1}],\"team\":[{\"displayName\":\"Equipe NSS\",\"role\":\"Coordenação\"}]}";
+    String content =
+        "{\"mission\":\"Saúde pública baseada em evidências\",\"institutions\":[{\"name\":\"UENF\",\"level\":1}],\"team\":[{\"displayName\":\"Equipe NSS\",\"role\":\"Coordenação\"}]}";
 
-    mockMvc.perform(get("/api/public/about"))
-        .andExpect(status().isNotFound());
+    mockMvc.perform(get("/api/public/about")).andExpect(status().isNotFound());
 
-    mockMvc.perform(put("/api/v1/institutional/about")
-            .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
-            .header("If-Match", "0")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(content))
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/about")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .header("If-Match", "0")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(content))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revision").value(1));
 
-    mockMvc.perform(get("/api/public/about"))
+    mockMvc
+        .perform(get("/api/public/about"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.mission").value("Saúde pública baseada em evidências"))
         .andExpect(jsonPath("$.revision").value(1));
 
-    String revised = content.replace("Saúde pública baseada em evidências", "Saúde pública territorial baseada em evidências");
-    mockMvc.perform(put("/api/v1/institutional/about")
-            .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
-            .header("If-Match", "1")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(revised))
+    String revised =
+        content.replace(
+            "Saúde pública baseada em evidências",
+            "Saúde pública territorial baseada em evidências");
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/about")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .header("If-Match", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(revised))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revision").value(2));
 
-    mockMvc.perform(get("/api/public/about"))
+    mockMvc
+        .perform(get("/api/public/about"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.mission").value("Saúde pública territorial baseada em evidências"))
         .andExpect(jsonPath("$.revision").value(2));
-    org.junit.jupiter.api.Assertions.assertEquals("SUPERSEDED", jdbc.queryForObject(
-        "SELECT state FROM institutional.about_revisions WHERE revision_number=1", String.class));
-    org.junit.jupiter.api.Assertions.assertEquals(1, jdbc.queryForObject(
-        "SELECT count(*) FROM institutional.about_revisions WHERE state='PUBLISHED'", Integer.class));
-    org.junit.jupiter.api.Assertions.assertEquals("PUBLISHED", jdbc.queryForObject(
-        "SELECT state FROM institutional.about_revisions WHERE revision_number=2", String.class));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "SUPERSEDED",
+        jdbc.queryForObject(
+            "SELECT state FROM institutional.about_revisions WHERE revision_number=1",
+            String.class));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM institutional.about_revisions WHERE state='PUBLISHED'",
+            Integer.class));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "PUBLISHED",
+        jdbc.queryForObject(
+            "SELECT state FROM institutional.about_revisions WHERE revision_number=2",
+            String.class));
 
-    mockMvc.perform(put("/api/v1/institutional/about")
-            .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
-            .header("If-Match", "0")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(content))
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/about")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .header("If-Match", "0")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(content))
         .andExpect(status().isConflict());
 
-    mockMvc.perform(get("/api/public/cache/epochs"))
+    mockMvc
+        .perform(get("/api/public/cache/epochs"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.institutional").value(3));
   }
@@ -113,29 +140,79 @@ class InstitutionalAboutPostgresIT {
   @Test
   void rejectsUnauthorizedAndMalformedAboutChangesWithoutMutation() throws Exception {
     String valid = "{\"mission\":\"Missão válida\",\"institutions\":[],\"team\":[]}";
-    mockMvc.perform(put("/api/v1/institutional/about")
-            .with(user("ordinary@nss.test").roles("USER"))
-            .header("If-Match", "0")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(valid))
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/about")
+                .with(user("ordinary@nss.test").roles("USER"))
+                .header("If-Match", "0")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(valid))
         .andExpect(status().isForbidden());
 
-    mockMvc.perform(put("/api/v1/institutional/about")
-            .with(user("chief@nss.test").roles("CHEFE_GERAL"))
-            .header("If-Match", "0")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"mission\":\"Inválida\",\"institutions\":[{}],\"team\":[{}]}"))
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/about")
+                .with(user("chief@nss.test").roles("CHEFE_GERAL"))
+                .header("If-Match", "0")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mission\":\"Inválida\",\"institutions\":[{}],\"team\":[{}]}"))
         .andExpect(status().isBadRequest());
-    mockMvc.perform(put("/api/v1/institutional/about")
-            .with(user("chief@nss.test").roles("CHEFE_GERAL"))
-            .header("If-Match", "0")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"mission\":\"Inválida\",\"institutions\":[{\"name\":\"UENF\",\"level\":1,\"logoAssetId\":42}],\"team\":[]}"))
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/about")
+                .with(user("chief@nss.test").roles("CHEFE_GERAL"))
+                .header("If-Match", "0")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"mission\":\"Inválida\",\"institutions\":[{\"name\":\"UENF\",\"level\":1,\"logoAssetId\":42}],\"team\":[]}"))
         .andExpect(status().isBadRequest());
-    org.junit.jupiter.api.Assertions.assertEquals(0, jdbc.queryForObject(
-        "SELECT count(*) FROM institutional.about_revisions", Integer.class));
-    org.junit.jupiter.api.Assertions.assertEquals(1L, jdbc.queryForObject(
-        "SELECT epoch FROM operational.cache_epochs WHERE namespace='institutional'", Long.class));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0,
+        jdbc.queryForObject("SELECT count(*) FROM institutional.about_revisions", Integer.class));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1L,
+        jdbc.queryForObject(
+            "SELECT epoch FROM operational.cache_epochs WHERE namespace='institutional'",
+            Long.class));
+  }
+
+  @Test
+  void publishesLegalRevisionsAndServesOnlyTheCurrentDocument() throws Exception {
+    User chief = persist("legal-chief@nss.test", "Legal chief");
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/legal/privacy-policy")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"html\":\"<p>Versão 1</p>\",\"legalApprovalId\":\"approval-1\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.revision").value(1));
+
+    mockMvc
+        .perform(get("/api/public/legal/privacy-policy"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.html").value("<p>Versão 1</p>"))
+        .andExpect(jsonPath("$.revision").value(1));
+
+    mockMvc
+        .perform(
+            put("/api/v1/institutional/legal/privacy-policy")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"html\":\"<p>Versão 2</p>\",\"legalApprovalId\":\"approval-2\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.revision").value(2));
+
+    mockMvc
+        .perform(get("/api/public/legal/privacy-policy"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.html").value("<p>Versão 2</p>"))
+        .andExpect(jsonPath("$.revision").value(2));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "SUPERSEDED",
+        jdbc.queryForObject(
+            "SELECT state FROM institutional.legal_revisions WHERE revision_number=1",
+            String.class));
   }
 
   private User persist(String email, String name) {

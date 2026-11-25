@@ -108,7 +108,9 @@ class AuthControllerContractIT {
     mockMvc
         .perform(
             post("/api/v1/auth/step-up")
-                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("user@nss.test"))
+                .with(
+                    org.springframework.security.test.web.servlet.request
+                        .SecurityMockMvcRequestPostProcessors.user("user@nss.test"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":\"Password123!\"}"))
@@ -163,11 +165,20 @@ class AuthControllerContractIT {
                     "/api/v1/users/1/roles/ANALISTA_DADOS")
                 .header("Origin", "http://localhost:5173")
                 .header("Access-Control-Request-Method", "DELETE")
-                .header("Access-Control-Request-Headers", "Authorization,Idempotency-Key,X-Step-Up-Proof"))
+                .header(
+                    "Access-Control-Request-Headers",
+                    "Authorization,Idempotency-Key,X-Step-Up-Proof"))
         .andExpect(status().isOk())
         .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
-        .andExpect(header().string("Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("DELETE")))
-        .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("Idempotency-Key")));
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("DELETE")))
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Allow-Headers",
+                    org.hamcrest.Matchers.containsString("Idempotency-Key")));
   }
 
   @Test
@@ -258,7 +269,7 @@ class AuthControllerContractIT {
     mockMvc
         .perform(
             org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
-                    "/api/v1/auth/me")
+                    "/api/v1/users/me")
                 .with(
                     org.springframework.security.test.web.servlet.request
                         .SecurityMockMvcRequestPostProcessors.user("admin@nss.test")
@@ -283,7 +294,7 @@ class AuthControllerContractIT {
     mockMvc
         .perform(
             org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
-                    "/api/v1/auth/me")
+                    "/api/v1/users/me")
                 .with(
                     org.springframework.security.test.web.servlet.request
                         .SecurityMockMvcRequestPostProcessors.user("user@nss.test")

@@ -103,24 +103,30 @@ class FirstAccessIntegrationIT {
             org.mockito.ArgumentMatchers.eq("password-request-http@nss.test"),
             org.mockito.ArgumentMatchers.eq(
                 com.example.nss.shared.service.EmailTemplateCatalog.Key.PASSWORD_RESET),
-            org.mockito.ArgumentMatchers.argThat(values ->
-                values.get("actionUrl").contains("/redefinir-senha?token=")));
+            org.mockito.ArgumentMatchers.argThat(
+                values -> values.get("actionUrl").contains("/redefinir-senha?token=")));
   }
 
   @Test
   void rejectsExpiredFirstAccessAndPasswordResetTokens() throws Exception {
     User firstAccess = persistUser("expired-first-access@nss.test", false);
     createToken(firstAccess, "expired-first-access-token", "FIRST_ACCESS", -1);
-    mockMvc.perform(post("/api/v1/auth/first-access")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"expired-first-access@nss.test\",\"name\":\"Expired\",\"password\":\"Password123!\",\"token\":\"expired-first-access-token\"}"))
+    mockMvc
+        .perform(
+            post("/api/v1/auth/first-access")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"email\":\"expired-first-access@nss.test\",\"name\":\"Expired\",\"password\":\"Password123!\",\"token\":\"expired-first-access-token\"}"))
         .andExpect(status().isBadRequest());
 
     User reset = persistUser("expired-password-reset@nss.test", true);
     createToken(reset, "expired-password-reset-token", "PASSWORD_RESET", -1);
-    mockMvc.perform(post("/api/v1/auth/password-reset/complete")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"expired-password-reset@nss.test\",\"token\":\"expired-password-reset-token\",\"password\":\"NewPassword123!\"}"))
+    mockMvc
+        .perform(
+            post("/api/v1/auth/password-reset/complete")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"email\":\"expired-password-reset@nss.test\",\"token\":\"expired-password-reset-token\",\"password\":\"NewPassword123!\"}"))
         .andExpect(status().isBadRequest());
   }
 

@@ -8,12 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.nss.user.dto.mapper.AuthMapper;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.LoginRequest;
 import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.entity.User;
-import com.example.nss.user.security.JwtService;
 import com.example.nss.user.security.CustomUserDetailsService;
+import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.AuthRateLimiter;
 import com.example.nss.user.service.FirstAccessService;
 import com.example.nss.user.service.RefreshSessionService;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -51,6 +53,7 @@ class AuthControllerTest {
   @Mock HttpServletResponse response;
   @Mock HttpServletRequest request;
   @Mock UserMapper userMapper;
+  @Spy AuthMapper authMapper = new AuthMapper();
   @InjectMocks AuthController controller;
 
   @Test
@@ -165,7 +168,8 @@ class AuthControllerTest {
     when(request.getCookies()).thenReturn(new Cookie[] {new Cookie("nss_refresh", "old-token")});
     when(refreshSessions.rotateWithToken("old-token"))
         .thenReturn(new RefreshSessionService.Rotation(user, "new-token"));
-    when(roleUserDetailsService.loadUserById(7L)).thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
+    when(roleUserDetailsService.loadUserById(7L))
+        .thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
     when(jwtService.generateToken(user)).thenReturn("new-access");
     when(userMapper.toResponse(user))
         .thenReturn(new UserResponse(null, "Ana", "ana@example.com", true));

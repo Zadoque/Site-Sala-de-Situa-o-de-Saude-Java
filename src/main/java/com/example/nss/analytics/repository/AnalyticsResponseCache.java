@@ -30,7 +30,8 @@ public final class AnalyticsResponseCache {
       String value = redis.opsForValue().get(key(requestKey));
       return value == null ? null : mapper.readValue(value, AnalyticsResult.class);
     } catch (Exception exception) {
-      log.debug("Analytics cache read failed: {}", exception.getClass().getSimpleName());
+      if (log.isDebugEnabled())
+        log.debug("Analytics cache read failed: {}", exception.getClass().getSimpleName());
       return null;
     }
   }
@@ -41,7 +42,8 @@ public final class AnalyticsResponseCache {
       redis.opsForValue().set(key(requestKey), value, ttl);
     } catch (Exception exception) {
       // Analytics remains available when the optional cache is unavailable.
-      log.debug("Analytics cache write failed: {}", exception.getClass().getSimpleName());
+      if (log.isDebugEnabled())
+        log.debug("Analytics cache write failed: {}", exception.getClass().getSimpleName());
     }
   }
 

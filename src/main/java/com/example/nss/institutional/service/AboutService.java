@@ -1,31 +1,33 @@
 package com.example.nss.institutional.service;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import com.example.nss.institutional.repository.InstitutionalAboutRepository;
+import com.example.nss.shared.service.CacheEpochService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
-import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
-import com.example.nss.shared.service.CacheEpochService;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
 public class AboutService {
-  private final JdbcTemplate jdbc;
+  private final InstitutionalAboutRepository repository;
   private final ObjectMapper mapper;
   private final CacheEpochService cacheEpochs;
 
   public JsonNode published() {
     try {
-      return jdbc.queryForObject("SELECT content_json::text, revision_number FROM institutional.about_revisions "
-          + "WHERE state='PUBLISHED' ORDER BY revision_number DESC LIMIT 1", (rs, row) -> withRevision(parse(rs.getString(1)), rs.getInt(2)));
+      var revision = repository.published();
+      return withRevision(parse(revision.contentJson()), revision.revisionNumber());
     } catch (EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "página Sobre não publicada");
-    } catch (Exception e) { throw new IllegalStateException("conteúdo institucional inválido", e); }
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "página Sobre não publicada", e);
+    } catch (Exception e) {
+      throw new IllegalStateException("conteúdo institucional inválido", e);
+    }
   }
 
   @Transactional
@@ -33,37 +35,48 @@ public class AboutService {
     if (!validContent(content)) {
       throw new IllegalArgumentException("página institucional inválida");
     }
-    jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext('nss.institutional.about'))", Object.class);
-    Integer current = jdbc.queryForObject("SELECT COALESCE(MAX(revision_number),0) FROM institutional.about_revisions", Integer.class);
-    if (current.longValue() != expectedRevision) throw new com.example.nss.cms.exception.CmsVersionConflictException();
-    Long actor = jdbc.queryForObject("SELECT id FROM public.users WHERE lower(email)=lower(?)", Long.class, principal);
+    repository.lock();
+    Integer current = repository.latestRevision();
+    if (current.longValue() != expectedRevision)
+      throw new com.example.nss.cms.exception.CmsVersionConflictException();
+    long actor = repository.userId(principal);
     int revision = current + 1;
-    jdbc.update("UPDATE institutional.about_revisions SET state='SUPERSEDED' WHERE state='PUBLISHED'");
-    jdbc.update("INSERT INTO institutional.about_revisions(id, revision_number, content_json, created_by, published_by, published_at, state) "
-        + "VALUES (?, ?, ?::jsonb, ?, ?, now(), 'PUBLISHED')", UUID.randomUUID(), revision, content.toString(), actor, actor);
+    repository.supersedePublished();
+    repository.insert(UUID.randomUUID(), revision, content.toString(), actor);
     cacheEpochs.bump("institutional");
     return withRevision(content, revision);
   }
 
   private boolean validContent(JsonNode content) {
-    if (content == null || !content.isObject() || !content.path("mission").isTextual()
+    if (content == null
+        || !content.isObject()
+        || !content.path("mission").isTextual()
         || content.path("mission").asText().isBlank()
         || (content.has("description") && !content.path("description").isTextual())
-        || !content.path("institutions").isArray() || !content.path("team").isArray()) return false;
+        || !content.path("institutions").isArray()
+        || !content.path("team").isArray()) return false;
     for (JsonNode institution : content.path("institutions")) {
-      if (!institution.isObject() || !institution.path("name").isTextual()
-          || institution.path("name").asText().isBlank() || !institution.path("level").isIntegralNumber()
+      if (!institution.isObject()
+          || !institution.path("name").isTextual()
+          || institution.path("name").asText().isBlank()
+          || !institution.path("level").isIntegralNumber()
           || (institution.has("logoAssetId") && !institution.path("logoAssetId").isTextual())
-          || (institution.has("officialUrl") && !institution.path("officialUrl").isTextual())) return false;
+          || (institution.has("officialUrl") && !institution.path("officialUrl").isTextual()))
+        return false;
     }
     for (JsonNode member : content.path("team")) {
-      if (!member.isObject() || !member.path("displayName").isTextual()
-          || member.path("displayName").asText().isBlank() || !member.path("role").isTextual()
+      if (!member.isObject()
+          || !member.path("displayName").isTextual()
+          || member.path("displayName").asText().isBlank()
+          || !member.path("role").isTextual()
           || member.path("role").asText().isBlank()
           || (member.has("bio") && !member.path("bio").isTextual())
           || (member.has("visible") && !member.path("visible").isBoolean())
-          || (member.has("socialLinks") && (!member.path("socialLinks").isArray()
-              || !java.util.stream.StreamSupport.stream(member.path("socialLinks").spliterator(), false).allMatch(JsonNode::isTextual)))) return false;
+          || (member.has("socialLinks")
+              && (!member.path("socialLinks").isArray()
+                  || !java.util.stream.StreamSupport.stream(
+                          member.path("socialLinks").spliterator(), false)
+                      .allMatch(JsonNode::isTextual)))) return false;
     }
     return true;
   }
@@ -75,7 +88,10 @@ public class AboutService {
   }
 
   private JsonNode parse(String content) {
-    try { return mapper.readTree(content); }
-    catch (Exception e) { throw new IllegalStateException("conteúdo institucional inválido", e); }
+    try {
+      return mapper.readTree(content);
+    } catch (Exception e) {
+      throw new IllegalStateException("conteúdo institucional inválido", e);
+    }
   }
 }

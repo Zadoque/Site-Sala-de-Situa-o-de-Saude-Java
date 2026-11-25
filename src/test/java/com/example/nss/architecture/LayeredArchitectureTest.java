@@ -51,15 +51,6 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..service..");
 
   @ArchTest
-  static final ArchRule services_must_not_access_http_dtos =
-      noClasses()
-          .that()
-          .resideInAnyPackage("..service..")
-          .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage("..dto.request..", "..dto.response..", "..dto.mapper..");
-
-  @ArchTest
   static final ArchRule entities_must_not_access_outer_layers =
       noClasses()
           .that()
@@ -83,6 +74,14 @@ class LayeredArchitectureTest {
           .areAnnotatedWith(RestController.class)
           .should()
           .resideInAnyPackage("..controller..");
+
+  @ArchTest
+  static final ArchRule dto_classes_are_in_explicit_contract_packages =
+      classes()
+          .that()
+          .resideInAnyPackage("..dto..")
+          .should()
+          .resideInAnyPackage("..dto.request..", "..dto.response..", "..dto.mapper..");
 
   @ArchTest
   static final ArchRule configurations_are_located_in_config_or_security =

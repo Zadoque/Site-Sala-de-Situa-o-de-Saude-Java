@@ -4,7 +4,6 @@ import com.example.nss.user.entity.RefreshSession;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.ActiveSessionException;
 import com.example.nss.user.exception.AuthStoreUnavailableException;
-import com.example.nss.user.repository.RefreshSessionRepository;
 import com.example.nss.user.repository.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -35,7 +34,6 @@ public class RefreshSessionService {
   private static final String INVALID_REFRESH = "Refresh inválido";
   private final StringRedisTemplate redis;
   private final UserRepository users;
-  private final RefreshSessionRepository legacySessions;
   private final SecureRandom random = new SecureRandom();
 
   @Value("${api.auth.refresh-expiration:604800000}")
@@ -45,14 +43,6 @@ public class RefreshSessionService {
   public RefreshSessionService(StringRedisTemplate redis, UserRepository users) {
     this.redis = redis;
     this.users = users;
-    this.legacySessions = null;
-  }
-
-  /** Constructor kept only for isolated unit tests that exercise the old seam. */
-  public RefreshSessionService(RefreshSessionRepository legacySessions, UserRepository users) {
-    this.redis = null;
-    this.users = users;
-    this.legacySessions = legacySessions;
   }
 
   public String issue(User user) {
@@ -60,59 +50,49 @@ public class RefreshSessionService {
   }
 
   public String issue(User user, boolean replaceExistingSession) {
-    String generation =
-        legacySessions == null
-            ? redisOperation(() -> redis.opsForValue().get(generationKey(user.getId())))
-            : null;
+    String generation = redisOperation(() -> redis.opsForValue().get(generationKey(user.getId())));
     User managedUser =
         users
             .findById(user.getId())
             .orElseThrow(() -> new BadCredentialsException("Conta não encontrada"));
     if (!managedUser.isAtivo()) throw new BadCredentialsException("Conta desativada");
-    if (legacySessions == null
-        && (!java.util.Objects.equals(user.getPassword(), managedUser.getPassword())
-            || !java.util.Objects.equals(user.getAccountVersion(), managedUser.getAccountVersion())
-            || managedUser.getPassword() == null)) {
+    if (!java.util.Objects.equals(user.getPassword(), managedUser.getPassword())
+        || !java.util.Objects.equals(user.getAccountVersion(), managedUser.getAccountVersion())
+        || managedUser.getPassword() == null) {
       throw new BadCredentialsException(INVALID_REFRESH);
     }
     String raw = randomToken();
     RefreshSession session = newSession(managedUser, raw);
-    if (legacySessions != null) {
-      legacySessions.save(session);
-    } else {
-      Long issued =
-          redisOperation(
-              () ->
-                  redis.execute(
-                      ISSUE_SCRIPT,
-                      List.of(
-                          key(session.getTokenHash()),
-                          generationKey(managedUser.getId()),
-                          activeKey(managedUser.getId())),
-                      session.getId().toString(),
-                      managedUser.getId().toString(),
-                      session.getCreatedAt().toString(),
-                      session.getExpiresAt().toString(),
-                      Long.toString(expirationMillis),
-                      generation == null ? "0" : generation,
-                      session.getTokenHash(),
-                      hash(managedUser.getPassword() + ":" + managedUser.getAccountVersion()),
-                      replaceExistingSession ? "1" : "0"));
-      if (Long.valueOf(2).equals(issued)) throw new ActiveSessionException();
-      if (!Long.valueOf(1).equals(issued)) throw new BadCredentialsException(INVALID_REFRESH);
-    }
+    Long issued =
+        redisOperation(
+            () ->
+                redis.execute(
+                    ISSUE_SCRIPT,
+                    List.of(
+                        key(session.getTokenHash()),
+                        generationKey(managedUser.getId()),
+                        activeKey(managedUser.getId())),
+                    session.getId().toString(),
+                    managedUser.getId().toString(),
+                    session.getCreatedAt().toString(),
+                    session.getExpiresAt().toString(),
+                    Long.toString(expirationMillis),
+                    generation == null ? "0" : generation,
+                    session.getTokenHash(),
+                    hash(managedUser.getPassword() + ":" + managedUser.getAccountVersion()),
+                    replaceExistingSession ? "1" : "0"));
+    if (Long.valueOf(2).equals(issued)) throw new ActiveSessionException();
+    if (!Long.valueOf(1).equals(issued)) throw new BadCredentialsException(INVALID_REFRESH);
     return raw;
   }
 
   public String currentGeneration(Long userId) {
-    if (legacySessions != null) return null;
     return redisOperation(() -> redis.opsForValue().get(generationKey(userId)));
   }
 
   public Rotation rotateWithToken(String rawToken) {
     if (rawToken == null || rawToken.isBlank()) throw new BadCredentialsException(INVALID_REFRESH);
     String hash = hash(rawToken);
-    if (legacySessions != null) return rotateLegacy(hash);
     RefreshSession current = redisOperation(() -> readRedis(hash));
     if (current == null
         || current.getRevokedAt() != null
@@ -160,18 +140,6 @@ public class RefreshSessionService {
   public void revoke(String rawToken) {
     if (rawToken == null || rawToken.isBlank()) return;
     String hash = hash(rawToken);
-    if (legacySessions != null) {
-      legacySessions
-          .findByTokenHashForUpdate(hash)
-          .ifPresent(
-              session -> {
-                if (session.getRevokedAt() == null) {
-                  session.setRevokedAt(Instant.now());
-                  legacySessions.save(session);
-                }
-              });
-      return;
-    }
     redisOperation(
         () ->
             redis.execute(
@@ -184,10 +152,6 @@ public class RefreshSessionService {
   }
 
   public void revokeAllForUser(Long userId) {
-    if (legacySessions != null) {
-      legacySessions.revokeActiveByUserId(userId, Instant.now());
-      return;
-    }
     redisOperation(
         () ->
             redis.execute(
@@ -217,30 +181,6 @@ public class RefreshSessionService {
     script.setLocation(new ClassPathResource("redis/" + name));
     script.setResultType(Long.class);
     return script;
-  }
-
-  private Rotation rotateLegacy(String hash) {
-    RefreshSession current =
-        legacySessions
-            .findByTokenHashForUpdate(hash)
-            .orElseThrow(() -> new BadCredentialsException(INVALID_REFRESH));
-    Instant now = Instant.now();
-    if (current.getRevokedAt() != null
-        || !current.getExpiresAt().isAfter(now)
-        || !current.getUser().isAtivo()) {
-      if (current.getRevokedAt() == null) {
-        current.setRevokedAt(now);
-        legacySessions.save(current);
-      }
-      throw new BadCredentialsException(INVALID_REFRESH);
-    }
-    String replacementRaw = randomToken();
-    RefreshSession replacement = newSession(current.getUser(), replacementRaw);
-    current.setRevokedAt(now);
-    current.setReplacedBySessionId(replacement.getId());
-    legacySessions.save(replacement);
-    legacySessions.save(current);
-    return new Rotation(current.getUser(), replacementRaw);
   }
 
   private RefreshSession readRedis(String hash) {

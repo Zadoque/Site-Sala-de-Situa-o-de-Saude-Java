@@ -1,5 +1,6 @@
 package com.example.nss.cms.controller;
 
+import com.example.nss.cms.dto.response.AssetResponse;
 import com.example.nss.cms.service.CmsAssetService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,7 +22,7 @@ public class CmsAssetController {
   @PostMapping(consumes = "multipart/form-data")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
-  public CmsAssetService.AssetResponse upload(
+  public AssetResponse upload(
       @RequestParam MultipartFile file,
       @RequestParam(required = false) String altText,
       @RequestParam(required = false) String license,

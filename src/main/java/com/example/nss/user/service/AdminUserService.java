@@ -113,10 +113,17 @@ public class AdminUserService {
         user.isAtivo(),
         firstAccess.pending(user),
         user.getPasswordCreatedAt(),
-        java.util.Optional.ofNullable(users.findActiveRoleCodes(user.getId())).orElseGet(java.util.List::of),
-        java.util.Optional.ofNullable(users.findActiveGrantCodes(user.getId())).orElseGet(java.util.List::of),
+        java.util.Optional.ofNullable(users.findActiveRoleCodes(user.getId()))
+            .orElseGet(java.util.List::of),
+        java.util.Optional.ofNullable(users.findActiveGrantCodes(user.getId()))
+            .orElseGet(java.util.List::of),
         users.findActiveGrantDetails(user.getId()).stream()
-            .map(row -> new com.example.nss.user.entity.GrantSummary((String) row[0], (String) row[1], row[2] == null ? null : row[2].toString()))
+            .map(
+                row ->
+                    new com.example.nss.user.entity.GrantSummary(
+                        (String) row[0],
+                        (String) row[1],
+                        row[2] == null ? null : row[2].toString()))
             .toList());
   }
 }

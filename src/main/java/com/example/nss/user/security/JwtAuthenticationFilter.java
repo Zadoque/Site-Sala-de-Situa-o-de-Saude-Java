@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.lang.NonNull;
@@ -18,8 +20,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Component
 @RequiredArgsConstructor
@@ -86,8 +86,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       String activeGeneration = template.opsForValue().get("nss:auth:refresh:active:" + userId);
       return Objects.equals(tokenGeneration, activeGeneration);
     } catch (RuntimeException exception) {
-      log.warn("Falha ao consultar sessão Redis ({}); requisição permanecerá anônima",
-          exception.getClass().getSimpleName());
+      if (log.isWarnEnabled())
+        log.warn(
+            "Falha ao consultar sessão Redis ({}); requisição permanecerá anônima",
+            exception.getClass().getSimpleName());
       return false;
     }
   }

@@ -1,5 +1,6 @@
 package com.example.nss.cms.controller;
 
+import com.example.nss.cms.dto.request.AssetReferenceRequest;
 import com.example.nss.cms.service.CmsAssetReferenceService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +23,24 @@ public class CmsAssetReferenceController {
   @PostMapping("/{assetId}/references/{revisionId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
-  public void attach(@PathVariable UUID assetId, @PathVariable UUID revisionId, @RequestBody ReferenceInput input, Authentication auth) {
-    boolean chief = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
-    service.attach(assetId, revisionId, input.altText(), input.caption(), input.credit(), auth.getName(), chief);
+  public void attach(
+      @PathVariable UUID assetId,
+      @PathVariable UUID revisionId,
+      @RequestBody AssetReferenceRequest input,
+      Authentication auth) {
+    boolean chief =
+        auth.getAuthorities().stream()
+            .anyMatch(
+                a ->
+                    a.getAuthority().equals("ROLE_ADMIN")
+                        || a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
+    service.attach(
+        assetId,
+        revisionId,
+        input.altText(),
+        input.caption(),
+        input.credit(),
+        auth.getName(),
+        chief);
   }
-
-  public record ReferenceInput(String altText, String caption, String credit) {}
 }

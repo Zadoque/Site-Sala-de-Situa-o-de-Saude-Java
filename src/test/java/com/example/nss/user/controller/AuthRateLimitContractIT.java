@@ -6,12 +6,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.user.security.CustomUserDetailsService;
-import com.example.nss.user.security.JwtService;
-import com.example.nss.user.security.VersionedUserDetails;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.entity.User;
+import com.example.nss.user.security.CustomUserDetailsService;
+import com.example.nss.user.security.JwtService;
+import com.example.nss.user.security.VersionedUserDetails;
 import com.example.nss.user.service.FirstAccessService;
 import com.example.nss.user.service.RefreshSessionService;
 import com.example.nss.user.service.UserService;
@@ -81,24 +81,31 @@ class AuthRateLimitContractIT {
     user.setAuthorizationVersion(0L);
     VersionedUserDetails details = new VersionedUserDetails(user);
     when(authenticationManager.authenticate(org.mockito.ArgumentMatchers.any()))
-        .thenReturn(new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities()));
+        .thenReturn(
+            new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities()));
     when(userService.entityById(71L)).thenReturn(user);
     when(refreshSessions.issue(user)).thenReturn("refresh-token");
     when(refreshSessions.currentGeneration(71L)).thenReturn(null);
     when(jwtService.generateToken(user)).thenReturn("access-token");
-    when(userMapper.toResponse(user)).thenReturn(new UserResponse(71L, "Teste", user.getEmail(), true));
+    when(userMapper.toResponse(user))
+        .thenReturn(new UserResponse(71L, "Teste", user.getEmail(), true));
 
     int accepted = 0;
     int limited = 0;
     for (int attempt = 0; attempt < 20; attempt++) {
-      var result = mockMvc.perform(post("/api/v1/auth/login")
-          .contentType(MediaType.APPLICATION_JSON)
-          .content("{\"email\":\"login-limit@nss.test\",\"password\":\"Password123!\"}"))
-          .andReturn();
+      var result =
+          mockMvc
+              .perform(
+                  post("/api/v1/auth/login")
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(
+                          "{\"email\":\"login-limit@nss.test\",\"password\":\"Password123!\"}"))
+              .andReturn();
       if (result.getResponse().getStatus() == 200) accepted++;
       if (result.getResponse().getStatus() == 429) {
         limited++;
-        org.junit.jupiter.api.Assertions.assertNotNull(result.getResponse().getHeader("Retry-After"));
+        org.junit.jupiter.api.Assertions.assertNotNull(
+            result.getResponse().getHeader("Retry-After"));
       }
     }
     org.junit.jupiter.api.Assertions.assertEquals(5, accepted);

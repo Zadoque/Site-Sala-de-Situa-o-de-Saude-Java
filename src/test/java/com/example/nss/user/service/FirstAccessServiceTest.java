@@ -48,7 +48,8 @@ class FirstAccessServiceTest {
 
     String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(expectedBytes);
     ArgumentCaptor<FirstAccessToken> tokenCaptor = ArgumentCaptor.forClass(FirstAccessToken.class);
-    ArgumentCaptor<java.util.Map<String, String>> valuesCaptor = ArgumentCaptor.forClass(java.util.Map.class);
+    ArgumentCaptor<java.util.Map<String, String>> valuesCaptor =
+        ArgumentCaptor.forClass(java.util.Map.class);
     org.mockito.Mockito.verify(tokens).save(tokenCaptor.capture());
     org.mockito.Mockito.verify(mail)
         .sendTemplateAfterCommit(
@@ -57,7 +58,8 @@ class FirstAccessServiceTest {
             valuesCaptor.capture());
 
     assertEquals(hash(raw), tokenCaptor.getValue().getTokenHash());
-    org.junit.jupiter.api.Assertions.assertTrue(valuesCaptor.getValue().get("actionUrl").contains(raw));
+    org.junit.jupiter.api.Assertions.assertTrue(
+        valuesCaptor.getValue().get("actionUrl").contains(raw));
   }
 
   @Test
@@ -169,7 +171,8 @@ class FirstAccessServiceTest {
         new FirstAccessService(users, tokens, encoder, mail, mock(RefreshSessionService.class));
     org.springframework.test.util.ReflectionTestUtils.setField(
         service, "frontendUrl", "https://app.nss.test/");
-    org.springframework.test.util.ReflectionTestUtils.setField(service, "expirationSeconds", 3600L);
+    org.springframework.test.util.ReflectionTestUtils.setField(
+        service, "firstAccessExpirationSeconds", 3600L);
     User user = new User();
     user.setId(11L);
     user.setEmail("invite@nss.test");
@@ -193,7 +196,8 @@ class FirstAccessServiceTest {
         .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("invite@nss.test"),
             org.mockito.ArgumentMatchers.eq(EmailTemplateCatalog.Key.INVITATION),
-            org.mockito.ArgumentMatchers.argThat(values -> values.get("actionUrl").contains("primeiro-acesso")));
+            org.mockito.ArgumentMatchers.argThat(
+                values -> values.get("actionUrl").contains("primeiro-acesso")));
   }
 
   @Test
@@ -232,7 +236,8 @@ class FirstAccessServiceTest {
         .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("reset@nss.test"),
             org.mockito.ArgumentMatchers.eq(EmailTemplateCatalog.Key.PASSWORD_RESET),
-            org.mockito.ArgumentMatchers.argThat(values -> values.get("actionUrl").contains("redefinir-senha")));
+            org.mockito.ArgumentMatchers.argThat(
+                values -> values.get("actionUrl").contains("redefinir-senha")));
   }
 
   @Test

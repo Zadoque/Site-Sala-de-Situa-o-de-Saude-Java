@@ -1,12 +1,11 @@
 package com.example.nss.institutional.controller;
 
 import com.example.nss.institutional.service.AboutService;
-import tools.jackson.databind.JsonNode;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/v1/institutional/about")
@@ -16,12 +15,16 @@ public class InstitutionalAboutController {
 
   @PutMapping
   @PreAuthorize("hasRole('CHEFE_GERAL')")
-  public JsonNode publish(@RequestHeader("If-Match") String etag, @RequestBody JsonNode content, Authentication auth) {
+  public JsonNode publish(
+      @RequestHeader("If-Match") String etag, @RequestBody JsonNode content, Authentication auth) {
     return service.publish(content, parseVersion(etag), auth.getName());
   }
 
   private long parseVersion(String etag) {
-    try { return Long.parseLong(etag.replace("\"", "")); }
-    catch (RuntimeException e) { throw new IllegalArgumentException("If-Match inválido"); }
+    try {
+      return Long.parseLong(etag.replace("\"", ""));
+    } catch (RuntimeException e) {
+      throw new IllegalArgumentException("If-Match inválido", e);
+    }
   }
 }

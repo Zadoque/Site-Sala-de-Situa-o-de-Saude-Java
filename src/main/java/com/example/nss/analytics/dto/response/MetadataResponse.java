@@ -34,7 +34,14 @@ public record MetadataResponse(
       List<String> supportedAgeBands,
       List<String> supportedSexes,
       List<MunicipalityOnlyScope> municipalityOnlyScopes) {
-    this(availableYears, availableMonthsByYear, supportedGeographies, supportedAgeBands, supportedSexes, municipalityOnlyScopes, "UNAVAILABLE");
+    this(
+        availableYears,
+        availableMonthsByYear,
+        supportedGeographies,
+        supportedAgeBands,
+        supportedSexes,
+        municipalityOnlyScopes,
+        "UNAVAILABLE");
   }
 
   public record MunicipalityOnlyScope(String disease, Integer year) {}

@@ -1,5 +1,6 @@
 package com.example.nss.audit.controller;
 
+import com.example.nss.audit.dto.response.AuditEventPageResponse;
 import com.example.nss.audit.service.AuditQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,7 +18,7 @@ public class MyActivityController {
 
   @GetMapping
   @PreAuthorize("isAuthenticated()")
-  public AuditQueryService.Page page(
+  public AuditEventPageResponse page(
       @RequestParam(required = false) String action,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,

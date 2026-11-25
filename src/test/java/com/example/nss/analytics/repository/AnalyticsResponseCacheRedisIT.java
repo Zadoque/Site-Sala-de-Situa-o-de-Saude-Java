@@ -22,7 +22,9 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 class AnalyticsResponseCacheRedisIT {
   @Test
   void roundTripsResponseAndAppliesTtlOnRealRedis() throws Exception {
-    var base = java.net.URI.create(System.getenv().getOrDefault("SPRING_DATA_REDIS_URL", "redis://localhost:6379"));
+    var base =
+        java.net.URI.create(
+            System.getenv().getOrDefault("SPRING_DATA_REDIS_URL", "redis://localhost:6379"));
     String redisUrl = base.resolve("/14").toString();
     String revision = "real-it-" + UUID.randomUUID();
     String requestKey = "municipalities|DENG|2026|" + UUID.randomUUID();
@@ -30,8 +32,12 @@ class AnalyticsResponseCacheRedisIT {
     AnalyticsResult expected = response();
 
     try (var connection = new DedicatedRedis(redisUrl, Duration.ofSeconds(3))) {
-      var cache = new AnalyticsResponseCache(
-          connection.template(), new ObjectMapper().findAndRegisterModules(), Duration.ofMinutes(1), revision);
+      var cache =
+          new AnalyticsResponseCache(
+              connection.template(),
+              new ObjectMapper().findAndRegisterModules(),
+              Duration.ofMinutes(1),
+              revision);
       try {
         cache.put(requestKey, expected);
         assertEquals(expected, cache.get(requestKey));
@@ -44,16 +50,20 @@ class AnalyticsResponseCacheRedisIT {
 
   private AnalyticsResult response() {
     return new AnalyticsResult(
-        "notifications", Geography.MUNICIPALITY,
+        "notifications",
+        Geography.MUNICIPALITY,
         new AnalyticsResult.FilterResponse("DENG", 2026, null, null, null, null, null),
         1L,
         new AnalyticsResult.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
-        List.of(), Instant.parse("2026-11-22T12:00:00Z"), Instant.parse("2026-11-22T12:05:00Z"));
+        List.of(),
+        Instant.parse("2026-11-22T12:00:00Z"),
+        Instant.parse("2026-11-22T12:05:00Z"));
   }
 
   private String key(String revision, String requestKey) throws Exception {
-    byte[] digest = MessageDigest.getInstance("SHA-256")
-        .digest((revision + ":" + requestKey).getBytes(StandardCharsets.UTF_8));
+    byte[] digest =
+        MessageDigest.getInstance("SHA-256")
+            .digest((revision + ":" + requestKey).getBytes(StandardCharsets.UTF_8));
     return "nss:analytics:v1:" + HexFormat.of().formatHex(digest);
   }
 }

@@ -11,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.nss.shared.service.MailService;
+import com.example.nss.user.entity.AccountType;
+import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;
 import com.example.nss.user.repository.UserRepository;
+import com.example.nss.user.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,12 +32,19 @@ class AdminUserControllerPersistenceIT {
   @Autowired MockMvc mockMvc;
   @Autowired UserRepository users;
   @Autowired FirstAccessTokenRepository tokens;
+  @Autowired JwtService jwt;
 
   @MockitoBean MailService mail;
 
   @Test
   void managesAnInvitedUserThroughTheAuthenticatedAdminHttpFlow() throws Exception {
     String email = "http-admin-flow@nss.test";
+    User admin = new User();
+    admin.setEmail("admin@nss.test");
+    admin.setNome("Admin");
+    admin.setAccountType(AccountType.ADMIN);
+    admin.setPassword("unused");
+    admin = users.saveAndFlush(admin);
 
     mockMvc
         .perform(
@@ -92,6 +102,7 @@ class AdminUserControllerPersistenceIT {
         .perform(
             post("/api/v1/admin/users/{id}/password-reset", id)
                 .with(user("admin@nss.test").roles("ADMIN"))
+                .header("X-Step-Up-Proof", jwt.generateStepUpProof(admin))
                 .with(csrf()))
         .andExpect(status().isNoContent());
 

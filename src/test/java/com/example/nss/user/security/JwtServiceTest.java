@@ -10,9 +10,9 @@ import com.example.nss.user.entity.User;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UserDetails;
-import java.util.Date;
 
 class JwtServiceTest {
   private final JwtService jwt =
@@ -92,21 +92,24 @@ class JwtServiceTest {
   void carriesSessionGenerationOnlyWhenRefreshSessionProvidesIt() {
     User entity = entity(42L);
 
-    assertEquals("generation-1", jwt.extractSessionGeneration(jwt.generateToken(entity, "generation-1")));
+    assertEquals(
+        "generation-1", jwt.extractSessionGeneration(jwt.generateToken(entity, "generation-1")));
     assertNull(jwt.extractSessionGeneration(jwt.generateToken(entity)));
   }
 
   @Test
   void rejectsLegacyAccessTokensWithoutAnAccountVersionClaim() {
-    var key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(
-        "ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI="));
-    String legacyToken = Jwts.builder()
-        .subject("42")
-        .claim("accountRevision", 0L)
-        .issuedAt(new Date())
-        .expiration(new Date(System.currentTimeMillis() + 60_000))
-        .signWith(key)
-        .compact();
+    var key =
+        Keys.hmacShaKeyFor(
+            Decoders.BASE64.decode("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI="));
+    String legacyToken =
+        Jwts.builder()
+            .subject("42")
+            .claim("accountRevision", 0L)
+            .issuedAt(new Date())
+            .expiration(new Date(System.currentTimeMillis() + 60_000))
+            .signWith(key)
+            .compact();
 
     assertFalse(jwt.hasAccountVersion(legacyToken, 0L));
   }

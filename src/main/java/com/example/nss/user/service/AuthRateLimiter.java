@@ -13,8 +13,8 @@ import java.util.HexFormat;
 import java.util.List;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -40,11 +40,27 @@ public class AuthRateLimiter implements AutoCloseable {
   private final int ipPerMinute;
   private final int postalCodeMaximum;
 
-  public AuthRateLimiter(String url, String secret, int loginMaximum, int resetMaximum,
-      long windowSeconds, int globalPerMinute, int ipPerMinute, long timeoutMillis,
+  public AuthRateLimiter(
+      String url,
+      String secret,
+      int loginMaximum,
+      int resetMaximum,
+      long windowSeconds,
+      int globalPerMinute,
+      int ipPerMinute,
+      long timeoutMillis,
       MeterRegistry metrics) {
-    this(url, secret, loginMaximum, resetMaximum, windowSeconds, globalPerMinute, ipPerMinute,
-        30, timeoutMillis, metrics);
+    this(
+        url,
+        secret,
+        loginMaximum,
+        resetMaximum,
+        windowSeconds,
+        globalPerMinute,
+        ipPerMinute,
+        30,
+        timeoutMillis,
+        metrics);
   }
 
   @Autowired

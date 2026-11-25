@@ -180,7 +180,8 @@ public class EpidemiologyRepository {
   public String publicationFingerprint() {
     return jdbc.queryForObject(
         "SELECT COALESCE(md5(string_agg(concat_ws('|', disease_codigo, ano, cd_mun, batch_id, source_extracted_timestamp, added_at), '|' ORDER BY disease_codigo, ano, cd_mun)), 'UNAVAILABLE') FROM analytics.pipeline_current_publication",
-        java.util.Map.of(), String.class);
+        java.util.Map.of(),
+        String.class);
   }
 
   public PublicationMetadataRow publicationMetadata(EpidemiologyFilter f) {

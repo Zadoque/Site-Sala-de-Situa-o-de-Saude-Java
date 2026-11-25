@@ -35,8 +35,11 @@ public class FirstAccessService {
   @Value("${api.first-access.frontend-url:http://localhost:5173}")
   private String frontendUrl;
 
-  @Value("${api.first-access.expiration:86400}")
-  private long expirationSeconds;
+  @Value("${api.first-access.expiration:259200}")
+  private long firstAccessExpirationSeconds;
+
+  @Value("${api.password-reset.expiration:3600}")
+  private long passwordResetExpirationSeconds;
 
   private final TokenGenerator tokenGenerator;
 
@@ -85,11 +88,20 @@ public class FirstAccessService {
     token.setStatus(PENDING_STATUS);
     token.setPurpose("FIRST_ACCESS");
     token.setSentAt(Instant.now());
-    token.setExpiresAt(Instant.now().plus(Duration.ofSeconds(expirationSeconds)));
+    token.setExpiresAt(Instant.now().plus(Duration.ofSeconds(firstAccessExpirationSeconds)));
     tokens.save(token);
     String link = frontendUrl.replaceAll("/$", "") + "/primeiro-acesso?token=" + raw;
-    sendNotification(requireDelivery, user.getEmail(), EmailTemplateCatalog.Key.INVITATION,
-        Map.of("actionUrl", link, "organization", "o portal NSS", "invitationType", "primeiro acesso"));
+    sendNotification(
+        requireDelivery,
+        user.getEmail(),
+        EmailTemplateCatalog.Key.INVITATION,
+        Map.of(
+            "actionUrl",
+            link,
+            "organization",
+            "o portal NSS",
+            "invitationType",
+            "primeiro acesso"));
   }
 
   @Transactional
@@ -112,15 +124,21 @@ public class FirstAccessService {
     token.setStatus(PENDING_STATUS);
     token.setPurpose("PASSWORD_RESET");
     token.setSentAt(Instant.now());
-    token.setExpiresAt(Instant.now().plus(Duration.ofSeconds(expirationSeconds)));
+    token.setExpiresAt(Instant.now().plus(Duration.ofSeconds(passwordResetExpirationSeconds)));
     tokens.save(token);
     String link = frontendUrl.replaceAll("/$", "") + "/redefinir-senha?token=" + raw;
-    sendNotification(requireDelivery, user.getEmail(), EmailTemplateCatalog.Key.PASSWORD_RESET,
+    sendNotification(
+        requireDelivery,
+        user.getEmail(),
+        EmailTemplateCatalog.Key.PASSWORD_RESET,
         Map.of("actionUrl", link));
   }
 
-  private void sendNotification(boolean requireDelivery, String recipient,
-      EmailTemplateCatalog.Key key, Map<String, String> values) {
+  private void sendNotification(
+      boolean requireDelivery,
+      String recipient,
+      EmailTemplateCatalog.Key key,
+      Map<String, String> values) {
     if (requireDelivery) mail.sendTemplateRequired(recipient, key, values);
     else mail.sendTemplateAfterCommit(recipient, key, values);
   }

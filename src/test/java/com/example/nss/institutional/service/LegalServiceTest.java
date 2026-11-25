@@ -1,0 +1,97 @@
+package com.example.nss.institutional.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.example.nss.institutional.dto.mapper.InstitutionalMapper;
+import com.example.nss.institutional.repository.InstitutionalLegalRepository;
+import com.example.nss.institutional.repository.LegalRevisionRow;
+import com.example.nss.shared.service.CacheEpochService;
+import java.time.OffsetDateTime;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.web.server.ResponseStatusException;
+
+class LegalServiceTest {
+  @Test
+  void mapsPublishedDocument() {
+    var repository = mock(InstitutionalLegalRepository.class);
+    when(repository.published("privacy-policy"))
+        .thenReturn(
+            new LegalRevisionRow(
+                "privacy-policy",
+                "<p>Privacidade</p>",
+                3,
+                OffsetDateTime.parse("2026-11-24T10:00:00Z")));
+
+    var response =
+        new LegalService(repository, mock(CacheEpochService.class), new InstitutionalMapper())
+            .get("privacy-policy");
+
+    assertEquals("privacy-policy", response.slug());
+    assertEquals("<p>Privacidade</p>", response.html());
+    assertEquals(3, response.revision());
+  }
+
+  @Test
+  void returnsNotFoundWhenDocumentHasNoPublishedRevision() {
+    var repository = mock(InstitutionalLegalRepository.class);
+    when(repository.published("privacy-policy")).thenThrow(new EmptyResultDataAccessException(1));
+
+    var error =
+        assertThrows(
+            ResponseStatusException.class,
+            () ->
+                new LegalService(
+                        repository, mock(CacheEpochService.class), new InstitutionalMapper())
+                    .get("privacy-policy"));
+
+    assertEquals(404, error.getStatusCode().value());
+  }
+
+  @Test
+  void publishesValidatedRevisionAndBumpsLegalEpoch() {
+    var repository = mock(InstitutionalLegalRepository.class);
+    var epochs = mock(CacheEpochService.class);
+    when(repository.userId("chief@example.com")).thenReturn(17L);
+    when(repository.nextRevision("privacy-policy")).thenReturn(4);
+
+    var response =
+        new LegalService(repository, epochs, new InstitutionalMapper())
+            .publish("privacy-policy", "<p>Atualizada</p>", "approval-4", "chief@example.com");
+
+    assertEquals(true, response.accepted());
+    assertEquals(4, response.revision());
+    verify(repository).lock("privacy-policy");
+    verify(repository).supersedePublished("privacy-policy");
+    verify(repository)
+        .insert(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.eq("privacy-policy"),
+            org.mockito.ArgumentMatchers.eq(4),
+            org.mockito.ArgumentMatchers.eq("<p>Atualizada</p>"),
+            org.mockito.ArgumentMatchers.eq("approval-4"),
+            org.mockito.ArgumentMatchers.eq(17L));
+    verify(epochs).bump("legal");
+  }
+
+  @Test
+  void rejectsInvalidSlugHtmlAndApprovalBeforePersistence() {
+    var repository = mock(InstitutionalLegalRepository.class);
+    var service =
+        new LegalService(repository, mock(CacheEpochService.class), new InstitutionalMapper());
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> service.publish("Invalid Slug", "<p>ok</p>", "id", "chief@example.com"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> service.publish("privacy-policy", "  ", "id", "chief@example.com"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> service.publish("privacy-policy", "<p>ok</p>", " ", "chief@example.com"));
+  }
+}

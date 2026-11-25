@@ -1,16 +1,16 @@
 package com.example.nss.cms.controller;
 
-import com.example.nss.cms.dto.PublicPostPage;
-import com.example.nss.cms.dto.PublicPostResponse;
+import com.example.nss.cms.dto.response.PublicPostPageResponse;
+import com.example.nss.cms.dto.response.PublicPostResponse;
 import com.example.nss.cms.service.PublicPostService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/api/public/posts")
@@ -19,11 +19,13 @@ public class PublicPostController {
   private final PublicPostService service;
 
   @GetMapping
-  public ResponseEntity<PublicPostPage> page(
+  public ResponseEntity<PublicPostPageResponse> page(
       @RequestParam(required = false) String q,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.page(q, page, size));
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .body(service.page(q, page, size));
   }
 
   @GetMapping("/{slug}")

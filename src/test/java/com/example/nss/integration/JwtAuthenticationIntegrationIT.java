@@ -75,14 +75,15 @@ class JwtAuthenticationIntegrationIT {
     user = users.saveAndFlush(user);
     user.setAtivo(true);
     user = users.saveAndFlush(user);
-    org.junit.jupiter.api.Assertions.assertNotEquals(issuedAccountVersion, user.getAccountVersion());
+    org.junit.jupiter.api.Assertions.assertNotEquals(
+        issuedAccountVersion, user.getAccountVersion());
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isUnauthorized());
     mockMvc
         .perform(
-            get("/api/v1/auth/me")
+            get("/api/v1/users/me")
                 .header("Authorization", "Bearer " + jwtService.generateToken(user)))
         .andExpect(status().isOk());
   }
@@ -110,7 +111,7 @@ class JwtAuthenticationIntegrationIT {
 
     org.junit.jupiter.api.Assertions.assertNotEquals(previousUser.getId(), replacementUser.getId());
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isUnauthorized());
   }
 

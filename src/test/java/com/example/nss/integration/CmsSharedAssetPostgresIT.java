@@ -49,9 +49,12 @@ class CmsSharedAssetPostgresIT {
   @BeforeEach
   void schema() {
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS cms");
-    jdbc.execute("CREATE TABLE IF NOT EXISTS cms.assets (id UUID PRIMARY KEY, object_key VARCHAR(255) NOT NULL, mime_type VARCHAR(100), owner_user_id BIGINT, sha256 CHAR(64), size_bytes BIGINT, width_px INTEGER, height_px INTEGER, alt_text TEXT, license_code VARCHAR(100), credit_text TEXT, created_at TIMESTAMPTZ DEFAULT now(), legal_hold BOOLEAN NOT NULL DEFAULT false)");
-    jdbc.execute("CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, reviewed_by BIGINT, published_by BIGINT, created_at TIMESTAMPTZ DEFAULT now(), reviewed_at TIMESTAMPTZ, published_at TIMESTAMPTZ, reason TEXT, version BIGINT NOT NULL DEFAULT 0)");
-    jdbc.execute("CREATE TABLE IF NOT EXISTS cms.asset_references (asset_id UUID NOT NULL, revision_id UUID NOT NULL, credit_text TEXT, caption TEXT, alt_text TEXT, PRIMARY KEY(asset_id, revision_id))");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS cms.assets (id UUID PRIMARY KEY, object_key VARCHAR(255) NOT NULL, mime_type VARCHAR(100), owner_user_id BIGINT, sha256 CHAR(64), size_bytes BIGINT, width_px INTEGER, height_px INTEGER, alt_text TEXT, license_code VARCHAR(100), credit_text TEXT, created_at TIMESTAMPTZ DEFAULT now(), legal_hold BOOLEAN NOT NULL DEFAULT false)");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, reviewed_by BIGINT, published_by BIGINT, created_at TIMESTAMPTZ DEFAULT now(), reviewed_at TIMESTAMPTZ, published_at TIMESTAMPTZ, reason TEXT, version BIGINT NOT NULL DEFAULT 0)");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS cms.asset_references (asset_id UUID NOT NULL, revision_id UUID NOT NULL, credit_text TEXT, caption TEXT, alt_text TEXT, PRIMARY KEY(asset_id, revision_id))");
     jdbc.update("DELETE FROM cms.asset_references");
     jdbc.update("DELETE FROM cms.post_revisions");
     jdbc.update("DELETE FROM cms.assets");
@@ -66,12 +69,23 @@ class CmsSharedAssetPostgresIT {
     byte[] png = new byte[] {(byte) 137, 80, 78, 71};
     Files.write(assetRoot.resolve(objectKey), png);
 
-    jdbc.update("INSERT INTO cms.assets(id,object_key,mime_type,size_bytes) VALUES(?,?,?,?)", asset, objectKey, "image/png", png.length);
+    jdbc.update(
+        "INSERT INTO cms.assets(id,object_key,mime_type,size_bytes) VALUES(?,?,?,?)",
+        asset,
+        objectKey,
+        "image/png",
+        png.length);
     insertRevision(firstRevision, "PUBLISHED");
     insertRevision(secondRevision, "PUBLISHED");
-    jdbc.update("INSERT INTO cms.asset_references(asset_id,revision_id) VALUES (?,?),(?,?)", asset, firstRevision, asset, secondRevision);
+    jdbc.update(
+        "INSERT INTO cms.asset_references(asset_id,revision_id) VALUES (?,?),(?,?)",
+        asset,
+        firstRevision,
+        asset,
+        secondRevision);
 
-    mockMvc.perform(get("/api/public/media/" + asset))
+    mockMvc
+        .perform(get("/api/public/media/" + asset))
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))
         .andExpect(content().contentType("image/png"))
@@ -85,7 +99,10 @@ class CmsSharedAssetPostgresIT {
   }
 
   private void insertRevision(UUID id, String state) {
-    jdbc.update("INSERT INTO cms.post_revisions(id,post_id,revision_number,title,body_json,content_sha256,state,created_by) VALUES (?,?,1,'post','{}'::jsonb,repeat('a',64),?,1)",
-        id, UUID.randomUUID(), state);
+    jdbc.update(
+        "INSERT INTO cms.post_revisions(id,post_id,revision_number,title,body_json,content_sha256,state,created_by) VALUES (?,?,1,'post','{}'::jsonb,repeat('a',64),?,1)",
+        id,
+        UUID.randomUUID(),
+        state);
   }
 }

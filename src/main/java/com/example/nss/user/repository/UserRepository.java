@@ -4,8 +4,8 @@ import com.example.nss.user.entity.User;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -26,17 +26,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
   long countByAccountTypeAndAtivoTrue(com.example.nss.user.entity.AccountType accountType);
 
   @Query(
-      value = "SELECT r.code FROM identity.user_roles ur JOIN identity.roles r ON r.id = ur.role_id "
-          + "WHERE ur.user_id = :userId AND ur.status = 'ACTIVE' ORDER BY r.code",
+      value =
+          "SELECT r.code FROM identity.user_roles ur JOIN identity.roles r ON r.id = ur.role_id "
+              + "WHERE ur.user_id = :userId AND ur.status = 'ACTIVE' ORDER BY r.code",
       nativeQuery = true)
   java.util.List<String> findActiveRoleCodes(Long userId);
 
   @Query(
-      value = "SELECT permission_code FROM identity.user_grants "
-          + "WHERE user_id = :userId AND status = 'ACTIVE' ORDER BY permission_code",
+      value =
+          "SELECT permission_code FROM identity.user_grants "
+              + "WHERE user_id = :userId AND status = 'ACTIVE' ORDER BY permission_code",
       nativeQuery = true)
   java.util.List<String> findActiveGrantCodes(Long userId);
 
-  @Query(value = "SELECT permission_code, scope_type, scope_id FROM identity.user_grants WHERE user_id = :userId AND status = 'ACTIVE' ORDER BY permission_code, scope_id NULLS FIRST", nativeQuery = true)
+  @Query(
+      value =
+          "SELECT permission_code, scope_type, scope_id FROM identity.user_grants WHERE user_id = :userId AND status = 'ACTIVE' ORDER BY permission_code, scope_id NULLS FIRST",
+      nativeQuery = true)
   java.util.List<Object[]> findActiveGrantDetails(Long userId);
 }

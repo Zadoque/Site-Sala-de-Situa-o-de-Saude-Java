@@ -19,6 +19,7 @@ import com.example.nss.user.entity.UserPageView;
 import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.AdminUserService;
+import com.example.nss.user.service.UserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ class AdminUserControllerWebMvcTest {
   @Autowired MockMvc mockMvc;
 
   @MockitoBean AdminUserService service;
+  @MockitoBean UserService userService;
   @MockitoBean JwtService jwtService;
   @MockitoBean CustomUserDetailsService userDetailsService;
   @MockitoBean UserMapper userMapper;
@@ -43,12 +45,31 @@ class AdminUserControllerWebMvcTest {
   @Test
   void returnsUserPageWithStableJsonContract() throws Exception {
     ManagedUserResponse user =
-        new ManagedUserResponse(7L, "ana@example.com", "Ana", AccountType.ADMIN, true, false, null);
+        new ManagedUserResponse(
+            7L,
+            "ana@example.com",
+            "Ana",
+            AccountType.ADMIN,
+            true,
+            false,
+            null,
+            List.of("ADMIN"),
+            List.of(),
+            List.of());
     UserPageView page =
         new UserPageView(
             List.of(
                 new ManagedUserView(
-                    7L, "ana@example.com", "Ana", AccountType.ADMIN, true, false, null)),
+                    7L,
+                    "ana@example.com",
+                    "Ana",
+                    AccountType.ADMIN,
+                    true,
+                    false,
+                    null,
+                    List.of("ADMIN"),
+                    List.of(),
+                    List.of())),
             0,
             60,
             false,

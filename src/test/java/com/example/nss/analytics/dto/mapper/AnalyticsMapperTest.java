@@ -6,7 +6,6 @@ import com.example.nss.analytics.entity.AnalyticsResult;
 import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.entity.MetadataResult;
-import com.example.nss.analytics.repository.CasoResumo;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -35,7 +34,7 @@ class AnalyticsMapperTest {
   }
 
   @Test
-  void mapsMetadataAndCasoResumoResults() {
+  void mapsMetadataResult() {
     var metadata =
         mapper.toResponse(
             new MetadataResult(
@@ -45,13 +44,7 @@ class AnalyticsMapperTest {
                 List.of("ALL"),
                 List.of("ALL"),
                 List.of(new MetadataResult.MunicipalityOnlyScope("SIFA", 2026))));
-    var caso =
-        mapper.toResponse(
-            new CasoResumo("DENG", 2026, 1, "3301009", "U1", "C", "A", "F", 1, 1990, 2));
-
     assertEquals(List.of(2026), metadata.availableYears());
     assertEquals("SIFA", metadata.municipalityOnlyScopes().getFirst().disease());
-    assertEquals("DENG", caso.codigoDoenca());
-    assertEquals(2, caso.totalCasos());
   }
 }

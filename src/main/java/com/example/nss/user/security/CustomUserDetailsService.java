@@ -2,8 +2,8 @@ package com.example.nss.user.security;
 
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -36,8 +36,11 @@ public class CustomUserDetailsService implements UserDetailsService {
   private UserDetails toUserDetails(User user) {
     if (user.getPassword() == null)
       throw new UsernameNotFoundException("Conta ainda não configurada");
-    List<String> roles = user.getId() == null ? List.of() : userRepository.findActiveRoleCodes(user.getId());
-    List<String> grants = user.getId() == null ? List.of() : userRepository.findActiveGrantCodes(user.getId());
-    return new VersionedUserDetails(user, roles == null ? List.of() : roles, grants == null ? List.of() : grants);
+    List<String> roles =
+        user.getId() == null ? List.of() : userRepository.findActiveRoleCodes(user.getId());
+    List<String> grants =
+        user.getId() == null ? List.of() : userRepository.findActiveGrantCodes(user.getId());
+    return new VersionedUserDetails(
+        user, roles == null ? List.of() : roles, grants == null ? List.of() : grants);
   }
 }

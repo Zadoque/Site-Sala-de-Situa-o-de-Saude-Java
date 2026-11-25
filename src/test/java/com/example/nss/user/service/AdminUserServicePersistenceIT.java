@@ -69,8 +69,8 @@ class AdminUserServicePersistenceIT {
         .sendTemplateRequired(
             eq(email),
             eq(com.example.nss.shared.service.EmailTemplateCatalog.Key.PASSWORD_RESET),
-            org.mockito.ArgumentMatchers.argThat(values ->
-                values.get("actionUrl").contains("/redefinir-senha?token=")));
+            org.mockito.ArgumentMatchers.argThat(
+                values -> values.get("actionUrl").contains("/redefinir-senha?token=")));
   }
 
   @Test

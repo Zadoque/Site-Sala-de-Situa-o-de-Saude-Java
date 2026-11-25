@@ -26,13 +26,22 @@ class EpidemiologyControllerTest {
 
   @Test
   void sanitizesFormulaLikeCellsInCsvExport() {
-    var response = new AnalyticsResponse("notifications", Geography.MUNICIPALITY, null, 4L, null,
-        List.of(new AnalyticsResponse.TerritoryItem("+3300000", "=HYPERLINK(\"x\")", 4L, null)), null, null);
+    var response =
+        new AnalyticsResponse(
+            "notifications",
+            Geography.MUNICIPALITY,
+            null,
+            4L,
+            null,
+            List.of(new AnalyticsResponse.TerritoryItem("+3300000", "=HYPERLINK(\"x\")", 4L, null)),
+            null,
+            null);
     when(service.query(any(Geography.class), any())).thenReturn(mock(AnalyticsResult.class));
     when(mapper.toResponse(any(AnalyticsResult.class))).thenReturn(response);
 
-    var result = new EpidemiologyController(service, mapper, grantScope)
-        .export("DENG", 2026, 1, "municipality", mock(Authentication.class));
+    var result =
+        new EpidemiologyController(service, mapper, grantScope)
+            .export("DENG", 2026, 1, "municipality", mock(Authentication.class));
 
     String csv = new String(result.getBody(), java.nio.charset.StandardCharsets.UTF_8);
     String sanitizedCode = "'" + "+3300000";

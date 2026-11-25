@@ -20,7 +20,10 @@ public class PublicBrandAssetController {
   @GetMapping("/{assetId}")
   public ResponseEntity<Resource> get(@PathVariable UUID assetId) {
     var asset = service.resource(assetId);
-    MediaType type = asset.contentType() == null ? MediaType.APPLICATION_OCTET_STREAM : MediaType.parseMediaType(asset.contentType());
+    MediaType type =
+        asset.contentType() == null
+            ? MediaType.APPLICATION_OCTET_STREAM
+            : MediaType.parseMediaType(asset.contentType());
     return ResponseEntity.ok().contentType(type).body(asset.resource());
   }
 }

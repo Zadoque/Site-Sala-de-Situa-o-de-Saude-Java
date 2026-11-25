@@ -18,17 +18,22 @@ import org.springframework.http.MediaType;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@TestPropertySource(properties = {"JWT_SECRET=test-secret-for-tests", "NSS_OUTBOX_PAYLOAD_SECRET=test-outbox-secret-for-tests", "api.auth.rate-limit.key-secret=test-secret-for-tests"})
+@TestPropertySource(
+    properties = {
+      "JWT_SECRET=test-secret-for-tests",
+      "NSS_OUTBOX_PAYLOAD_SECRET=test-outbox-secret-for-tests",
+      "api.auth.rate-limit.key-secret=test-secret-for-tests"
+    })
 class PublicAccessRequestControllerIT {
   @Autowired MockMvc mockMvc;
   @Autowired FilterChainProxy filterChainProxy;

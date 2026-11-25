@@ -23,13 +23,15 @@ class Smtp550DeliveryIT {
   void sanitizesARealSmtp550Rejection() throws Exception {
     try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
       var executor = Executors.newSingleThreadExecutor();
-      var served = executor.submit(() -> {
-        try {
-          serve550(server);
-        } catch (Exception exception) {
-          throw new RuntimeException(exception);
-        }
-      });
+      var served =
+          executor.submit(
+              () -> {
+                try {
+                  serve550(server);
+                } catch (Exception exception) {
+                  throw new RuntimeException(exception);
+                }
+              });
       try {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(InetAddress.getLoopbackAddress().getHostAddress());
@@ -38,9 +40,15 @@ class Smtp550DeliveryIT {
         sender.getJavaMailProperties().put("mail.smtp.timeout", "2000");
         sender.getJavaMailProperties().put("mail.smtp.writetimeout", "2000");
 
-        MailDeliveryException exception = assertThrows(MailDeliveryException.class,
-            () -> new MailService(sender).sendTextRequired("recipient@nss.test", "teste", "corpo"));
-        assertEquals("Não foi possível enviar o e-mail. Verifique a configuração SMTP.", exception.getMessage());
+        MailDeliveryException exception =
+            assertThrows(
+                MailDeliveryException.class,
+                () ->
+                    new MailService(sender)
+                        .sendTextRequired("recipient@nss.test", "teste", "corpo"));
+        assertEquals(
+            "Não foi possível enviar o e-mail. Verifique a configuração SMTP.",
+            exception.getMessage());
         assertEquals(true, exception.isPermanentSmtpFailure());
         served.get(5, TimeUnit.SECONDS);
       } finally {
@@ -51,13 +59,19 @@ class Smtp550DeliveryIT {
 
   private static void serve550(ServerSocket server) throws Exception {
     try (Socket socket = server.accept();
-        BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
-        BufferedWriter output = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.US_ASCII))) {
+        BufferedReader input =
+            new BufferedReader(
+                new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+        BufferedWriter output =
+            new BufferedWriter(
+                new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.US_ASCII))) {
       reply(output, "220 localhost test SMTP");
       String line;
       while ((line = input.readLine()) != null) {
         String command = line.toUpperCase(java.util.Locale.ROOT);
-        if (command.startsWith("EHLO") || command.startsWith("HELO") || command.startsWith("MAIL FROM")) {
+        if (command.startsWith("EHLO")
+            || command.startsWith("HELO")
+            || command.startsWith("MAIL FROM")) {
           reply(output, "250 localhost");
         } else if (command.startsWith("RCPT TO")) {
           reply(output, "550 5.1.1 recipient rejected");

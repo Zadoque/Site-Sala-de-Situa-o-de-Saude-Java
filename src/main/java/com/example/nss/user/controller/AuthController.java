@@ -1,22 +1,22 @@
 package com.example.nss.user.controller;
 
+import com.example.nss.user.dto.mapper.AuthMapper;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.FirstAccessRequest;
 import com.example.nss.user.dto.request.LoginRequest;
 import com.example.nss.user.dto.request.PasswordResetCompleteRequest;
 import com.example.nss.user.dto.request.PasswordResetRequest;
-import com.example.nss.user.dto.request.StepUpInput;
+import com.example.nss.user.dto.request.StepUpRequest;
 import com.example.nss.user.dto.response.FirstAccessDetailsResponse;
 import com.example.nss.user.dto.response.LoginResponse;
-import com.example.nss.user.dto.response.MeResponse;
-import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.dto.response.StepUpResponse;
+import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.PasswordResetCommand;
 import com.example.nss.user.entity.User;
+import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.security.EmailNormalizer;
 import com.example.nss.user.security.JwtService;
-import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.service.AuthRateLimiter;
 import com.example.nss.user.service.RefreshSessionService;
 import com.example.nss.user.service.UserService;
@@ -54,8 +54,9 @@ public class AuthController {
   private final JwtService jwtService;
   private final CustomUserDetailsService userDetailsService;
   private final UserMapper userMapper;
+  private final AuthMapper authMapper;
 
-  @Value("${jwt.expiration:3600000}")
+  @Value("${jwt.expiration:900000}")
   private long accessExpiration;
 
   @Value("${api.auth.refresh-cookie-name:nss_refresh}")
@@ -84,7 +85,7 @@ public class AuthController {
   @GetMapping("/first-access")
   public ResponseEntity<FirstAccessDetailsResponse> firstAccessDetails(@RequestParam String token) {
     return ResponseEntity.ok(
-        new FirstAccessDetailsResponse(firstAccessService.firstAccessEmail(token)));
+        authMapper.toFirstAccessDetailsResponse(firstAccessService.firstAccessEmail(token)));
   }
 
   @PostMapping("/password-reset/request")
@@ -102,20 +103,6 @@ public class AuthController {
     firstAccessService.completePasswordReset(
         new PasswordResetCommand(request.email(), request.password(), request.token()));
     return ResponseEntity.noContent().build();
-  }
-
-  @org.springframework.web.bind.annotation.GetMapping("/me")
-  public ResponseEntity<MeResponse> me(Authentication authentication) {
-    UserResponse user = userMapper.toResponse(userService.getByEmail(authentication.getName()));
-    boolean admin =
-        authentication.getAuthorities().stream()
-            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-    return ResponseEntity.ok(
-        new MeResponse(
-            user.email(),
-            user.nome(),
-            user.ativo(),
-            admin ? java.util.List.of("USER_MANAGEMENT") : java.util.List.of()));
   }
 
   @org.springframework.web.bind.annotation.GetMapping("/csrf")
@@ -169,7 +156,7 @@ public class AuthController {
     addRefreshCookie(response, refresh);
     UserResponse user = userMapper.toResponse(entity);
     return ResponseEntity.ok(
-        new LoginResponse(token, accessExpiration / 1000, user, token, permissions(userDetails)));
+        authMapper.toLoginResponse(token, accessExpiration / 1000, user, permissions(userDetails)));
   }
 
   @PostMapping("/refresh")
@@ -186,11 +173,10 @@ public class AuthController {
             : jwtService.generateToken(rotation.user(), generation);
     addRefreshCookie(response, rotation.rawToken());
     return ResponseEntity.ok(
-        new LoginResponse(
+        authMapper.toLoginResponse(
             access,
             accessExpiration / 1000,
             userMapper.toResponse(rotation.user()),
-            access,
             permissions(userDetails)));
   }
 
@@ -204,11 +190,11 @@ public class AuthController {
 
   @PostMapping("/step-up")
   public ResponseEntity<StepUpResponse> stepUp(
-      @Valid @RequestBody StepUpInput input, Authentication authentication) {
+      @Valid @RequestBody StepUpRequest input, Authentication authentication) {
     User user = userService.entityByEmail(authentication.getName());
     authenticationManager.authenticate(
         new UsernamePasswordAuthenticationToken(user.getEmail(), input.currentPassword()));
-    return ResponseEntity.ok(new StepUpResponse(jwtService.generateStepUpProof(user), 300));
+    return ResponseEntity.ok(authMapper.toStepUpResponse(jwtService.generateStepUpProof(user)));
   }
 
   private String cookie(HttpServletRequest request) {
@@ -223,8 +209,16 @@ public class AuthController {
     if (details.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
       permissions.add("USER_MANAGEMENT");
     }
-    if (details.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_REPRESENTANTE_MUNICIPAL".equals(a.getAuthority()))) {
+    if (details.getAuthorities().stream()
+        .anyMatch(
+            a ->
+                "ROLE_ADMIN".equals(a.getAuthority())
+                    || "ROLE_REPRESENTANTE_MUNICIPAL".equals(a.getAuthority()))) {
       permissions.add("MUNICIPAL_UPLOAD");
+    }
+    if (details.getAuthorities().stream().anyMatch(this::hasAutomaticMapAccess)) {
+      permissions.add("map.human.view");
+      permissions.add("map.animal.view");
     }
     details.getAuthorities().stream()
         .map(a -> a.getAuthority())
@@ -232,6 +226,18 @@ public class AuthController {
         .map(a -> a.substring("PERM_".length()))
         .forEach(permissions::add);
     return permissions;
+  }
+
+  private boolean hasAutomaticMapAccess(
+      org.springframework.security.core.GrantedAuthority authority) {
+    return java.util.Set.of(
+            "ROLE_ADMIN",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_ADMINISTRADOR",
+            "ROLE_AGENTE_EPIDEMIOLOGICO",
+            "ROLE_ANALISTA_DADOS",
+            "ROLE_ESCRITOR_CHEFE")
+        .contains(authority.getAuthority());
   }
 
   private void addRefreshCookie(HttpServletResponse response, String token) {

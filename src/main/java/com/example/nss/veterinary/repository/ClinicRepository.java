@@ -1,0 +1,178 @@
+package com.example.nss.veterinary.repository;
+
+import com.example.nss.veterinary.entity.ClinicView;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class ClinicRepository {
+  private final JdbcTemplate jdbc;
+
+  public ClinicRepository(JdbcTemplate jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  public Long userId(String email) {
+    return jdbc.queryForObject(
+        "SELECT id FROM public.users WHERE lower(email) = lower(?)", Long.class, email);
+  }
+
+  public void create(
+      UUID id,
+      String name,
+      String cnpj,
+      String cep,
+      String address,
+      String municipality,
+      String source,
+      long actor) {
+    jdbc.update(
+        "INSERT INTO veterinary.clinics(id, legal_name, public_name, cnpj, cep, street, city_ibge, address_source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        id,
+        name,
+        name,
+        cnpj,
+        cep,
+        address,
+        municipality,
+        source,
+        actor);
+  }
+
+  public long count() {
+    return jdbc.queryForObject("SELECT count(*) FROM veterinary.clinics", Long.class);
+  }
+
+  public List<ClinicView> page(int size, int offset) {
+    return jdbc.query(
+        "SELECT id, coalesce(public_name, legal_name) name, city_ibge, status, concat_ws(', ', street, street_number, neighborhood_text) address, version FROM veterinary.clinics ORDER BY created_at DESC LIMIT ? OFFSET ?",
+        this::map,
+        size,
+        offset);
+  }
+
+  public ClinicView find(UUID id) {
+    return jdbc.queryForObject(
+        "SELECT id, coalesce(public_name, legal_name) name, city_ibge, status, concat_ws(', ', street, street_number, neighborhood_text) address, version FROM veterinary.clinics WHERE id = ?",
+        this::map,
+        id);
+  }
+
+  public int changeStatus(UUID id, String status, String reason, long version) {
+    return jdbc.update(
+        "UPDATE veterinary.clinics SET status = ?, status_reason = ?, version = version + 1, updated_at = now() WHERE id = ? AND version = ?",
+        status,
+        reason,
+        id,
+        version);
+  }
+
+  public void revokeClinicMembers(UUID id) {
+    jdbc.update(
+        "UPDATE veterinary.clinic_memberships SET status = 'REVOKED', revoked_at = now() WHERE clinic_id = ? AND status = 'ACTIVE'",
+        id);
+  }
+
+  public int assignAgent(UUID clinicId, long userId, long actor) {
+    return jdbc.update(
+        "INSERT INTO veterinary.clinic_memberships(user_id, clinic_id, status, invited_by, accepted_at) SELECT ?, c.id, 'ACTIVE', ?, now() FROM veterinary.clinics c WHERE c.id = ? AND c.status = 'ACTIVE'",
+        userId,
+        actor,
+        clinicId);
+  }
+
+  public int revokeAgent(UUID clinicId, long userId) {
+    return jdbc.update(
+        "UPDATE veterinary.clinic_memberships SET status = 'REVOKED', revoked_at = now() WHERE clinic_id = ? AND user_id = ? AND status = 'ACTIVE'",
+        clinicId,
+        userId);
+  }
+
+  public boolean isActiveMember(UUID clinicId, long userId) {
+    return jdbc.queryForObject(
+            "SELECT count(*) FROM veterinary.clinic_memberships WHERE clinic_id=? AND user_id=? AND status='ACTIVE'",
+            Integer.class,
+            clinicId,
+            userId)
+        == 1;
+  }
+
+  public boolean isBroadManager(long actor) {
+    return jdbc.queryForObject(
+        "SELECT EXISTS (SELECT 1 FROM public.users WHERE id=? AND account_type='ADMIN') OR EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code='CHEFE_GERAL')",
+        Boolean.class,
+        actor,
+        actor);
+  }
+
+  public int createInvitation(
+      UUID id, UUID clinicId, String email, String tokenHash, long actor, String reason) {
+    return jdbc.update(
+        "INSERT INTO veterinary.clinic_invitations(id, clinic_id, email_normalized, token_hash, invited_by, reason, expires_at) SELECT ?, id, lower(?), ?, ?, ?, now() + interval '72 hours' FROM veterinary.clinics WHERE id = ? AND status = 'ACTIVE'",
+        id,
+        email,
+        tokenHash,
+        actor,
+        reason,
+        clinicId);
+  }
+
+  public String clinicName(UUID clinicId) {
+    return jdbc.queryForObject(
+        "SELECT coalesce(public_name, legal_name) FROM veterinary.clinics WHERE id = ?",
+        String.class,
+        clinicId);
+  }
+
+  public void enqueueInvitation(UUID id, String email, String tokenCiphertext, String clinicName) {
+    jdbc.update(
+        "INSERT INTO messaging.outbox(id,event_key,template_key,recipient_email,payload,dedupe_key) VALUES(?, 'CLINIC_INVITATION', 'INVITATION', ?, jsonb_build_object('tokenCiphertext', ?, 'values', jsonb_build_object('organization', ?, 'invitationType', 'representante de clínica veterinária')), ?)",
+        UUID.randomUUID(),
+        email,
+        tokenCiphertext,
+        clinicName,
+        "clinic-invitation:" + id);
+  }
+
+  public ClinicInvitation lockInvitation(String tokenHash, String email) {
+    return jdbc
+        .query(
+            "SELECT i.id, i.clinic_id, i.invited_by FROM veterinary.clinic_invitations i JOIN veterinary.clinics c ON c.id = i.clinic_id AND c.status = 'ACTIVE' WHERE i.token_hash = ? AND lower(i.email_normalized) = lower(?) AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() FOR UPDATE OF i, c",
+            (rs, row) ->
+                new ClinicInvitation(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("clinic_id", UUID.class),
+                    rs.getLong("invited_by")),
+            tokenHash,
+            email)
+        .stream()
+        .findFirst()
+        .orElse(null);
+  }
+
+  public void acceptInvitation(ClinicInvitation invitation, long userId) {
+    jdbc.update(
+        "INSERT INTO veterinary.clinic_memberships(user_id, clinic_id, status, invited_by, accepted_at) VALUES (?, ?, 'ACTIVE', ?, now()) ON CONFLICT DO NOTHING",
+        userId,
+        invitation.clinicId(),
+        invitation.invitedBy());
+    jdbc.update(
+        "UPDATE veterinary.clinic_invitations SET accepted_at = now() WHERE id = ?",
+        invitation.id());
+  }
+
+  @SuppressWarnings("PMD.UnusedFormalParameter")
+  private ClinicView map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+    return new ClinicView(
+        rs.getObject("id", UUID.class),
+        rs.getString("name"),
+        rs.getString("city_ibge"),
+        rs.getString("status"),
+        rs.getString("address"),
+        rs.getLong("version"));
+  }
+
+  public record ClinicInvitation(UUID id, UUID clinicId, long invitedBy) {}
+}

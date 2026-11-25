@@ -1,11 +1,11 @@
 package com.example.nss.shared.service;
 
 import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.shared.repository.GrantScopeRepository;
 import com.example.nss.user.security.VersionedUserDetails;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class GrantScopeAuthorization {
-  private final JdbcTemplate jdbc;
+  private final GrantScopeRepository repository;
 
   public void requireHuman(Authentication authentication, EpidemiologyFilter filter) {
     if (hasBroadRole(authentication)) return;
@@ -27,20 +27,14 @@ public class GrantScopeAuthorization {
   public void requireAnimal(Authentication authentication) {
     if (hasBroadRole(authentication)) return;
     long userId = accountId(authentication);
-    List<String> scopes = jdbc.queryForList(
-        "SELECT COALESCE(scope_type, '') || ':' || COALESCE(scope_id, '') "
-            + "FROM identity.user_grants WHERE user_id = ? AND permission_code = 'map.animal.view' AND status = 'ACTIVE'",
-        String.class, userId);
+    List<String> scopes = repository.activeScopes(userId, "map.animal.view");
     // The V1 animal endpoints have no clinic filter; scoped grants cannot safely be widened.
     if (scopes.stream().anyMatch(scope -> scope.equals(":"))) return;
     throw new AccessDeniedException("O grant animal possui escopo incompatível com esta consulta");
   }
 
   private boolean hasScope(long userId, String permission, EpidemiologyFilter filter) {
-    List<String> scopes = jdbc.queryForList(
-        "SELECT COALESCE(scope_type, '') || ':' || COALESCE(scope_id, '') "
-            + "FROM identity.user_grants WHERE user_id = ? AND permission_code = ? AND status = 'ACTIVE'",
-        String.class, userId, permission);
+    List<String> scopes = repository.activeScopes(userId, permission);
     return scopes.stream().anyMatch(scope -> matches(scope, filter));
   }
 
@@ -53,10 +47,12 @@ public class GrantScopeAuthorization {
     if ("DISTRICT".equals(type)) return id.equals(filter.districtCode());
     if ("UF".equals(type)) {
       return id.equals(filter.ufCode())
-          || (filter.municipalityCode() != null && id.equals(filter.municipalityCode().substring(0, 2)));
+          || (filter.municipalityCode() != null
+              && id.equals(filter.municipalityCode().substring(0, 2)));
     }
     if ("REGION".equals(type)) {
-      return id.equals(filter.regionCode()) || id.equals(regionFor(filter.ufCode(), filter.municipalityCode()));
+      return id.equals(filter.regionCode())
+          || id.equals(regionFor(filter.ufCode(), filter.municipalityCode()));
     }
     return false;
   }
@@ -75,12 +71,23 @@ public class GrantScopeAuthorization {
   }
 
   private boolean hasBroadRole(Authentication authentication) {
-    return authentication.getAuthorities().stream().map(a -> a.getAuthority())
-        .anyMatch(a -> List.of("ROLE_ADMIN", "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS").contains(a));
+    return authentication.getAuthorities().stream()
+        .map(a -> a.getAuthority())
+        .anyMatch(
+            a ->
+                List.of(
+                        "ROLE_ADMIN",
+                        "ROLE_ADMINISTRADOR",
+                        "ROLE_CHEFE_GERAL",
+                        "ROLE_ANALISTA_DADOS",
+                        "ROLE_AGENTE_EPIDEMIOLOGICO",
+                        "ROLE_ESCRITOR_CHEFE")
+                    .contains(a));
   }
 
   private long accountId(Authentication authentication) {
-    if (authentication.getPrincipal() instanceof VersionedUserDetails details) return details.accountId();
+    if (authentication.getPrincipal() instanceof VersionedUserDetails details)
+      return details.accountId();
     throw new AccessDeniedException("Sessão sem identidade verificável");
   }
 }

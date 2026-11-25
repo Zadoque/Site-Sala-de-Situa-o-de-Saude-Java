@@ -7,7 +7,10 @@ import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.entity.AccountInvitationCommand;
+import com.example.nss.user.exception.StepUpRequiredException;
+import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.AdminUserService;
+import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +25,8 @@ import org.springframework.web.bind.annotation.*;
 public class AdminUserController {
   private final AdminUserService service;
   private final UserMapper mapper;
+  private final UserService users;
+  private final JwtService jwt;
 
   @GetMapping
   public UserPageResponse search(
@@ -52,7 +57,12 @@ public class AdminUserController {
 
   @PostMapping("/{id}/password-reset")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void reset(@PathVariable Long id) {
+  public void reset(
+      @PathVariable Long id,
+      @RequestHeader("X-Step-Up-Proof") String stepUpProof,
+      Authentication authentication) {
+    if (!jwt.isStepUpProofValid(stepUpProof, users.entityByEmail(authentication.getName())))
+      throw new StepUpRequiredException();
     service.resetPassword(id);
   }
 

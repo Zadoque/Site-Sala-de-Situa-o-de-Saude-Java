@@ -50,6 +50,8 @@ class EpidemiologyRepositoryPostgresIT {
         "CREATE TABLE analytics.pipeline_current_publication (disease_codigo VARCHAR, ano INT, cd_mun VARCHAR, batch_id VARCHAR, source_extracted_timestamp TIMESTAMPTZ, added_at TIMESTAMPTZ)");
     jdbc.execute(
         "CREATE TABLE analytics.pipeline_metadata_current (disease_codigo VARCHAR, ano INT, batch_id VARCHAR, available_months SMALLINT[], municipality_only BOOLEAN, source_extracted_at TIMESTAMPTZ, published_at TIMESTAMPTZ)");
+    jdbc.execute("CREATE TABLE analytics.dim_doenca (codigo VARCHAR, nome VARCHAR)");
+    jdbc.update("INSERT INTO analytics.dim_doenca VALUES ('DENG', 'Dengue')");
     jdbc.update(
         "INSERT INTO analytics.pipeline_current_publication VALUES (?, ?, ?, ?, now(), now())",
         "DENG",
@@ -76,6 +78,38 @@ class EpidemiologyRepositoryPostgresIT {
     assertEquals(4L, totals.mapped());
     assertEquals(
         List.of(2024), repository.metadataCatalog().stream().map(row -> row.year()).toList());
-    org.junit.jupiter.api.Assertions.assertNotEquals("UNAVAILABLE", repository.publicationFingerprint());
+    org.junit.jupiter.api.Assertions.assertNotEquals(
+        "UNAVAILABLE", repository.publicationFingerprint());
+  }
+
+  @Test
+  void readsPublicationMetadataDiseaseCatalogAndNotificationCoverage() {
+    jdbc.update(
+        "INSERT INTO analytics.fato_casos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "DENG",
+        2024,
+        4,
+        "3301009",
+        null,
+        null,
+        "UNMAPPED_NOTIFICATION_UNIT",
+        3,
+        "F",
+        "20_39",
+        "20261104T000000Z");
+    var filter = new EpidemiologyFilter("DENG", 2024, null, null, null, "3301009", null);
+
+    var publication = repository.publicationMetadata(filter);
+    var notificationTotals = repository.notificationUnitTotals(filter);
+
+    assertEquals("Dengue", repository.diseases().getFirst().name());
+    assertEquals(List.of(3), repository.metadataCatalog().getFirst().availableMonths());
+    assertEquals(7L, notificationTotals.total());
+    assertEquals(4L, notificationTotals.mapped());
+    org.junit.jupiter.api.Assertions.assertNotNull(publication);
+    org.junit.jupiter.api.Assertions.assertNotNull(publication.addedAt());
+    org.junit.jupiter.api.Assertions.assertNull(
+        repository.publicationMetadata(
+            new EpidemiologyFilter(null, 2024, null, null, null, null, null)));
   }
 }

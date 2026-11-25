@@ -17,7 +17,7 @@ analytics:
     password:
 jwt:
   secret: ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=
-  expiration: 3600000
+  expiration: 900000
 nss:
   outbox:
     payload-secret: test-only-outbox-payload-key-32-bytes

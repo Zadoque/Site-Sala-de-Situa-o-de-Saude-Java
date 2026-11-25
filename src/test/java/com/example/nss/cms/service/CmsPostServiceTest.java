@@ -1,0 +1,179 @@
+package com.example.nss.cms.service;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.example.nss.audit.service.AuditWriteService;
+import com.example.nss.cms.dto.mapper.PostMapper;
+import com.example.nss.cms.dto.request.PostRequest;
+import com.example.nss.cms.exception.CmsVersionConflictException;
+import com.example.nss.cms.repository.CmsPostRepository;
+import com.example.nss.cms.repository.CmsPostRepository.PublishedPostRow;
+import com.example.nss.cms.repository.CmsPostRow;
+import com.example.nss.shared.service.CacheEpochService;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
+import tools.jackson.databind.ObjectMapper;
+
+class CmsPostServiceTest {
+  private final CmsPostRepository repository = mock(CmsPostRepository.class);
+  private final PostMapper mapper = mock(PostMapper.class);
+  private final CacheEpochService cacheEpochs = mock(CacheEpochService.class);
+  private final AuditWriteService auditWriter = mock(AuditWriteService.class);
+  private final CmsPostService service =
+      new CmsPostService(repository, mapper, cacheEpochs, auditWriter);
+  private final ObjectMapper json = new ObjectMapper();
+
+  @Test
+  void createsDraftWithNormalizedSlugAndAudit() throws Exception {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("writer@test")).thenReturn(9L);
+    when(repository.find(any())).thenReturn(row(postId, "DRAFT", 1));
+
+    service.create(request("New Article", null), "writer@test");
+
+    verify(repository).createPost(any(), eq("new-article"), eq(9L), eq("New Article"));
+    verify(repository).createDraft(any(), any(), eq("New Article"), any(), any(), eq(9L));
+    verify(repository).setCurrentDraft(any(), any());
+  }
+
+  @Test
+  void submitRejectsStaleRevisionBeforeChangingVersion() {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("writer@test")).thenReturn(9L);
+    when(repository.submitDraft(postId, 2, 9L)).thenReturn(0);
+
+    assertThrows(CmsVersionConflictException.class, () -> service.submit(postId, 2, "writer@test"));
+
+    verify(repository, never()).incrementVersion(postId, 2);
+  }
+
+  @Test
+  void deniesCorrectionOfPublishedPostToNonChiefEvenIfAuditFails() {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("editor@test")).thenReturn(9L);
+    when(repository.publishedForEdit(postId, 4))
+        .thenReturn(List.of(new PublishedPostRow("slug", "sum")));
+    org.mockito.Mockito.doThrow(new IllegalStateException("audit offline"))
+        .when(auditWriter)
+        .recordDenied(
+            9L, "CMS_POST_CORRECTION_DENIED", postId, "apenas Escritor-Chefe corrige publicação");
+
+    assertThrows(
+        AccessDeniedException.class,
+        () -> service.edit(postId, 4, request("Title", "slug"), "editor@test", false));
+
+    verify(repository, never()).lockPublishedForCorrection(postId, 4);
+  }
+
+  @Test
+  void rejectsEditorialDecisionOutsideSupportedSet() {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("editor@test")).thenReturn(9L);
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> service.review(postId, 1, "APPROVE", "reason", "editor@test"));
+
+    verify(repository, never()).findInReview(postId, 1);
+  }
+
+  @Test
+  void rejectsPublishWhenPostVersionChangesAfterRevisionReview() {
+    UUID postId = UUID.randomUUID();
+    UUID revision = UUID.randomUUID();
+    when(repository.actorId("chief@test")).thenReturn(9L);
+    when(repository.findInReview(postId, 3)).thenReturn(List.of(revision));
+    when(repository.previousPublishedChecksum(postId)).thenReturn("previous");
+    when(repository.publishPost(postId, revision, 3)).thenReturn(0);
+
+    assertThrows(
+        CmsVersionConflictException.class,
+        () -> service.review(postId, 3, " publish ", "reason", "chief@test"));
+
+    verify(cacheEpochs, never()).bump("posts");
+  }
+
+  @Test
+  void requestsChangesAndRecordsEditorialDecision() {
+    UUID postId = UUID.randomUUID();
+    UUID revision = UUID.randomUUID();
+    when(repository.actorId("editor@test")).thenReturn(9L);
+    when(repository.findInReview(postId, 3)).thenReturn(List.of(revision));
+    when(repository.updatePostVersion(postId, 3)).thenReturn(1);
+    when(repository.revisionChecksum(revision)).thenReturn("checksum");
+    when(repository.find(postId)).thenReturn(row(postId, "CHANGES_REQUESTED", 4));
+
+    service.review(postId, 3, "REQUEST_CHANGES", "clarify source", "editor@test");
+
+    verify(repository).updateRevisionDecision(revision, "CHANGES_REQUESTED", 9L, "clarify source");
+    verify(auditWriter)
+        .recordCmsSuccess(
+            9L,
+            "CMS_POST_REVIEWED",
+            revision,
+            "CHANGES_REQUESTED",
+            "checksum",
+            "clarify source",
+            null);
+    verify(cacheEpochs, never()).bump("posts");
+  }
+
+  @Test
+  void publishesReviewedRevisionAndBumpsPublicCacheEpoch() {
+    UUID postId = UUID.randomUUID();
+    UUID revision = UUID.randomUUID();
+    when(repository.actorId("chief@test")).thenReturn(9L);
+    when(repository.findInReview(postId, 3)).thenReturn(List.of(revision));
+    when(repository.previousPublishedChecksum(postId)).thenReturn("old-checksum");
+    when(repository.publishPost(postId, revision, 3)).thenReturn(1);
+    when(repository.revisionChecksum(revision)).thenReturn("new-checksum");
+    when(repository.find(postId)).thenReturn(row(postId, "PUBLISHED", 4));
+
+    service.review(postId, 3, "PUBLISH", "approved", "chief@test");
+
+    verify(repository).supersedePublished(postId);
+    verify(repository).publishRevision(revision, 9L, "approved");
+    verify(cacheEpochs).bump("posts");
+    verify(auditWriter)
+        .recordCmsSuccess(
+            9L,
+            "CMS_POST_REVIEWED",
+            revision,
+            "PUBLISHED",
+            "new-checksum",
+            "approved",
+            "old-checksum");
+  }
+
+  @Test
+  void chiefCannotChangeSlugWhenCorrectingPublishedPost() {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("chief@test")).thenReturn(9L);
+    when(repository.publishedForEdit(postId, 4))
+        .thenReturn(List.of(new PublishedPostRow("original", "sum")));
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> service.edit(postId, 4, request("Title", "changed"), "chief@test", true));
+
+    verify(repository, never()).lockPublishedForCorrection(postId, 4);
+  }
+
+  private PostRequest request(String title, String slug) throws Exception {
+    return new PostRequest(
+        title, null, json.readTree("{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[]}"), slug);
+  }
+
+  private CmsPostRow row(UUID id, String state, long version) {
+    return new CmsPostRow(id, "Title", "title", state, OffsetDateTime.now(), version, "{}");
+  }
+}

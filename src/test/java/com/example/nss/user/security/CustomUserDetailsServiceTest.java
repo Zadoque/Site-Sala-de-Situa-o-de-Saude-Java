@@ -3,8 +3,8 @@ package com.example.nss.user.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
@@ -27,7 +27,8 @@ class CustomUserDetailsServiceTest {
     user.setAccountType(AccountType.ADMIN);
     user.setAtivo(true);
     when(repository.findByEmailIgnoreCase("ana@example.com")).thenReturn(Optional.of(user));
-    when(repository.findActiveRoleCodes(1L)).thenReturn(java.util.List.of("CHEFE_GERAL", "ANALISTA_DADOS"));
+    when(repository.findActiveRoleCodes(1L))
+        .thenReturn(java.util.List.of("CHEFE_GERAL", "ANALISTA_DADOS"));
     when(repository.findActiveGrantCodes(1L)).thenReturn(java.util.List.of("map.animal.view"));
 
     UserDetails details = service.loadUserByUsername(" Ana@Example.COM ");
@@ -36,8 +37,13 @@ class CustomUserDetailsServiceTest {
     assertEquals("encoded", details.getPassword());
     assertEquals(
         java.util.Set.of("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS"),
-        details.getAuthorities().stream().map(a -> a.getAuthority()).filter(a -> a.startsWith("ROLE_")).collect(java.util.stream.Collectors.toSet()));
-    org.junit.jupiter.api.Assertions.assertTrue(details.getAuthorities().stream().anyMatch(a -> "PERM_map.animal.view".equals(a.getAuthority())));
+        details.getAuthorities().stream()
+            .map(a -> a.getAuthority())
+            .filter(a -> a.startsWith("ROLE_"))
+            .collect(java.util.stream.Collectors.toSet()));
+    org.junit.jupiter.api.Assertions.assertTrue(
+        details.getAuthorities().stream()
+            .anyMatch(a -> "PERM_map.animal.view".equals(a.getAuthority())));
     org.mockito.Mockito.verify(repository).findByEmailIgnoreCase("ana@example.com");
     verify(repository).findActiveRoleCodes(1L);
     verify(repository).findActiveGrantCodes(1L);

@@ -2,43 +2,169 @@ package com.example.nss.veterinary.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import com.example.nss.analytics.exception.MetadataCatalogUnavailableException;
+import com.example.nss.veterinary.dto.mapper.AnimalEpidemiologyMapper;
+import com.example.nss.veterinary.repository.AnimalEpidemiologyRepository;
+import com.example.nss.veterinary.repository.AnimalHistoricalRepository;
+import com.example.nss.veterinary.repository.AnimalMapAggregate;
+import com.example.nss.veterinary.repository.AnimalMetadataRepository;
+import com.example.nss.veterinary.repository.AnimalMetadataSnapshot;
+import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 
 class AnimalEpidemiologyServiceTest {
   @Test
-  void historicalSummaryIsMunicipalOnlyAndDoesNotQueryLiveVetData() {
-    var jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
-    var response = new AnimalEpidemiologyService(jdbc).summary("ESPORO_HISTORICAL_GABRIEL", null, null);
+  void liveSummaryReportsPartialCoverageAndNormalizesCompetence() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    when(repository.liveSummary("2026-10", null))
+        .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
+    when(repository.liveTotal("2026-10", null)).thenReturn(3L);
+    var response =
+        new AnimalEpidemiologyService(
+                repository,
+                new AnimalEpidemiologyMapper(),
+                mock(AnimalMetadataRepository.class),
+                mock(AnimalHistoricalRepository.class))
+            .summary("VET_WEB_VERIFIED", " 2026-10 ", null);
 
-    assertEquals("MUNICIPALITY_OF_NOTIFICATION", response.geographicBasis());
-    assertEquals("UNAVAILABLE", response.coverage().status());
-    assertEquals(0, response.items().size());
-    verifyNoInteractions(jdbc);
+    assertEquals("PARTIAL", response.coverage().status());
+    assertEquals(1, response.coverage().unknownTerritoryRecords());
+    assertEquals("1234567", response.items().getFirst().municipalityIbgeCode());
   }
 
   @Test
-  void historicalNeighborhoodsRemainUnavailableWithoutInventingTerritory() {
-    var jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
-    var response = new AnimalEpidemiologyService(jdbc).neighborhoods("ESPORO_HISTORICAL_GABRIEL", "2024-01");
+  void liveExportEscapesSpreadsheetFormulas() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    when(repository.liveExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
+    var csv =
+        new String(
+            new AnimalEpidemiologyService(
+                    repository,
+                    new AnimalEpidemiologyMapper(),
+                    mock(AnimalMetadataRepository.class),
+                    mock(AnimalHistoricalRepository.class))
+                .export("VET_WEB_VERIFIED", " "),
+            StandardCharsets.UTF_8);
 
-    assertEquals("MUNICIPALITY_ONLY", response.geographicBasis());
-    assertEquals("UNAVAILABLE", response.coverage().status());
+    assertTrue(csv.startsWith("\uFEFF"));
+    assertTrue(csv.contains(",'=1+1,2,"));
+  }
+
+  @Test
+  void clinicalMetadataReportsPublishedCoverage() {
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.of(snapshot(5, 4)));
+    var response =
+        new AnimalEpidemiologyService(
+                mock(AnimalEpidemiologyRepository.class),
+                new AnimalEpidemiologyMapper(),
+                metadata,
+                mock(AnimalHistoricalRepository.class))
+            .metadata("VET_NOTIFICATION_CLINICAL");
+
+    assertEquals("fingerprint", response.publicationFingerprint());
+    assertEquals("PARTIAL", response.coverage().status());
+    assertEquals(1, response.coverage().unknownTerritoryRecords());
+  }
+
+  @Test
+  void clinicalSummaryUsesPublishedMetadataAndMappedRows() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    when(repository.clinicalSummary(null, 2))
+        .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
+    when(repository.clinicalTotal(null, 2)).thenReturn(2L);
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.of(snapshot(2, 2)));
+    var response =
+        new AnimalEpidemiologyService(
+                repository,
+                new AnimalEpidemiologyMapper(),
+                metadata,
+                mock(AnimalHistoricalRepository.class))
+            .summary("VET_NOTIFICATION_CLINICAL", null, 2);
+
+    assertEquals("AVAILABLE", response.coverage().status());
+    assertEquals("fingerprint", response.publicationFingerprint());
+    assertEquals("VET_NOTIFICATION_CLINICAL", response.sourceDataset());
+  }
+
+  @Test
+  void invalidSourceIsRejectedByEveryPublicOperation() {
+    var service =
+        new AnimalEpidemiologyService(
+            mock(AnimalEpidemiologyRepository.class),
+            new AnimalEpidemiologyMapper(),
+            mock(AnimalMetadataRepository.class),
+            mock(AnimalHistoricalRepository.class));
+
+    assertThrows(IllegalArgumentException.class, () -> service.summary("bad", null, null));
+    assertThrows(IllegalArgumentException.class, () -> service.metadata("bad"));
+    assertThrows(IllegalArgumentException.class, () -> service.export("bad", null));
+  }
+
+  @Test
+  void historicalSummaryIsMunicipalOnlyAndDoesNotQueryLiveVetData() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("ESPORO_HISTORICAL_GABRIEL")).thenReturn(Optional.of(snapshot()));
+    var historical = mock(AnimalHistoricalRepository.class);
+    when(historical.summary(null, null)).thenReturn(List.of());
+    when(historical.total(null, null)).thenReturn(0L);
+    var response =
+        new AnimalEpidemiologyService(
+                repository, new AnimalEpidemiologyMapper(), metadata, historical)
+            .summary("ESPORO_HISTORICAL_GABRIEL", null, null);
+
+    assertEquals("NOTIFICATION_MUNICIPALITY", response.geographicBasis());
+    assertEquals("NO_DATA", response.coverage().status());
     assertEquals(0, response.items().size());
-    verifyNoInteractions(jdbc);
+    verifyNoInteractions(repository);
   }
 
   @Test
   void historicalExportIsRejectedInsteadOfProducingAnUntraceableFile() {
-    var jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+    var repository = mock(AnimalEpidemiologyRepository.class);
 
-    var error = assertThrows(ResponseStatusException.class,
-        () -> new AnimalEpidemiologyService(jdbc).export("ESPORO_HISTORICAL_GABRIEL", null));
+    var error =
+        assertThrows(
+            MetadataCatalogUnavailableException.class,
+            () ->
+                new AnimalEpidemiologyService(
+                        repository,
+                        new AnimalEpidemiologyMapper(),
+                        mock(AnimalMetadataRepository.class),
+                        mock(AnimalHistoricalRepository.class))
+                    .export("ESPORO_HISTORICAL_GABRIEL", null));
 
-    assertEquals(422, error.getStatusCode().value());
-    verifyNoInteractions(jdbc);
+    assertEquals(
+        "Catálogo de metadata animal histórica ausente ou não publicado", error.getMessage());
+    verifyNoInteractions(repository);
+  }
+
+  private AnimalMetadataSnapshot snapshot() {
+    return snapshot(0, 0);
+  }
+
+  private AnimalMetadataSnapshot snapshot(long total, long mapped) {
+    return new AnimalMetadataSnapshot(
+        "ESPORO_HISTORICAL_GABRIEL",
+        "fingerprint",
+        "MUNICIPALITY",
+        "NOTIFICATION_MUNICIPALITY",
+        total,
+        mapped,
+        total - mapped,
+        0,
+        List.of(),
+        List.of(),
+        OffsetDateTime.parse("2026-11-20T00:00:00Z"));
   }
 }

@@ -16,8 +16,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class MailpitDeliveryIT {
   @Container
-  static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.21.8")
-      .withExposedPorts(1025, 8025);
+  static final GenericContainer<?> MAILPIT =
+      new GenericContainer<>("axllent/mailpit:v1.21.8").withExposedPorts(1025, 8025);
 
   @Test
   void deliversMessageThroughEphemeralMailpitSmtp() throws Exception {
@@ -26,10 +26,19 @@ class MailpitDeliveryIT {
     sender.setPort(MAILPIT.getMappedPort(1025));
     new MailService(sender).sendText("recipient@nss.test", "NSS teste", "corpo sem dados clínicos");
 
-    HttpRequest request = HttpRequest.newBuilder()
-        .uri(URI.create("http://" + MAILPIT.getHost() + ":" + MAILPIT.getMappedPort(8025) + "/api/v1/messages"))
-        .GET().build();
-    HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(
+                URI.create(
+                    "http://"
+                        + MAILPIT.getHost()
+                        + ":"
+                        + MAILPIT.getMappedPort(8025)
+                        + "/api/v1/messages"))
+            .GET()
+            .build();
+    HttpResponse<String> response =
+        HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     assertTrue(response.statusCode() == 200 && response.body().contains("recipient@nss.test"));
     assertTrue(response.body().contains("NSS teste"));
   }

@@ -87,8 +87,8 @@ class AuthRateLimiterRedisIT {
       // Warm connections before the concurrent admissions.
       first.registerLoginAttempt("warm-first@nss.test");
       second.registerLoginAttempt("warm-second@nss.test");
-          var futures =
-              IntStream.range(0, 20)
+      var futures =
+          IntStream.range(0, 20)
               .mapToObj(
                   i ->
                       executor.submit(

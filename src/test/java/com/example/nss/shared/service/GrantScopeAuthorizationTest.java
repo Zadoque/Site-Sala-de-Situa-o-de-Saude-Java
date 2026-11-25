@@ -2,32 +2,123 @@ package com.example.nss.shared.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.shared.repository.GrantScopeRepository;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.VersionedUserDetails;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 class GrantScopeAuthorizationTest {
-  private final JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
-  private final GrantScopeAuthorization authorization = new GrantScopeAuthorization(jdbc);
+  private final GrantScopeRepository repository =
+      org.mockito.Mockito.mock(GrantScopeRepository.class);
+  private final GrantScopeAuthorization authorization = new GrantScopeAuthorization(repository);
 
   @Test
   void acceptsMunicipalityGrantAndRejectsAnotherMunicipality() {
-    when(jdbc.queryForList(any(String.class), eq(String.class), eq(7L), eq("map.human.view")))
-        .thenReturn(List.of("MUNICIPALITY:3301009"));
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("MUNICIPALITY:3301009"));
     var auth = new UsernamePasswordAuthenticationToken(details(), null, details().getAuthorities());
-    var filter = new EpidemiologyFilter("DENG", 2026, null, null, null, "3301009", null, null, null);
+    var filter =
+        new EpidemiologyFilter("DENG", 2026, null, null, null, "3301009", null, null, null);
     assertDoesNotThrow(() -> authorization.requireHuman(auth, filter));
     var other = new EpidemiologyFilter("DENG", 2026, null, null, null, "3302403", null, null, null);
     assertThrows(AccessDeniedException.class, () -> authorization.requireHuman(auth, other));
+  }
+
+  @Test
+  void matchesDistrictAndMunicipalityDerivedUfScopes() {
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.human.view"))
+        .thenReturn(List.of("DISTRICT:CG_DIST_SEDE"));
+    assertDoesNotThrow(
+        () -> authorization.requireHuman(auth, filter(null, "CG_DIST_SEDE", null, null)));
+
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("UF:33"));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter("3301009", null, null, null)));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, filter("4106902", null, null, null)));
+  }
+
+  @Test
+  void matchesRegionExplicitlyAndFromMunicipalityOrUf() {
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter(null, null, null, "SE")));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter("3301009", null, null, null)));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter(null, null, "35", null)));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, filter("4106902", null, null, null)));
+  }
+
+  @Test
+  void emptyScopeTypeIsGlobalAndUnknownScopeIsDenied() {
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of(":"));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter(null, null, null, null)));
+
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("WARD:12"));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, filter(null, null, null, null)));
+  }
+
+  @Test
+  void broadRoleBypassesGrantAndAnimalScopeChecks() {
+    var admin = authenticationWithRole("ROLE_ADMIN");
+
+    assertDoesNotThrow(() -> authorization.requireHuman(admin, filter(null, null, null, null)));
+    assertDoesNotThrow(() -> authorization.requireAnimal(admin));
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void animalGrantMustBeUnscoped() {
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.animal.view")).thenReturn(List.of("CLINIC:4"));
+    assertThrows(AccessDeniedException.class, () -> authorization.requireAnimal(auth));
+
+    when(repository.activeScopes(7L, "map.animal.view")).thenReturn(List.of(":"));
+    assertDoesNotThrow(() -> authorization.requireAnimal(auth));
+  }
+
+  @Test
+  void rejectsAuthenticationWithoutVerifiableAccountIdentity() {
+    var auth = new UsernamePasswordAuthenticationToken("plain-principal", null, List.of());
+    when(repository.activeScopes(0L, "map.human.view")).thenReturn(List.of(":"));
+
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, filter(null, null, null, null)));
+  }
+
+  private EpidemiologyFilter filter(
+      String municipality, String district, String uf, String region) {
+    return new EpidemiologyFilter(
+        "DENG", 2026, null, null, null, municipality, district, uf, region);
+  }
+
+  private UsernamePasswordAuthenticationToken authentication() {
+    var principal = details();
+    return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+  }
+
+  private UsernamePasswordAuthenticationToken authenticationWithRole(String role) {
+    var principal = details();
+    return new UsernamePasswordAuthenticationToken(
+        principal,
+        null,
+        List.of(
+            new SimpleGrantedAuthority(role),
+            new SimpleGrantedAuthority("map.human.view"),
+            new SimpleGrantedAuthority("map.animal.view")));
   }
 
   private VersionedUserDetails details() {

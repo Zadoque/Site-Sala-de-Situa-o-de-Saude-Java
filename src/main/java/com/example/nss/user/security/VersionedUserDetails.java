@@ -1,8 +1,8 @@
 package com.example.nss.user.security;
 
 import com.example.nss.user.entity.User;
-import java.util.List;
 import java.util.LinkedHashSet;
+import java.util.List;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 /** Includes the account revision already loaded with the user's authorities. */
@@ -34,13 +34,20 @@ public final class VersionedUserDetails extends org.springframework.security.cor
     userId = user.getId();
   }
 
-  private static List<SimpleGrantedAuthority> authorities(User user, List<String> roleCodes, List<String> grantCodes) {
+  private static List<SimpleGrantedAuthority> authorities(
+      User user, List<String> roleCodes, List<String> grantCodes) {
     var codes = new LinkedHashSet<String>();
     codes.add(user.getAccountType().name());
     if (roleCodes != null) codes.addAll(roleCodes);
-    var authorities = codes.stream().map(code -> new SimpleGrantedAuthority("ROLE_" + code)).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+    var authorities =
+        codes.stream()
+            .map(code -> new SimpleGrantedAuthority("ROLE_" + code))
+            .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     if (grantCodes != null) {
-      grantCodes.stream().distinct().map(code -> new SimpleGrantedAuthority("PERM_" + code)).forEach(authorities::add);
+      grantCodes.stream()
+          .distinct()
+          .map(code -> new SimpleGrantedAuthority("PERM_" + code))
+          .forEach(authorities::add);
     }
     return authorities;
   }

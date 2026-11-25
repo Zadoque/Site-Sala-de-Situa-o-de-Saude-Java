@@ -10,10 +10,12 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -40,8 +42,14 @@ class AuthenticationFlowPostgresIT {
   @Autowired UserRepository users;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired JwtService jwtService;
+  @Autowired RedisConnectionFactory redisConnectionFactory;
 
   @MockitoBean com.example.nss.shared.service.MailService mail;
+
+  @BeforeEach
+  void clearSharedRedisState() {
+    redisConnectionFactory.getConnection().serverCommands().flushDb();
+  }
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -66,14 +74,15 @@ class AuthenticationFlowPostgresIT {
     user.setAtivo(true);
     users.saveAndFlush(user);
     User fresh = users.findById(user.getId()).orElseThrow();
-    org.junit.jupiter.api.Assertions.assertNotEquals(issuedAccountVersion, fresh.getAccountVersion());
+    org.junit.jupiter.api.Assertions.assertNotEquals(
+        issuedAccountVersion, fresh.getAccountVersion());
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + oldToken))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + oldToken))
         .andExpect(status().isUnauthorized());
     mockMvc
         .perform(
-            get("/api/v1/auth/me")
+            get("/api/v1/users/me")
                 .header("Authorization", "Bearer " + jwtService.generateToken(fresh)))
         .andExpect(status().isOk());
   }
@@ -99,7 +108,7 @@ class AuthenticationFlowPostgresIT {
             login.getResponse().getContentAsString(), "$.accessToken");
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + accessToken))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.email").value("admin-login@nss.test"))
         .andExpect(jsonPath("$.name").value("Admin Login"))
@@ -113,7 +122,7 @@ class AuthenticationFlowPostgresIT {
     String token = login("regular-login@nss.test", "Password123!");
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.permissions").isEmpty());
     mockMvc
@@ -156,11 +165,11 @@ class AuthenticationFlowPostgresIT {
     String expired = new JwtService(JWT_SECRET, -1).generateToken(expiredUser);
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + expired))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
         .andExpect(status().isUnauthorized());
     mockMvc
         .perform(
-            get("/api/v1/auth/me")
+            get("/api/v1/users/me")
                 .header("Authorization", "Bearer " + expired.substring(0, expired.length() - 2)))
         .andExpect(status().isUnauthorized());
   }

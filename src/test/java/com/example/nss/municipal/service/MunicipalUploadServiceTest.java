@@ -1,0 +1,332 @@
+package com.example.nss.municipal.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.example.nss.municipal.dto.mapper.MunicipalUploadMapper;
+import com.example.nss.municipal.exception.DuplicateUploadException;
+import com.example.nss.municipal.repository.MunicipalUploadRepository;
+import com.example.nss.municipal.repository.MunicipalUploadRow;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
+
+class MunicipalUploadServiceTest {
+  private final MunicipalUploadRepository repository = mock(MunicipalUploadRepository.class);
+  @TempDir Path tempDir;
+
+  @Test
+  void rejectsInvalidPageBoundsBeforeQueryingRepository() {
+    assertThrows(
+        IllegalArgumentException.class, () -> service().page(null, 0, 61, "agent@test", false));
+  }
+
+  @Test
+  void pageMapsRowsAndPreservesScopeArguments() {
+    var row = row();
+    when(repository.findUserId("agent@test")).thenReturn(17L);
+    when(repository.count("1234567", 17L, true)).thenReturn(1L);
+    when(repository.page("1234567", 17L, true, 0, 20)).thenReturn(List.of(row));
+
+    var result = service().page("1234567", 0, 20, "agent@test", true);
+
+    assertEquals(1, result.totalElements());
+    assertEquals(row.id(), result.items().getFirst().id());
+    verify(repository).page("1234567", 17L, true, 0, 20);
+  }
+
+  @Test
+  void findMapsRepositoryRowForPrincipal() {
+    UUID id = UUID.randomUUID();
+    when(repository.findUserId("agent@test")).thenReturn(17L);
+    when(repository.find(id, 17L, false)).thenReturn(row(id));
+
+    assertEquals(id, service().find(id, "agent@test", false).id());
+  }
+
+  @Test
+  void acceptsValidationAndClearsReasonBeforeRecording() {
+    UUID id = UUID.randomUUID();
+    when(repository.findUserId("reviewer@test")).thenReturn(29L);
+    when(repository.validate(id, "VALID", null)).thenReturn(1);
+    when(repository.find(id, 29L, true)).thenReturn(row(id));
+
+    service().validate(id, "ACCEPT", " approved ", "reviewer@test");
+
+    verify(repository).insertValidation(id, "VALID", "ACCEPT", "approved", 29L);
+  }
+
+  @Test
+  void rejectsUnavailableUploadValidation() {
+    UUID id = UUID.randomUUID();
+    when(repository.findUserId("reviewer@test")).thenReturn(29L);
+    when(repository.validate(id, "REJECTED", "invalid data")).thenReturn(0);
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> service().validate(id, "REJECT", " invalid data ", "reviewer@test"));
+  }
+
+  @Test
+  void mapsUnknownDecisionToQuarantine() {
+    UUID id = UUID.randomUUID();
+    when(repository.findUserId("reviewer@test")).thenReturn(29L);
+    when(repository.validate(id, "QUARANTINED", "needs review")).thenReturn(1);
+    when(repository.find(id, 29L, true)).thenReturn(row(id));
+
+    service().validate(id, "OTHER", " needs review ", "reviewer@test");
+
+    verify(repository).insertValidation(id, "QUARANTINED", "OTHER", "needs review", 29L);
+  }
+
+  @Test
+  void receivesSafeUploadAndPersistsItBeforeReturning() throws Exception {
+    UUID key = UUID.randomUUID();
+    prepareReceive(key, 1024);
+
+    var response =
+        service()
+            .receive(
+                "1234567",
+                "DENGUE",
+                "2026-10",
+                csv("report.csv", "a,b\n1,2"),
+                null,
+                key.toString(),
+                "agent@test");
+
+    assertEquals("VALIDATING", response.status());
+    assertTrue(Files.isRegularFile(tempDir.resolve("municipal").resolve(response.id().toString())));
+    verify(repository).completeIdempotency(17L, response.id(), key);
+  }
+
+  @Test
+  void quarantinesCsvFormulaDuringReceive() {
+    UUID key = UUID.randomUUID();
+    prepareReceive(key, 1024);
+
+    var response =
+        service()
+            .receive(
+                "1234567",
+                "DENGUE",
+                "2026-10",
+                csv("report.csv", "=1+1"),
+                null,
+                key.toString(),
+                "agent@test");
+
+    assertEquals("QUARANTINED", response.status());
+  }
+
+  @Test
+  void quarantinesUnsupportedFilenameEvenWhenPayloadIsPlainText() {
+    UUID key = UUID.randomUUID();
+    prepareReceive(key, 1024);
+
+    var response =
+        service()
+            .receive(
+                "1234567",
+                "DENGUE",
+                "2026-10",
+                csv("report.pdf", "1,2"),
+                null,
+                key.toString(),
+                "agent@test");
+
+    assertEquals("QUARANTINED", response.status());
+  }
+
+  @Test
+  void rejectsInactiveMemberAndOversizedFileBeforeClaimingKey() {
+    UUID key = UUID.randomUUID();
+    when(repository.findUserId("agent@test")).thenReturn(17L);
+    when(repository.isActiveMember(17L, "1234567")).thenReturn(false);
+    assertThrows(
+        org.springframework.security.access.AccessDeniedException.class,
+        () ->
+            service()
+                .receive(
+                    "1234567",
+                    "DENGUE",
+                    "2026-10",
+                    csv("report.csv", "1,2"),
+                    null,
+                    key.toString(),
+                    "agent@test"));
+    verify(repository, org.mockito.Mockito.never())
+        .insertIdempotency(anyLong(), any(), any(), any());
+
+    when(repository.isActiveMember(17L, "1234567")).thenReturn(true);
+    when(repository.maxUploadSize()).thenReturn(1L);
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            service()
+                .receive(
+                    "1234567",
+                    "DENGUE",
+                    "2026-10",
+                    csv("report.csv", "1,2"),
+                    null,
+                    key.toString(),
+                    "agent@test"));
+  }
+
+  @Test
+  void rejectsDuplicateAndInvalidIdempotencyKeys() {
+    UUID key = UUID.randomUUID();
+    prepareReceive(key, 1024);
+    when(repository.findDuplicate(eq("1234567"), eq("DENGUE"), eq("2026-10"), any()))
+        .thenReturn(UUID.randomUUID());
+    assertThrows(
+        DuplicateUploadException.class,
+        () ->
+            service()
+                .receive(
+                    "1234567",
+                    "DENGUE",
+                    "2026-10",
+                    csv("report.csv", "1,2"),
+                    null,
+                    key.toString(),
+                    "agent@test"));
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            service()
+                .receive(
+                    "1234567",
+                    "DENGUE",
+                    "2026-10",
+                    csv("report.csv", "1,2"),
+                    null,
+                    "invalid-key",
+                    "agent@test"));
+  }
+
+  @Test
+  void replaysCompletedIdempotentReceiveWithoutWritingAnotherFile() throws Exception {
+    UUID key = UUID.randomUUID();
+    prepareReceive(key, 1024);
+    var file = csv("report.csv", "1,2");
+    var service = service();
+    var original =
+        service.receive("1234567", "DENGUE", "2026-10", file, null, key.toString(), "agent@test");
+    var fingerprint = ArgumentCaptor.forClass(String.class);
+    verify(repository).insertIdempotency(eq(17L), any(), eq(key), fingerprint.capture());
+    when(repository.idempotency(17L, "POST:/api/v1/municipal/uploads", key))
+        .thenReturn(
+            new MunicipalUploadRepository.IdempotencyRow(
+                fingerprint.getValue(), "COMPLETED", original.id().toString()));
+    when(repository.find(original.id(), 17L, false)).thenReturn(row(original.id()));
+
+    var replay =
+        service.receive("1234567", "DENGUE", "2026-10", file, null, key.toString(), "agent@test");
+
+    assertEquals(original.id(), replay.id());
+    assertFalse(
+        Files.exists(tempDir.resolve("municipal").resolve(original.id().toString() + ".part")));
+  }
+
+  @Test
+  void cleansTemporaryAndStoredFilesWhenPersistenceFails() throws Exception {
+    UUID key = UUID.randomUUID();
+    prepareReceive(key, 1024);
+    doThrow(new IllegalStateException("db unavailable"))
+        .when(repository)
+        .insertUpload(
+            any(), any(), anyLong(), any(), any(), any(), any(), any(), anyLong(), anyLong(), any(),
+            any(), any(), any());
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            service()
+                .receive(
+                    "1234567",
+                    "DENGUE",
+                    "2026-10",
+                    csv("report.csv", "1,2"),
+                    null,
+                    key.toString(),
+                    "agent@test"));
+    try (var files = Files.walk(tempDir)) {
+      assertFalse(files.anyMatch(Files::isRegularFile));
+    }
+  }
+
+  @Test
+  void downloadsOnlyValidatedFilesInsideConfiguredRoot() throws Exception {
+    UUID id = UUID.randomUUID();
+    Path stored = tempDir.resolve("municipal").resolve(id.toString());
+    Files.createDirectories(stored.getParent());
+    Files.writeString(stored, "data");
+    when(repository.findDownload(id))
+        .thenReturn(new MunicipalUploadRepository.DownloadRow("municipal/" + id, "VALID"));
+
+    var resource = service().download(id);
+
+    assertTrue(resource.exists());
+    assertEquals("data", Files.readString(resource.getFile().toPath()));
+  }
+
+  @Test
+  void rejectsUnvalidatedAndTraversalDownloads() {
+    UUID id = UUID.randomUUID();
+    when(repository.findDownload(id))
+        .thenReturn(new MunicipalUploadRepository.DownloadRow("municipal/file", "VALIDATING"));
+    assertThrows(IllegalArgumentException.class, () -> service().download(id));
+
+    when(repository.findDownload(id))
+        .thenReturn(new MunicipalUploadRepository.DownloadRow("../outside.csv", "VALID"));
+    var error =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> service().download(id));
+    assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, error.getStatusCode());
+  }
+
+  private void prepareReceive(UUID key, long limit) {
+    when(repository.findUserId("agent@test")).thenReturn(17L);
+    when(repository.isActiveMember(17L, "1234567")).thenReturn(true);
+    when(repository.maxUploadSize()).thenReturn(limit);
+    when(repository.insertIdempotency(
+            eq(17L), eq("POST:/api/v1/municipal/uploads"), eq(key), any(String.class)))
+        .thenReturn(true);
+    when(repository.findDuplicate(eq("1234567"), eq("DENGUE"), eq("2026-10"), any()))
+        .thenReturn(null);
+  }
+
+  private MunicipalUploadService service() {
+    return new MunicipalUploadService(repository, tempDir.toString(), new MunicipalUploadMapper());
+  }
+
+  private MockMultipartFile csv(String filename, String text) {
+    return new MockMultipartFile("file", filename, "text/csv", text.getBytes());
+  }
+
+  private MunicipalUploadRow row() {
+    return row(UUID.randomUUID());
+  }
+
+  private MunicipalUploadRow row(UUID id) {
+    return new MunicipalUploadRow(id, "1234567", "DENGUE", "2026-10", "hash", "VALID", null, 1024);
+  }
+}

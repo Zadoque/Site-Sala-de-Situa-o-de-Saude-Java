@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.nss.user.entity.AccountType;
+import com.example.nss.user.entity.GrantSummary;
+import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.User;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
@@ -28,13 +31,28 @@ class UserMapperTest {
   void mapsUserToManagedResponse() {
     User user = user();
 
-    var response = mapper.toManagedResponse(user, true);
+    var response =
+        mapper.toManagedResponse(
+            new ManagedUserView(
+                user.getId(),
+                user.getEmail(),
+                user.getNome(),
+                user.getAccountType(),
+                user.isAtivo(),
+                true,
+                user.getPasswordCreatedAt(),
+                List.of("ADMIN"),
+                List.of("map.human.view"),
+                List.of(new GrantSummary("map.human.view", "STATE", "RJ"))));
 
     assertEquals(user.getId(), response.id());
     assertEquals(user.getNome(), response.name());
     assertEquals(user.getAccountType(), response.accountType());
     assertTrue(response.active());
     assertTrue(response.firstAccessPending());
+    assertEquals(List.of("ADMIN"), response.roles());
+    assertEquals(List.of("map.human.view"), response.permissions());
+    assertEquals("RJ", response.grants().getFirst().clinicId());
   }
 
   private User user() {

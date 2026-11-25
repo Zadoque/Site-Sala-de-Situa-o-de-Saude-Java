@@ -16,7 +16,9 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.InvitationView;
 import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.UserPageView;
+import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.AdminUserService;
+import com.example.nss.user.service.UserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +33,8 @@ class AdminUserControllerTest {
   @Mock AdminUserService service;
   @Mock Authentication authentication;
   @Mock UserMapper mapper;
+  @Mock UserService users;
+  @Mock JwtService jwt;
   @InjectMocks AdminUserController controller;
 
   @Test
@@ -54,8 +58,29 @@ class AdminUserControllerTest {
     AccountInvitationRequest request =
         new AccountInvitationRequest("ana@example.com", AccountType.USER);
     ManagedUserView view =
-        new ManagedUserView(1L, request.email(), "Ana", AccountType.USER, true, true, null);
-    ManagedUserResponse response = mapper.toManagedResponse(view);
+        new ManagedUserView(
+            1L,
+            request.email(),
+            "Ana",
+            AccountType.USER,
+            true,
+            true,
+            null,
+            List.of(),
+            List.of(),
+            List.of());
+    ManagedUserResponse response =
+        new ManagedUserResponse(
+            1L,
+            request.email(),
+            "Ana",
+            AccountType.USER,
+            true,
+            true,
+            null,
+            List.of(),
+            List.of(),
+            List.of());
     when(service.invite(new AccountInvitationCommand(request.email(), request.accountType())))
         .thenReturn(view);
     when(mapper.toManagedResponse(view)).thenReturn(response);
@@ -70,8 +95,29 @@ class AdminUserControllerTest {
   void delegatesActivationWithAuthenticatedActor() {
     ActivationRequest request = new ActivationRequest(false);
     ManagedUserView view =
-        new ManagedUserView(1L, "ana@example.com", "Ana", AccountType.USER, false, false, null);
-    ManagedUserResponse response = mapper.toManagedResponse(view);
+        new ManagedUserView(
+            1L,
+            "ana@example.com",
+            "Ana",
+            AccountType.USER,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of());
+    ManagedUserResponse response =
+        new ManagedUserResponse(
+            1L,
+            "ana@example.com",
+            "Ana",
+            AccountType.USER,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            List.of());
     when(authentication.getName()).thenReturn("admin@example.com");
     when(service.setActive(1L, false, "admin@example.com")).thenReturn(view);
     when(mapper.toManagedResponse(view)).thenReturn(response);
@@ -89,7 +135,12 @@ class AdminUserControllerTest {
     when(service.renewInvitation(2L)).thenReturn(view);
     when(mapper.toInvitationResponse(view)).thenReturn(invitation);
 
-    controller.reset(1L);
+    com.example.nss.user.entity.User actor = new com.example.nss.user.entity.User();
+    actor.setId(9L);
+    when(authentication.getName()).thenReturn("admin@example.com");
+    when(users.entityByEmail("admin@example.com")).thenReturn(actor);
+    when(jwt.isStepUpProofValid("proof", actor)).thenReturn(true);
+    controller.reset(1L, "proof", authentication);
     controller.cancel(2L);
 
     assertEquals(List.of(invitation), controller.invitations());

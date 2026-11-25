@@ -91,14 +91,15 @@ public class JwtService {
 
   public boolean isStepUpProofValid(String token, User user) {
     try {
-      Claims claims = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
+      Claims claims =
+          Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
       return Boolean.TRUE.equals(claims.get("stepUp", Boolean.class))
           && String.valueOf(user.getId()).equals(claims.getSubject())
           && claims.getExpiration().after(new Date())
-          && Long.valueOf(VersionedUserDetails.revision(user)).equals(
-              claims.get("accountRevision", Long.class))
-          && Long.valueOf(VersionedUserDetails.accountVersion(user)).equals(
-              claims.get("accountVersion", Long.class));
+          && Long.valueOf(VersionedUserDetails.revision(user))
+              .equals(claims.get("accountRevision", Long.class))
+          && Long.valueOf(VersionedUserDetails.accountVersion(user))
+              .equals(claims.get("accountVersion", Long.class));
     } catch (RuntimeException exception) {
       return false;
     }

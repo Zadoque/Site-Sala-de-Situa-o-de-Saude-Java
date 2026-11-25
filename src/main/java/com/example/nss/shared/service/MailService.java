@@ -1,8 +1,10 @@
 package com.example.nss.shared.service;
 
 import com.example.nss.shared.exception.MailDeliveryException;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -10,8 +12,6 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
 
 /**
  * Serviço de envio de e-mails transacionais.
@@ -50,10 +50,12 @@ public class MailService {
     mailSender.send(message);
   }
 
-  public void sendTemplate(String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
-    EmailTemplateCatalog.Message template = templateRenderer == null
-        ? EmailTemplateCatalog.render(key, values)
-        : templateRenderer.render(key, values);
+  public void sendTemplate(
+      String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
+    EmailTemplateCatalog.Message template =
+        templateRenderer == null
+            ? EmailTemplateCatalog.render(key, values)
+            : templateRenderer.render(key, values);
     try {
       var message = mailSender.createMimeMessage();
       var helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
@@ -67,7 +69,8 @@ public class MailService {
     }
   }
 
-  public void sendTemplateRequired(String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
+  public void sendTemplateRequired(
+      String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
     try {
       sendTemplate(recipient, key, values);
     } catch (RuntimeException exception) {
@@ -76,21 +79,27 @@ public class MailService {
     }
   }
 
-  public void sendTemplateAfterCommit(String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
-    Runnable send = () -> {
-      try {
-        sendTemplate(recipient, key, values);
-      } catch (RuntimeException exception) {
-        log.warn("Falha ao enviar template transacional após commit", exception);
-      }
-    };
+  public void sendTemplateAfterCommit(
+      String recipient, EmailTemplateCatalog.Key key, Map<String, String> values) {
+    Runnable send =
+        () -> {
+          try {
+            sendTemplate(recipient, key, values);
+          } catch (RuntimeException exception) {
+            log.warn("Falha ao enviar template transacional após commit", exception);
+          }
+        };
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
       send.run();
       return;
     }
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-      @Override public void afterCommit() { send.run(); }
-    });
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            send.run();
+          }
+        });
   }
 
   /** Sends synchronously so an authenticated administrative action can report delivery failure. */
