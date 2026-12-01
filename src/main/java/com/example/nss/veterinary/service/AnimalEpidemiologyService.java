@@ -1,6 +1,6 @@
 package com.example.nss.veterinary.service;
 
-import com.example.nss.analytics.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.veterinary.dto.mapper.AnimalEpidemiologyMapper;
 import com.example.nss.veterinary.dto.response.AnimalEpidemiologyResponse;
 import com.example.nss.veterinary.dto.response.AnimalMapItemResponse;

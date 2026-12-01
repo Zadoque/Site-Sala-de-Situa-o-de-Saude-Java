@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.analytics.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.veterinary.dto.mapper.AnimalEpidemiologyMapper;
 import com.example.nss.veterinary.repository.AnimalEpidemiologyRepository;
 import com.example.nss.veterinary.repository.AnimalHistoricalRepository;

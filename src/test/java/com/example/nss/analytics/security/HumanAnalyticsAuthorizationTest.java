@@ -1,4 +1,4 @@
-package com.example.nss.shared.service;
+package com.example.nss.analytics.security;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,16 +9,19 @@ import com.example.nss.analytics.entity.EpidemiologyFilter;
 import com.example.nss.shared.repository.GrantScopeRepository;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.VersionedUserDetails;
+import com.example.nss.veterinary.security.AnimalAnalyticsAuthorization;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
-class GrantScopeAuthorizationTest {
+class HumanAnalyticsAuthorizationTest {
   private final GrantScopeRepository repository =
       org.mockito.Mockito.mock(GrantScopeRepository.class);
-  private final GrantScopeAuthorization authorization = new GrantScopeAuthorization(repository);
+  private final HumanAnalyticsAuthorization authorization = new HumanAnalyticsAuthorization(repository);
+  private final AnimalAnalyticsAuthorization animalAuthorization =
+      new AnimalAnalyticsAuthorization(repository);
 
   @Test
   void acceptsMunicipalityGrantAndRejectsAnotherMunicipality() {
@@ -75,7 +78,7 @@ class GrantScopeAuthorizationTest {
     var admin = authenticationWithRole("ROLE_ADMIN");
 
     assertDoesNotThrow(() -> authorization.requireHuman(admin, filter(null, null, null, null)));
-    assertDoesNotThrow(() -> authorization.requireAnimal(admin));
+    assertDoesNotThrow(() -> animalAuthorization.requireAnimal(admin));
     verifyNoInteractions(repository);
   }
 
@@ -83,10 +86,10 @@ class GrantScopeAuthorizationTest {
   void animalGrantMustBeUnscoped() {
     var auth = authentication();
     when(repository.activeScopes(7L, "map.animal.view")).thenReturn(List.of("CLINIC:4"));
-    assertThrows(AccessDeniedException.class, () -> authorization.requireAnimal(auth));
+    assertThrows(AccessDeniedException.class, () -> animalAuthorization.requireAnimal(auth));
 
     when(repository.activeScopes(7L, "map.animal.view")).thenReturn(List.of(":"));
-    assertDoesNotThrow(() -> authorization.requireAnimal(auth));
+    assertDoesNotThrow(() -> animalAuthorization.requireAnimal(auth));
   }
 
   @Test

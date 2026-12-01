@@ -1,6 +1,6 @@
 package com.example.nss.veterinary.controller;
 
-import com.example.nss.shared.service.GrantScopeAuthorization;
+import com.example.nss.veterinary.security.AnimalAnalyticsAuthorization;
 import com.example.nss.veterinary.dto.response.AnimalEpidemiologyResponse;
 import com.example.nss.veterinary.dto.response.AnimalMetadataResponse;
 import com.example.nss.veterinary.service.AnimalEpidemiologyService;
@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AnimalEpidemiologyController {
   private final AnimalEpidemiologyService service;
-  private final GrantScopeAuthorization grantScope;
+  private final AnimalAnalyticsAuthorization grantScope;
 
   @GetMapping("/summary")
   @PreAuthorize(

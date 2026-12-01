@@ -7,7 +7,7 @@ import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.entity.UserPageView;
 import com.example.nss.user.repository.UserRepository;
-import com.example.nss.user.security.EmailNormalizer;
+import com.example.nss.shared.security.EmailNormalizer;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;

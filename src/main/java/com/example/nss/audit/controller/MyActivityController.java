@@ -1,6 +1,7 @@
 package com.example.nss.audit.controller;
 
 import com.example.nss.audit.dto.response.AuditEventPageResponse;
+import com.example.nss.audit.dto.request.MyActivityRequest;
 import com.example.nss.audit.service.AuditQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +24,6 @@ public class MyActivityController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,
       Authentication auth) {
-    return service.page(null, action, page, size, auth.getName(), false);
+    return service.page(new MyActivityRequest(action, page, size), auth.getName());
   }
 }

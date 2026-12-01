@@ -16,7 +16,7 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.InvitationView;
 import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.UserPageView;
-import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AdminUserService;
 import com.example.nss.user.service.UserService;
 import java.util.List;
@@ -34,7 +34,7 @@ class AdminUserControllerTest {
   @Mock Authentication authentication;
   @Mock UserMapper mapper;
   @Mock UserService users;
-  @Mock JwtService jwt;
+  @Mock StepUpProofService stepUpProofs;
   @InjectMocks AdminUserController controller;
 
   @Test
@@ -139,7 +139,7 @@ class AdminUserControllerTest {
     actor.setId(9L);
     when(authentication.getName()).thenReturn("admin@example.com");
     when(users.entityByEmail("admin@example.com")).thenReturn(actor);
-    when(jwt.isStepUpProofValid("proof", actor)).thenReturn(true);
+
     controller.reset(1L, "proof", authentication);
     controller.cancel(2L);
 

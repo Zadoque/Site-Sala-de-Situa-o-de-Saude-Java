@@ -26,11 +26,11 @@ public class AuditRepository {
         event);
   }
 
-  public List<AuditEventProjection> pageEvents(long actor, String event, int size, int offset) {
+  public List<AuditEventRow> pageEvents(long actor, String event, int size, int offset) {
     return jdbc.query(
         "SELECT id,event_code,result,resource_type,resource_id,occurred_at FROM audit.user_activity_events WHERE actor_user_id=? AND (CAST(? AS text) IS NULL OR event_code=?) ORDER BY occurred_at DESC,id DESC LIMIT ? OFFSET ?",
         (rs, row) ->
-            new AuditEventProjection(
+            new AuditEventRow(
                 rs.getLong("id"),
                 rs.getString("event_code"),
                 rs.getString("result"),

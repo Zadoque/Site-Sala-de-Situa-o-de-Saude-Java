@@ -33,7 +33,7 @@ class EpidemiologyControllerIntegrationIT {
   @Autowired MockMvc mockMvc;
 
   @MockitoBean EpidemiologyRepository repository;
-  @MockitoBean com.example.nss.shared.service.GrantScopeAuthorization grantScope;
+  @MockitoBean com.example.nss.analytics.security.HumanAnalyticsAuthorization grantScope;
 
   @Test
   void returnsMunicipalityAnalyticsThroughTheRealService() throws Exception {

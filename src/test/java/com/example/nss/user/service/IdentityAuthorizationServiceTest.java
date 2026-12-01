@@ -11,7 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.user.entity.UserAuthorizationSummary;
-import com.example.nss.user.exception.IdempotencyConflictException;
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
 import java.util.List;

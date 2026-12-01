@@ -1,9 +1,13 @@
 package com.example.nss.architecture;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
@@ -11,6 +15,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import java.util.ArrayList;
+import java.util.List;
 
 @AnalyzeClasses(packages = "com.example.nss", importOptions = ImportOption.DoNotIncludeTests.class)
 class LayeredArchitectureTest {
@@ -33,6 +40,61 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..analytics..");
 
   @ArchTest
+  static void shared_must_not_depend_on_feature_classes(JavaClasses classes) {
+    noClasses()
+        .that()
+        .resideInAnyPackage("..shared..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage(
+            "..analytics..",
+            "..audit..",
+            "..bulletin..",
+            "..cms..",
+            "..institutional..",
+            "..municipal..",
+            "..user..",
+            "..veterinary..")
+        .check(classes);
+  }
+
+  @ArchTest
+  static void feature_dependencies_must_use_public_contracts(JavaClasses classes) {
+    List<String> violations = new ArrayList<>();
+    for (JavaClass source : classes) {
+      String sourceFeature = feature(source.getPackageName());
+      if (sourceFeature == null) continue;
+      for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
+        JavaClass target = dependency.getTargetClass();
+        String targetFeature = feature(target.getPackageName());
+        if (targetFeature == null
+            || targetFeature.equals("shared")
+            || targetFeature.equals(sourceFeature)
+            || publicContract(sourceFeature, target)) continue;
+        violations.add(source.getName() + " -> " + target.getName());
+      }
+    }
+    assertTrue(
+        violations.isEmpty(),
+        () -> "Dependências entre features sem contrato público:\n" + String.join("\n", violations));
+  }
+
+  private static String feature(String packageName) {
+    String prefix = "com.example.nss.";
+    if (!packageName.startsWith(prefix)) return null;
+    String remainder = packageName.substring(prefix.length());
+    return remainder.isEmpty() ? null : remainder.split("\\.")[0];
+  }
+
+  private static boolean publicContract(String sourceFeature, JavaClass target) {
+    String targetPackage = target.getPackageName();
+    return sourceFeature.equals("cms")
+        && (targetPackage.startsWith("com.example.nss.audit.api")
+            || targetPackage.startsWith("com.example.nss.bulletin.api")
+            || targetPackage.startsWith("com.example.nss.bulletin.dto.response"));
+  }
+
+  @ArchTest
   static final ArchRule controllers_must_not_access_repositories =
       noClasses()
           .that()
@@ -51,6 +113,15 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..service..");
 
   @ArchTest
+  static final ArchRule services_must_not_access_controllers =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..service..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..controller..");
+
+  @ArchTest
   static final ArchRule entities_must_not_access_outer_layers =
       noClasses()
           .that()
@@ -58,6 +129,74 @@ class LayeredArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("..controller..", "..service..", "..repository..", "..dto..");
+
+  @ArchTest
+  static final ArchRule request_and_response_dtos_must_not_access_application_layers =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..dto.request..", "..dto.response..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..controller..", "..service..", "..repository..");
+
+  @ArchTest
+  static void dtos_must_use_only_entity_value_types(JavaClasses classes) {
+    List<String> violations = new ArrayList<>();
+    for (JavaClass source : classes) {
+      if (!source.getPackageName().contains(".dto.request")
+          && !source.getPackageName().contains(".dto.response")) continue;
+      for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
+        JavaClass target = dependency.getTargetClass();
+        if (target.getPackageName().contains(".entity") && !target.isEnum())
+          violations.add(source.getName() + " -> " + target.getName());
+      }
+    }
+    assertTrue(violations.isEmpty(), () -> "DTOs acoplados a entidades:\n" + String.join("\n", violations));
+  }
+
+  @ArchTest
+  static final ArchRule dto_mappers_must_not_access_application_layers =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..dto.mapper..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..controller..", "..service..");
+
+  @ArchTest
+  static void dto_mappers_must_not_call_repositories(JavaClasses classes) {
+    List<String> violations = new ArrayList<>();
+    for (JavaClass source : classes) {
+      if (!source.getPackageName().contains(".dto.mapper")) continue;
+      for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
+        JavaClass target = dependency.getTargetClass();
+        if (target.isAnnotatedWith(Repository.class)
+            || (target.getPackageName().contains(".repository")
+                && !target.getSimpleName().endsWith("Row")
+                && !target.getSimpleName().endsWith("Projection")))
+          violations.add(source.getName() + " -> " + target.getName());
+      }
+    }
+    assertTrue(violations.isEmpty(), () -> "Mappers acoplados a repositórios:\n" + String.join("\n", violations));
+  }
+
+  @ArchTest
+  static final ArchRule services_must_not_depend_on_http_types =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..service..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.springframework.http..", "org.springframework.web..");
+
+  @ArchTest
+  static final ArchRule domain_exceptions_must_not_depend_on_http =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..exception..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.springframework.http..", "org.springframework.web..");
 
   @ArchTest
   static final ArchRule repositories_are_located_in_repository =
@@ -84,14 +223,38 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..dto.request..", "..dto.response..", "..dto.mapper..");
 
   @ArchTest
-  static final ArchRule configurations_are_located_in_config_or_security =
+  static final ArchRule configurations_are_located_in_config =
       classes()
           .that()
           .areAnnotatedWith(Configuration.class)
           .should()
-          .resideInAnyPackage("..config..")
-          .orShould()
-          .haveSimpleName("SecurityConfig");
+          .resideInAnyPackage("..config..");
+
+  @ArchTest
+  static final ArchRule global_security_config_is_shared =
+      classes()
+          .that()
+          .haveSimpleName("SecurityConfig")
+          .should()
+          .resideInAnyPackage("..shared.config..");
+
+  @ArchTest
+  static final ArchRule servlet_advice_is_in_controller_packages =
+      classes()
+          .that()
+          .areAnnotatedWith(RestControllerAdvice.class)
+          .should()
+          .resideInAnyPackage("..controller..");
+
+  @ArchTest
+  static final ArchRule persistence_rows_are_in_repository_packages =
+      classes()
+          .that()
+          .haveSimpleNameEndingWith("Projection")
+          .or()
+          .haveSimpleNameEndingWith("Row")
+          .should()
+          .resideInAnyPackage("..repository..");
 
   @ArchTest
   static final ArchRule services_are_located_in_service =
@@ -99,7 +262,7 @@ class LayeredArchitectureTest {
           .that()
           .areAnnotatedWith(Service.class)
           .and()
-          .resideOutsideOfPackage("..user.security..")
+          .resideOutsideOfPackage("..security..")
           .should()
           .resideInAnyPackage("..service..");
 
@@ -109,22 +272,26 @@ class LayeredArchitectureTest {
           .that()
           .areAnnotatedWith(Service.class)
           .and()
-          .resideInAnyPackage("..user.security..")
+          .resideInAnyPackage("..security..")
           .should()
+          .haveSimpleNameEndingWith("Authorization")
+          .orShould()
           .haveSimpleName("JwtService")
           .orShould()
-          .haveSimpleName("CustomUserDetailsService");
+          .haveSimpleName("CustomUserDetailsService")
+          .orShould()
+          .haveSimpleName("AuthRateLimiter");
 
   @ArchTest
   static final ArchRule old_packages_are_absent =
       noClasses()
           .that()
           .resideInAnyPackage(
-              "..api..", "..application..", "..domain..", "..infrastructure..", "..web..")
+              "..application..", "..domain..", "..infrastructure..", "..web..")
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(
-              "..api..", "..application..", "..domain..", "..infrastructure..", "..web..")
+              "..application..", "..domain..", "..infrastructure..", "..web..")
           .allowEmptyShould(true);
 
   @ArchTest
@@ -132,7 +299,7 @@ class LayeredArchitectureTest {
       classes()
           .that()
           .resideInAnyPackage(
-              "..api..", "..application..", "..domain..", "..infrastructure..", "..web..")
+              "..application..", "..domain..", "..infrastructure..", "..web..")
           .should()
           .haveSimpleName("__no_classes_in_legacy_packages__")
           .allowEmptyShould(true);

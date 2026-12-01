@@ -6,7 +6,9 @@ import static org.mockito.Mockito.*;
 import com.example.nss.shared.config.DedicatedRedis;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.ActiveSessionException;
+import com.example.nss.shared.exception.AuthStoreUnavailableException;
 import com.example.nss.user.repository.UserRepository;
+import com.example.nss.user.security.JwtService;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -106,6 +108,7 @@ class RefreshSessionRedisIT {
       ReflectionTestUtils.setField(service, "expirationMillis", 120_000L);
 
       String first = service.issue(user);
+      assertEquals("1", service.currentGeneration(user.getId()));
       assertThrows(ActiveSessionException.class, () -> service.issue(user));
       String replacement = service.issue(user, true);
 
@@ -139,6 +142,60 @@ class RefreshSessionRedisIT {
       return true;
     } catch (BadCredentialsException exception) {
       return false;
+    }
+  }
+
+  @Test
+  void logoutAndNewLoginInvalidateThePreviousSessionGeneration() {
+    String url = System.getenv().getOrDefault("SPRING_DATA_REDIS_URL", "redis://localhost:6379");
+    try (var connection = new DedicatedRedis(url, Duration.ofSeconds(2))) {
+      clearRefreshState(connection);
+      var users = mock(UserRepository.class);
+      var user = user(983419L, "same-hash", 1L, true);
+      when(users.findById(user.getId())).thenReturn(Optional.of(user));
+      var service = new RefreshSessionService(connection.template(), users);
+      ReflectionTestUtils.setField(service, "expirationMillis", 120_000L);
+      String previousToken = service.issue(user);
+      String previousGeneration = service.currentGeneration(user.getId());
+
+      service.revoke(previousToken);
+      assertThrows(AuthStoreUnavailableException.class, () -> service.currentGeneration(user.getId()));
+      service.issue(user);
+
+      assertNotEquals(previousGeneration, service.currentGeneration(user.getId()));
+    }
+  }
+
+  @Test
+  void stepUpProofIsInvalidAfterLogoutAndANewLogin() {
+    String url = System.getenv().getOrDefault("SPRING_DATA_REDIS_URL", "redis://localhost:6379");
+    try (var connection = new DedicatedRedis(url, Duration.ofSeconds(2))) {
+      clearRefreshState(connection);
+      var users = mock(UserRepository.class);
+      var user = user(983420L, "same-hash", 1L, true);
+      when(users.findById(user.getId())).thenReturn(Optional.of(user));
+      var sessions = new RefreshSessionService(connection.template(), users);
+      ReflectionTestUtils.setField(sessions, "expirationMillis", 120_000L);
+      var jwt = new JwtService("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=", 60_000L);
+      String refresh = sessions.issue(user);
+      String proof = jwt.generateStepUpProof(user, sessions.currentGeneration(user.getId()));
+      assertTrue(jwt.isStepUpProofValid(proof, user, sessions.currentGeneration(user.getId())));
+
+      sessions.revoke(refresh);
+      sessions.issue(user);
+
+      assertFalse(jwt.isStepUpProofValid(proof, user, sessions.currentGeneration(user.getId())));
+    }
+  }
+
+  @Test
+  void refusesToReturnAGenerationWhenNoActiveSessionExists() {
+    String url = System.getenv().getOrDefault("SPRING_DATA_REDIS_URL", "redis://localhost:6379");
+    try (var connection = new DedicatedRedis(url, Duration.ofSeconds(2))) {
+      clearRefreshState(connection);
+      var service = new RefreshSessionService(connection.template(), mock(UserRepository.class));
+
+      assertThrows(AuthStoreUnavailableException.class, () -> service.currentGeneration(983414L));
     }
   }
 

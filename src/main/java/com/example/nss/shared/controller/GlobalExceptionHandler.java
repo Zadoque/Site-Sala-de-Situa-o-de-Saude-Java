@@ -1,31 +1,17 @@
 package com.example.nss.shared.controller;
 
-import com.example.nss.analytics.exception.InvalidFilterException;
-import com.example.nss.analytics.exception.MetadataCatalogUnavailableException;
-import com.example.nss.audit.service.AuditWriteService;
-import com.example.nss.cms.exception.CmsVersionConflictException;
-import com.example.nss.municipal.dto.response.DuplicateUploadErrorResponse;
-import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.shared.dto.response.ErrorResponse;
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.shared.exception.MailDeliveryException;
-import com.example.nss.shared.security.RequestIdFilter;
-import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
-import com.example.nss.user.exception.AccessVerificationExpiredException;
-import com.example.nss.user.exception.ActiveSessionException;
-import com.example.nss.user.exception.AuthStoreUnavailableException;
-import com.example.nss.user.exception.IdempotencyConflictException;
-import com.example.nss.user.exception.LastChiefProtectedException;
-import com.example.nss.user.exception.RateLimitExceededException;
-import com.example.nss.user.exception.StepUpRequiredException;
-import com.example.nss.veterinary.exception.ClinicVersionConflictException;
+import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.security.filter.RequestIdFilter;
+import com.example.nss.shared.security.AuthorizationDeniedRecorder;
+import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Instant;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -46,34 +32,23 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-  private final ObjectProvider<AuditWriteService> auditWriters;
+  private final ObjectProvider<AuthorizationDeniedRecorder> auditWriters;
 
-  public GlobalExceptionHandler(ObjectProvider<AuditWriteService> auditWriters) {
+  public GlobalExceptionHandler(ObjectProvider<AuthorizationDeniedRecorder> auditWriters) {
     this.auditWriters = auditWriters;
   }
 
-  @ExceptionHandler(ClinicVersionConflictException.class)
-  public ResponseEntity<ErrorResponse> clinicConflict(HttpServletRequest request) {
+  @ExceptionHandler(IdempotencyConflictException.class)
+  public ResponseEntity<ErrorResponse> handleIdempotencyConflict(HttpServletRequest request) {
     return error(
-        HttpStatus.CONFLICT,
-        "VERSION_CONFLICT",
-        "A clínica foi alterada; recarregue e tente novamente",
-        request);
+        HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT", "Idempotency-Key já utilizado", request);
   }
 
-  @ExceptionHandler(CmsVersionConflictException.class)
-  public ResponseEntity<ErrorResponse> cmsConflict(HttpServletRequest request) {
+  @ExceptionHandler(MetadataCatalogUnavailableException.class)
+  public ResponseEntity<ErrorResponse> handleMetadataUnavailable(
+      MetadataCatalogUnavailableException exception, HttpServletRequest request) {
     return error(
-        HttpStatus.CONFLICT,
-        "VERSION_CONFLICT",
-        "A notícia foi alterada; recarregue e tente novamente",
-        request);
-  }
-
-  @ExceptionHandler(AccessRequestTrackingNotFoundException.class)
-  public ResponseEntity<ErrorResponse> trackingNotFound(HttpServletRequest request) {
-    return error(
-        HttpStatus.NOT_FOUND, "ACCESS_REQUEST_NOT_FOUND", "Solicitação não encontrada", request);
+        HttpStatus.SERVICE_UNAVAILABLE, "METADATA_UNAVAILABLE", exception.getMessage(), request);
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -90,18 +65,6 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(BadCredentialsException.class)
   public ResponseEntity<ErrorResponse> handleBadCredentials(HttpServletRequest request) {
     return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Credenciais inválidas", request);
-  }
-
-  @ExceptionHandler(ActiveSessionException.class)
-  public ResponseEntity<ErrorResponse> handleActiveSession(
-      ActiveSessionException exception, HttpServletRequest request) {
-    return error(HttpStatus.CONFLICT, "ACTIVE_SESSION", exception.getMessage(), request);
-  }
-
-  @ExceptionHandler(AccessVerificationExpiredException.class)
-  public ResponseEntity<ErrorResponse> handleAccessVerificationExpired(
-      AccessVerificationExpiredException exception, HttpServletRequest request) {
-    return error(HttpStatus.GONE, "TOKEN_EXPIRED", exception.getMessage(), request);
   }
 
   @ExceptionHandler(AuthenticationException.class)
@@ -124,10 +87,14 @@ public class GlobalExceptionHandler {
   private void recordAuthorizationDenied(HttpServletRequest request) {
     try {
       Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-      AuditWriteService auditWriter = auditWriters.getIfAvailable();
+      AuthorizationDeniedRecorder auditWriter = auditWriters.getIfAvailable();
       if (auditWriter != null) {
         auditWriter.recordAuthorizationDenied(
-            authentication == null ? null : authentication.getName(), request.getRequestURI());
+            authentication != null
+                    && authentication.getPrincipal() instanceof AuthenticatedPrincipal principal
+                ? principal.accountId()
+                : null,
+            request.getRequestURI());
       }
     } catch (RuntimeException ignored) {
       // A falha do registro não pode alterar o 403 já determinado pela autorização.
@@ -159,85 +126,9 @@ public class GlobalExceptionHandler {
         request);
   }
 
-  @ExceptionHandler(RateLimitExceededException.class)
-  public ResponseEntity<ErrorResponse> handleRateLimit(
-      RateLimitExceededException exception, HttpServletRequest request) {
-    ErrorResponse body =
-        error(
-                HttpStatus.TOO_MANY_REQUESTS,
-                "RATE_LIMITED",
-                "Muitas tentativas. Aguarde antes de tentar novamente.",
-                request)
-            .getBody();
-    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-        .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
-        .header(HttpHeaders.CACHE_CONTROL, "no-store")
-        .body(body);
-  }
-
-  @ExceptionHandler(AuthStoreUnavailableException.class)
-  public ResponseEntity<ErrorResponse> handleAuthUnavailable(HttpServletRequest request) {
-    return error(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        "AUTH_UNAVAILABLE",
-        "Autenticação temporariamente indisponível",
-        request);
-  }
-
-  @ExceptionHandler(MetadataCatalogUnavailableException.class)
-  public ResponseEntity<ErrorResponse> handleMetadataUnavailable(
-      MetadataCatalogUnavailableException exception, HttpServletRequest request) {
-    return error(
-        HttpStatus.SERVICE_UNAVAILABLE, "METADATA_UNAVAILABLE", exception.getMessage(), request);
-  }
-
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ErrorResponse> handleConflict(HttpServletRequest request) {
     return error(HttpStatus.CONFLICT, "CONFLICT", "Recurso já existente", request);
-  }
-
-  @ExceptionHandler(IdempotencyConflictException.class)
-  public ResponseEntity<ErrorResponse> handleIdempotencyConflict(HttpServletRequest request) {
-    return error(
-        HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT", "Idempotency-Key já utilizado", request);
-  }
-
-  @ExceptionHandler(LastChiefProtectedException.class)
-  public ResponseEntity<ErrorResponse> handleLastChief(HttpServletRequest request) {
-    return error(
-        HttpStatus.CONFLICT,
-        "LAST_CHIEF_PROTECTED",
-        "A última conta Chefe Geral ativa não pode ser removida",
-        request);
-  }
-
-  @ExceptionHandler(StepUpRequiredException.class)
-  public ResponseEntity<ErrorResponse> handleStepUp(
-      StepUpRequiredException exception, HttpServletRequest request) {
-    return error(HttpStatus.FORBIDDEN, "STEP_UP_REQUIRED", exception.getMessage(), request);
-  }
-
-  @ExceptionHandler(DuplicateUploadException.class)
-  public ResponseEntity<DuplicateUploadErrorResponse> handleDuplicateUpload(
-      DuplicateUploadException exception, HttpServletRequest request) {
-    return ResponseEntity.status(HttpStatus.CONFLICT)
-        .body(
-            new DuplicateUploadErrorResponse(
-                Instant.now(),
-                HttpStatus.CONFLICT.value(),
-                "DUPLICATE_UPLOAD",
-                exception.getMessage(),
-                exception.existingUploadId(),
-                request.getRequestURI(),
-                request.getAttribute(RequestIdFilter.ATTRIBUTE) instanceof String id
-                    ? id
-                    : UUID.randomUUID().toString()));
-  }
-
-  @ExceptionHandler(InvalidFilterException.class)
-  public ResponseEntity<ErrorResponse> handleFilter(
-      InvalidFilterException e, HttpServletRequest r) {
-    return error(HttpStatus.BAD_REQUEST, "INVALID_FILTER", e.getMessage(), r);
   }
 
   @ExceptionHandler(IllegalArgumentException.class)
@@ -280,16 +171,6 @@ public class GlobalExceptionHandler {
 
   private ResponseEntity<ErrorResponse> error(
       HttpStatus status, String code, String message, HttpServletRequest request) {
-    return ResponseEntity.status(status)
-        .body(
-            new ErrorResponse(
-                Instant.now(),
-                status.value(),
-                code,
-                message,
-                request.getRequestURI(),
-                request.getAttribute(RequestIdFilter.ATTRIBUTE) instanceof String id
-                    ? id
-                    : UUID.randomUUID().toString()));
+    return ErrorResponseFactory.response(status, code, message, request);
   }
 }

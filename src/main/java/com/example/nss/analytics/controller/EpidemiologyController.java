@@ -8,7 +8,7 @@ import com.example.nss.analytics.dto.response.MetadataResponse;
 import com.example.nss.analytics.entity.EpidemiologyFilter;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.service.EpidemiologyService;
-import com.example.nss.shared.service.GrantScopeAuthorization;
+import com.example.nss.analytics.security.HumanAnalyticsAuthorization;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,15 +22,16 @@ import org.springframework.web.bind.annotation.*;
 public class EpidemiologyController {
   private final EpidemiologyService service;
   private final AnalyticsMapper mapper;
-  private final GrantScopeAuthorization grantScope;
+  private final HumanAnalyticsAuthorization grantScope;
 
   @GetMapping("/epidemiology/region")
   @PreAuthorize(
       "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse region(
       @ModelAttribute EpidemiologyFilterRequest request, Authentication authentication) {
-    grantScope.requireHuman(authentication, request.toFilter());
-    return mapper.toResponse(service.query(Geography.REGION, request.toFilter()));
+    var filter = mapper.toFilter(request);
+    grantScope.requireHuman(authentication, filter);
+    return mapper.toResponse(service.query(Geography.REGION, filter));
   }
 
   @GetMapping("/epidemiology/state")
@@ -38,8 +39,9 @@ public class EpidemiologyController {
       "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse state(
       @ModelAttribute EpidemiologyFilterRequest request, Authentication authentication) {
-    grantScope.requireHuman(authentication, request.toFilter());
-    return mapper.toResponse(service.query(Geography.STATE, request.toFilter()));
+    var filter = mapper.toFilter(request);
+    grantScope.requireHuman(authentication, filter);
+    return mapper.toResponse(service.query(Geography.STATE, filter));
   }
 
   @GetMapping("/epidemiology/municipalities")
@@ -47,8 +49,9 @@ public class EpidemiologyController {
       "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse municipalities(
       @ModelAttribute EpidemiologyFilterRequest request, Authentication authentication) {
-    grantScope.requireHuman(authentication, request.toFilter());
-    return mapper.toResponse(service.query(Geography.MUNICIPALITY, request.toFilter()));
+    var filter = mapper.toFilter(request);
+    grantScope.requireHuman(authentication, filter);
+    return mapper.toResponse(service.query(Geography.MUNICIPALITY, filter));
   }
 
   @GetMapping("/epidemiology/districts")
@@ -56,8 +59,9 @@ public class EpidemiologyController {
       "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse districts(
       @ModelAttribute EpidemiologyFilterRequest request, Authentication authentication) {
-    grantScope.requireHuman(authentication, request.toFilter());
-    return mapper.toResponse(service.query(Geography.DISTRICT, request.toFilter()));
+    var filter = mapper.toFilter(request);
+    grantScope.requireHuman(authentication, filter);
+    return mapper.toResponse(service.query(Geography.DISTRICT, filter));
   }
 
   @GetMapping("/epidemiology/neighborhoods")
@@ -65,8 +69,9 @@ public class EpidemiologyController {
       "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse neighborhoods(
       @ModelAttribute EpidemiologyFilterRequest request, Authentication authentication) {
-    grantScope.requireHuman(authentication, request.toFilter());
-    return mapper.toResponse(service.query(Geography.NEIGHBORHOOD, request.toFilter()));
+    var filter = mapper.toFilter(request);
+    grantScope.requireHuman(authentication, filter);
+    return mapper.toResponse(service.query(Geography.NEIGHBORHOOD, filter));
   }
 
   @GetMapping("/diseases")

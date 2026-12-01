@@ -6,7 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.service.AuthRateLimiter;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.veterinary.dto.mapper.PostalCodeMapper;
 import com.example.nss.veterinary.repository.PostalCodeRepository;
 import com.example.nss.veterinary.repository.PostalCodeRepository.PostalCodeRow;

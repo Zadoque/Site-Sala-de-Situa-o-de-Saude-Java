@@ -1,4 +1,4 @@
-package com.example.nss.user.exception;
+package com.example.nss.shared.exception;
 
 public class IdempotencyConflictException extends RuntimeException {
   private static final long serialVersionUID = 1L;
@@ -6,4 +6,5 @@ public class IdempotencyConflictException extends RuntimeException {
   public IdempotencyConflictException() {
     super("Idempotency-Key já utilizado");
   }
+
 }

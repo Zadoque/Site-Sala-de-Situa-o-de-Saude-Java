@@ -16,6 +16,7 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.RefreshSessionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +34,7 @@ class AdminUserControllerPersistenceIT {
   @Autowired UserRepository users;
   @Autowired FirstAccessTokenRepository tokens;
   @Autowired JwtService jwt;
+  @Autowired RefreshSessionService refreshSessions;
 
   @MockitoBean MailService mail;
 
@@ -45,6 +47,9 @@ class AdminUserControllerPersistenceIT {
     admin.setAccountType(AccountType.ADMIN);
     admin.setPassword("unused");
     admin = users.saveAndFlush(admin);
+    refreshSessions.issue(admin, true);
+    String stepUpProof =
+        jwt.generateStepUpProof(admin, refreshSessions.currentGeneration(admin.getId()));
 
     mockMvc
         .perform(
@@ -102,7 +107,7 @@ class AdminUserControllerPersistenceIT {
         .perform(
             post("/api/v1/admin/users/{id}/password-reset", id)
                 .with(user("admin@nss.test").roles("ADMIN"))
-                .header("X-Step-Up-Proof", jwt.generateStepUpProof(admin))
+                .header("X-Step-Up-Proof", stepUpProof)
                 .with(csrf()))
         .andExpect(status().isNoContent());
 

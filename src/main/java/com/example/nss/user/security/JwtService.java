@@ -1,5 +1,7 @@
 package com.example.nss.user.security;
 
+import com.example.nss.shared.security.authentication.AccessTokenVerifier;
+import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
 import com.example.nss.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -13,7 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
-public class JwtService {
+public class JwtService implements AccessTokenVerifier {
 
   private final SecretKey signingKey;
   private final long expiration;
@@ -30,11 +32,8 @@ public class JwtService {
     this.expiration = expiration;
   }
 
-  public String generateToken(User user) {
-    return generateToken(user, null);
-  }
-
   public String generateToken(User user, String sessionGeneration) {
+    requireGeneration(sessionGeneration);
     Date issuedAt = new Date();
     Date expirationDate = new Date(issuedAt.getTime() + expiration);
 
@@ -44,19 +43,21 @@ public class JwtService {
             .claim("accountRevision", VersionedUserDetails.revision(user))
             .claim("accountVersion", VersionedUserDetails.accountVersion(user))
             .issuedAt(issuedAt)
-            .expiration(expirationDate);
-    if (sessionGeneration != null && !sessionGeneration.isBlank()) {
-      builder.claim("sessionGeneration", sessionGeneration);
-    }
+            .expiration(expirationDate)
+            .claim("tokenType", "access")
+            .claim("sessionGeneration", sessionGeneration);
     return builder.signWith(signingKey).compact();
   }
 
-  public String generateStepUpProof(User user) {
+  public String generateStepUpProof(User user, String sessionGeneration) {
+    requireGeneration(sessionGeneration);
     Date issuedAt = new Date();
     Date expirationDate = new Date(issuedAt.getTime() + 300_000L);
     return Jwts.builder()
         .subject(String.valueOf(user.getId()))
+        .claim("tokenType", "step-up")
         .claim("stepUp", true)
+        .claim("sessionGeneration", sessionGeneration)
         .claim("accountRevision", VersionedUserDetails.revision(user))
         .claim("accountVersion", VersionedUserDetails.accountVersion(user))
         .issuedAt(issuedAt)
@@ -71,8 +72,22 @@ public class JwtService {
 
   public boolean isTokenValid(String token, long userId, boolean enabled) {
     long tokenUserId = extractUserId(token);
+    String tokenType = extractClaim(token, claims -> claims.get("tokenType", String.class));
+    String sessionGeneration = extractSessionGeneration(token);
 
-    return tokenUserId == userId && enabled && !isTokenExpired(token);
+    return "access".equals(tokenType)
+        && sessionGeneration != null
+        && !sessionGeneration.isBlank()
+        && tokenUserId == userId
+        && enabled
+        && !isTokenExpired(token);
+  }
+
+  @Override
+  public boolean isAccessTokenValid(String token, AuthenticatedPrincipal account) {
+    return isTokenValid(token, account.accountId(), account.isEnabled())
+        && hasAccountRevision(token, account.accountRevision())
+        && hasAccountVersion(token, account.accountVersion());
   }
 
   public boolean hasAccountRevision(String token, long revision) {
@@ -89,11 +104,14 @@ public class JwtService {
     return extractClaim(token, claims -> claims.get("sessionGeneration", String.class));
   }
 
-  public boolean isStepUpProofValid(String token, User user) {
+  public boolean isStepUpProofValid(String token, User user, String activeSessionGeneration) {
     try {
+      requireGeneration(activeSessionGeneration);
       Claims claims =
           Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
-      return Boolean.TRUE.equals(claims.get("stepUp", Boolean.class))
+      return "step-up".equals(claims.get("tokenType", String.class))
+          && Boolean.TRUE.equals(claims.get("stepUp", Boolean.class))
+          && activeSessionGeneration.equals(claims.get("sessionGeneration", String.class))
           && String.valueOf(user.getId()).equals(claims.getSubject())
           && claims.getExpiration().after(new Date())
           && Long.valueOf(VersionedUserDetails.revision(user))
@@ -103,6 +121,11 @@ public class JwtService {
     } catch (RuntimeException exception) {
       return false;
     }
+  }
+
+  private void requireGeneration(String generation) {
+    if (generation == null || generation.isBlank())
+      throw new IllegalArgumentException("Geração de sessão ativa obrigatória");
   }
 
   private boolean isTokenExpired(String token) {

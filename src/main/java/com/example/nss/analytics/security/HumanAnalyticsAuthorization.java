@@ -1,8 +1,8 @@
-package com.example.nss.shared.service;
+package com.example.nss.analytics.security;
 
 import com.example.nss.analytics.entity.EpidemiologyFilter;
 import com.example.nss.shared.repository.GrantScopeRepository;
-import com.example.nss.user.security.VersionedUserDetails;
+import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -10,32 +10,28 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
-/** Applies the active grant's territorial scope after the HTTP permission check. */
+/** Applies human analytics RBAC and the active grant's territorial scope. */
 @Service
 @RequiredArgsConstructor
-public class GrantScopeAuthorization {
+public class HumanAnalyticsAuthorization {
+  private static final List<String> BROAD_ROLES =
+      List.of(
+          "ROLE_ADMIN",
+          "ROLE_ADMINISTRADOR",
+          "ROLE_CHEFE_GERAL",
+          "ROLE_ANALISTA_DADOS",
+          "ROLE_AGENTE_EPIDEMIOLOGICO",
+          "ROLE_ESCRITOR_CHEFE");
+
   private final GrantScopeRepository repository;
 
   public void requireHuman(Authentication authentication, EpidemiologyFilter filter) {
     if (hasBroadRole(authentication)) return;
     long userId = accountId(authentication);
-    if (!hasScope(userId, "map.human.view", filter)) {
+    List<String> scopes = repository.activeScopes(userId, "map.human.view");
+    if (scopes.stream().noneMatch(scope -> matches(scope, filter))) {
       throw new AccessDeniedException("O grant não cobre o território solicitado");
     }
-  }
-
-  public void requireAnimal(Authentication authentication) {
-    if (hasBroadRole(authentication)) return;
-    long userId = accountId(authentication);
-    List<String> scopes = repository.activeScopes(userId, "map.animal.view");
-    // The V1 animal endpoints have no clinic filter; scoped grants cannot safely be widened.
-    if (scopes.stream().anyMatch(scope -> scope.equals(":"))) return;
-    throw new AccessDeniedException("O grant animal possui escopo incompatível com esta consulta");
-  }
-
-  private boolean hasScope(long userId, String permission, EpidemiologyFilter filter) {
-    List<String> scopes = repository.activeScopes(userId, permission);
-    return scopes.stream().anyMatch(scope -> matches(scope, filter));
   }
 
   private boolean matches(String encoded, EpidemiologyFilter filter) {
@@ -72,22 +68,13 @@ public class GrantScopeAuthorization {
 
   private boolean hasBroadRole(Authentication authentication) {
     return authentication.getAuthorities().stream()
-        .map(a -> a.getAuthority())
-        .anyMatch(
-            a ->
-                List.of(
-                        "ROLE_ADMIN",
-                        "ROLE_ADMINISTRADOR",
-                        "ROLE_CHEFE_GERAL",
-                        "ROLE_ANALISTA_DADOS",
-                        "ROLE_AGENTE_EPIDEMIOLOGICO",
-                        "ROLE_ESCRITOR_CHEFE")
-                    .contains(a));
+        .map(authority -> authority.getAuthority())
+        .anyMatch(BROAD_ROLES::contains);
   }
 
   private long accountId(Authentication authentication) {
-    if (authentication.getPrincipal() instanceof VersionedUserDetails details)
-      return details.accountId();
+    if (authentication.getPrincipal() instanceof AuthenticatedPrincipal principal)
+      return principal.accountId();
     throw new AccessDeniedException("Sessão sem identidade verificável");
   }
 }

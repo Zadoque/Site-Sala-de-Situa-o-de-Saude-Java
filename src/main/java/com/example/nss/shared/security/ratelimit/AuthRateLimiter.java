@@ -1,10 +1,10 @@
-package com.example.nss.user.service;
+package com.example.nss.shared.security.ratelimit;
 
 import com.example.nss.shared.config.DedicatedRedis;
-import com.example.nss.user.exception.AuthStoreUnavailableException;
-import com.example.nss.user.exception.RateLimitExceededException;
-import com.example.nss.user.security.ClientAddress;
-import com.example.nss.user.security.EmailNormalizer;
+import com.example.nss.shared.exception.AuthStoreUnavailableException;
+import com.example.nss.shared.exception.RateLimitExceededException;
+import com.example.nss.shared.security.ClientAddress;
+import com.example.nss.shared.security.EmailNormalizer;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

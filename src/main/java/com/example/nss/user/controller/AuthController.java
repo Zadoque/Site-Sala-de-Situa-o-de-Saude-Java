@@ -15,9 +15,9 @@ import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.PasswordResetCommand;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.CustomUserDetailsService;
-import com.example.nss.user.security.EmailNormalizer;
+import com.example.nss.shared.security.EmailNormalizer;
 import com.example.nss.user.security.JwtService;
-import com.example.nss.user.service.AuthRateLimiter;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.user.service.RefreshSessionService;
 import com.example.nss.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -149,10 +149,7 @@ public class AuthController {
             ? refreshSessions.issue(entity, true)
             : refreshSessions.issue(entity);
     String generation = refreshSessions.currentGeneration(entity.getId());
-    String token =
-        generation == null
-            ? jwtService.generateToken(entity)
-            : jwtService.generateToken(entity, generation);
+    String token = jwtService.generateToken(entity, generation);
     addRefreshCookie(response, refresh);
     UserResponse user = userMapper.toResponse(entity);
     return ResponseEntity.ok(
@@ -167,10 +164,7 @@ public class AuthController {
     RefreshSessionService.Rotation rotation = refreshSessions.rotateWithToken(token);
     UserDetails userDetails = userDetailsService.loadUserById(rotation.user().getId());
     String generation = refreshSessions.currentGeneration(rotation.user().getId());
-    String access =
-        generation == null
-            ? jwtService.generateToken(rotation.user())
-            : jwtService.generateToken(rotation.user(), generation);
+    String access = jwtService.generateToken(rotation.user(), generation);
     addRefreshCookie(response, rotation.rawToken());
     return ResponseEntity.ok(
         authMapper.toLoginResponse(
@@ -194,7 +188,8 @@ public class AuthController {
     User user = userService.entityByEmail(authentication.getName());
     authenticationManager.authenticate(
         new UsernamePasswordAuthenticationToken(user.getEmail(), input.currentPassword()));
-    return ResponseEntity.ok(authMapper.toStepUpResponse(jwtService.generateStepUpProof(user)));
+    return ResponseEntity.ok(authMapper.toStepUpResponse(jwtService.generateStepUpProof(
+        user, refreshSessions.currentGeneration(user.getId()))));
   }
 
   private String cookie(HttpServletRequest request) {

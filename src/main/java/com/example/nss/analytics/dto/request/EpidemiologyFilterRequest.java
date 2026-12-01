@@ -1,7 +1,5 @@
 package com.example.nss.analytics.dto.request;
 
-import com.example.nss.analytics.entity.EpidemiologyFilter;
-
 public record EpidemiologyFilterRequest(
     String disease,
     Integer year,
@@ -23,8 +21,4 @@ public record EpidemiologyFilterRequest(
     this(disease, year, month, sex, ageBand, municipalityCode, districtCode, null, null);
   }
 
-  public EpidemiologyFilter toFilter() {
-    return new EpidemiologyFilter(
-        disease, year, month, sex, ageBand, municipalityCode, districtCode, ufCode, regionCode);
-  }
 }

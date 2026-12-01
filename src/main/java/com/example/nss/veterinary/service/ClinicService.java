@@ -1,7 +1,7 @@
 package com.example.nss.veterinary.service;
 
 import com.example.nss.shared.service.OutboxPayloadCrypto;
-import com.example.nss.user.service.TokenGenerator;
+import com.example.nss.shared.security.token.TokenGenerator;
 import com.example.nss.veterinary.entity.ClinicCommand;
 import com.example.nss.veterinary.entity.ClinicPage;
 import com.example.nss.veterinary.entity.ClinicView;

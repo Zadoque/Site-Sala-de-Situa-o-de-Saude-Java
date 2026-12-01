@@ -8,7 +8,7 @@ import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.RoleChangeRequest;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.entity.UserAuthorizationSummary;
-import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.IdentityAuthorizationService;
 import com.example.nss.user.service.UserService;
 import java.util.List;
@@ -21,14 +21,14 @@ class IdentityAuthorizationControllerTest {
   void mapsRoleMutationToHttpSummary() {
     IdentityAuthorizationService service = mock(IdentityAuthorizationService.class);
     UserService users = mock(UserService.class);
-    JwtService jwt = mock(JwtService.class);
+    StepUpProofService stepUpProofs = mock(StepUpProofService.class);
     Authentication authentication = mock(Authentication.class);
     User actor = new User();
     actor.setId(7L);
     actor.setAccountVersion(0L);
     when(authentication.getName()).thenReturn("admin@nss.test");
     when(users.entityByEmail("admin@nss.test")).thenReturn(actor);
-    when(jwt.isStepUpProofValid("proof", actor)).thenReturn(true);
+
     when(service.assignRole(
             42L, 7L, "ANALISTA_DADOS", "motivo", "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa"))
         .thenReturn(
@@ -44,7 +44,7 @@ class IdentityAuthorizationControllerTest {
 
     var result =
         new IdentityAuthorizationController(
-                service, users, jwt, Mappers.getMapper(UserMapper.class))
+                service, users, stepUpProofs, Mappers.getMapper(UserMapper.class))
             .role(
                 42L,
                 "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",

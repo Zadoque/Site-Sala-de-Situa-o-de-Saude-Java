@@ -1,4 +1,4 @@
-package com.example.nss.user.service;
+package com.example.nss.shared.security.ratelimit;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 

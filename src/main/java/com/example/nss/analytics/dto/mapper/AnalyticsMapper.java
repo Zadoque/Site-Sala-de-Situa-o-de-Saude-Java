@@ -4,11 +4,19 @@ import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.DiseaseListResponse;
 import com.example.nss.analytics.dto.response.MetadataResponse;
 import com.example.nss.analytics.entity.AnalyticsResult;
+import com.example.nss.analytics.entity.EpidemiologyFilter;
 import com.example.nss.analytics.entity.MetadataResult;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AnalyticsMapper {
+  public EpidemiologyFilter toFilter(EpidemiologyFilterRequest request) {
+    return new EpidemiologyFilter(
+        request.disease(), request.year(), request.month(), request.sex(), request.ageBand(),
+        request.municipalityCode(), request.districtCode(), request.ufCode(), request.regionCode());
+  }
+
   public DiseaseListResponse toDiseaseListResponse(java.util.List<String> diseases) {
     return new DiseaseListResponse(diseases);
   }

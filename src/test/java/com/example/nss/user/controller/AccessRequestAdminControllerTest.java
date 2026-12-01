@@ -6,7 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.example.nss.user.entity.AccessRequestPage;
 import com.example.nss.user.entity.AccessRequestStatus;
-import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AccessRequestService;
 import com.example.nss.user.service.UserService;
 import java.util.List;
@@ -27,7 +27,7 @@ class AccessRequestAdminControllerTest {
                 20,
                 1));
     var controller =
-        new AccessRequestAdminController(service, mock(UserService.class), mock(JwtService.class));
+        new AccessRequestAdminController(service, mock(UserService.class), mock(StepUpProofService.class));
     assertEquals(1, controller.list(0, 20).items().size());
   }
 }

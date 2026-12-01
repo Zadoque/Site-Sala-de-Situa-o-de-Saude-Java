@@ -1,7 +1,7 @@
 package com.example.nss.user.service;
 
 import com.example.nss.user.entity.UserAuthorizationSummary;
-import com.example.nss.user.exception.IdempotencyConflictException;
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
 import java.nio.charset.StandardCharsets;

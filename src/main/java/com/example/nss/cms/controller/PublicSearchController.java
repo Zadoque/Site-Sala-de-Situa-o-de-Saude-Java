@@ -1,6 +1,6 @@
 package com.example.nss.cms.controller;
 
-import com.example.nss.bulletin.service.PublicBulletinService;
+import com.example.nss.bulletin.api.PublicBulletinQuery;
 import com.example.nss.cms.dto.mapper.PublicSearchMapper;
 import com.example.nss.cms.dto.response.PublicPostPageResponse;
 import com.example.nss.cms.dto.response.PublicSearchResponse;
@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PublicSearchController {
   private final PublicPostService service;
-  private final PublicBulletinService bulletins;
+  private final PublicBulletinQuery bulletins;
   private final PublicSearchMapper mapper;
 
   @GetMapping

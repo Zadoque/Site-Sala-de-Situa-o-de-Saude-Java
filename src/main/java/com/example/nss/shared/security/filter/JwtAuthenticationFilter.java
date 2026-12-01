@@ -1,4 +1,8 @@
-package com.example.nss.user.security;
+package com.example.nss.shared.security.filter;
+
+import com.example.nss.shared.security.authentication.AccessTokenVerifier;
+import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
+import com.example.nss.shared.security.authentication.AuthenticatedUserProvider;
 
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -15,7 +19,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -27,8 +30,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-  private final JwtService jwtService;
-  private final CustomUserDetailsService userDetailsService;
+  private final AccessTokenVerifier tokenVerifier;
+  private final AuthenticatedUserProvider userDetailsService;
   private final ObjectProvider<StringRedisTemplate> redis;
 
   @Override
@@ -49,16 +52,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     String token = authorizationHeader.substring(7);
 
     try {
-      long userId = jwtService.extractUserId(token);
+      long userId = tokenVerifier.extractUserId(token);
 
       if (SecurityContextHolder.getContext().getAuthentication() == null) {
 
-        UserDetails userDetails = userDetailsService.loadUserById(userId);
+        AuthenticatedPrincipal userDetails = userDetailsService.loadById(userId);
 
-        if (userDetails instanceof VersionedUserDetails versioned
-            && jwtService.isTokenValid(token, userId, userDetails.isEnabled())
-            && jwtService.hasAccountRevision(token, versioned.accountRevision())
-            && jwtService.hasAccountVersion(token, versioned.accountVersion())
+        if (tokenVerifier.isAccessTokenValid(token, userDetails)
             && activeSession(token, userId)) {
           UsernamePasswordAuthenticationToken authentication =
               new UsernamePasswordAuthenticationToken(
@@ -78,8 +78,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   }
 
   private boolean activeSession(String token, long userId) {
-    String tokenGeneration = jwtService.extractSessionGeneration(token);
-    if (tokenGeneration == null) return true;
+    String tokenGeneration = tokenVerifier.extractSessionGeneration(token);
+    if (tokenGeneration == null || tokenGeneration.isBlank()) return false;
     try {
       StringRedisTemplate template = redis.getIfAvailable();
       if (template == null) return false;

@@ -1,7 +1,7 @@
 local generation = redis.call('GET', KEYS[2]) or '0'
 local active = redis.call('GET', KEYS[3])
 if active and ARGV[9] ~= '1' then return 2 end
-if ARGV[9] == '1' then
+if ARGV[9] == '1' or not active then
   generation = tostring(redis.call('INCR', KEYS[2]))
   redis.call('PERSIST', KEYS[2])
 elseif generation ~= ARGV[6] then return 0 end

@@ -16,7 +16,7 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.service.AccessRequestService;
-import com.example.nss.user.service.AuthRateLimiter;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;

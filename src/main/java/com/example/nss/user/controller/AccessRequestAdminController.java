@@ -5,9 +5,8 @@ import com.example.nss.user.dto.response.AccessRequestPageResponse;
 import com.example.nss.user.dto.response.AccessRequestStatusResponse;
 import com.example.nss.user.entity.AccessDecisionCommand;
 import com.example.nss.user.entity.AccessRequestPage;
-import com.example.nss.user.exception.StepUpRequiredException;
-import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.AccessRequestService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -23,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class AccessRequestAdminController {
   private final AccessRequestService service;
   private final UserService userService;
-  private final JwtService jwtService;
+  private final StepUpProofService stepUpProofs;
 
   @GetMapping
   public AccessRequestPageResponse list(
@@ -54,9 +53,7 @@ public class AccessRequestAdminController {
       @Valid @RequestBody AccessDecisionRequest input,
       org.springframework.security.core.Authentication authentication) {
     var actor = userService.entityByEmail(authentication.getName());
-    if (!jwtService.isStepUpProofValid(stepUpProof, actor)) {
-      throw new StepUpRequiredException();
-    }
+    stepUpProofs.requireValid(stepUpProof, actor);
     var result =
         service.decide(
             requestId,

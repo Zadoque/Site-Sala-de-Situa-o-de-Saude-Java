@@ -6,7 +6,7 @@ import com.example.nss.municipal.dto.response.MunicipalUploadResponse;
 import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.municipal.repository.MunicipalUploadRepository;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
-import com.example.nss.user.exception.IdempotencyConflictException;
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;

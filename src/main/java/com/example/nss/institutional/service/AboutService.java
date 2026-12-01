@@ -1,14 +1,14 @@
 package com.example.nss.institutional.service;
 
 import com.example.nss.institutional.repository.InstitutionalAboutRepository;
+import com.example.nss.institutional.exception.InstitutionalContentNotFoundException;
+import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -24,7 +24,7 @@ public class AboutService {
       var revision = repository.published();
       return withRevision(parse(revision.contentJson()), revision.revisionNumber());
     } catch (EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "página Sobre não publicada", e);
+      throw new InstitutionalContentNotFoundException(e);
     } catch (Exception e) {
       throw new IllegalStateException("conteúdo institucional inválido", e);
     }
@@ -38,7 +38,7 @@ public class AboutService {
     repository.lock();
     Integer current = repository.latestRevision();
     if (current.longValue() != expectedRevision)
-      throw new com.example.nss.cms.exception.CmsVersionConflictException();
+      throw new InstitutionalVersionConflictException();
     long actor = repository.userId(principal);
     int revision = current + 1;
     repository.supersedePublished();

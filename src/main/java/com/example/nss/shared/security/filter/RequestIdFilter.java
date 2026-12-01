@@ -1,4 +1,4 @@
-package com.example.nss.shared.security;
+package com.example.nss.shared.security.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

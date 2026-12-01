@@ -2,6 +2,8 @@ package com.example.nss.user.service;
 
 import com.example.nss.shared.service.EmailTemplateCatalog;
 import com.example.nss.shared.service.MailService;
+import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
+import com.example.nss.shared.security.token.TokenGenerator;
 import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.FirstAccessToken;
 import com.example.nss.user.entity.InvitationView;
@@ -9,7 +11,7 @@ import com.example.nss.user.entity.PasswordResetCommand;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;
 import com.example.nss.user.repository.UserRepository;
-import com.example.nss.user.security.EmailNormalizer;
+import com.example.nss.shared.security.EmailNormalizer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;

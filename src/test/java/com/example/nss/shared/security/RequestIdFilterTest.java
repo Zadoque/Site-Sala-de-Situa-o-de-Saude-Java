@@ -1,4 +1,4 @@
-package com.example.nss.shared.security;
+package com.example.nss.shared.security.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

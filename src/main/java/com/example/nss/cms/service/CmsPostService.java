@@ -1,6 +1,6 @@
 package com.example.nss.cms.service;
 
-import com.example.nss.audit.service.AuditWriteService;
+import com.example.nss.audit.api.AuditEventRecorder;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.dto.response.PostResponse;
@@ -28,7 +28,7 @@ public class CmsPostService {
   private final CmsPostRepository repository;
   private final PostMapper mapper;
   private final CacheEpochService cacheEpochs;
-  private final AuditWriteService auditWriter;
+  private final AuditEventRecorder auditWriter;
 
   @Transactional
   public PostResponse create(PostRequest input, String principal) {

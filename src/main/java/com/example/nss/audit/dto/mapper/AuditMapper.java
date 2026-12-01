@@ -2,13 +2,13 @@ package com.example.nss.audit.dto.mapper;
 
 import com.example.nss.audit.dto.response.AuditEventPageResponse;
 import com.example.nss.audit.dto.response.AuditEventResponse;
-import com.example.nss.audit.repository.AuditEventProjection;
+import com.example.nss.audit.repository.AuditEventRow;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AuditMapper {
-  public AuditEventResponse toResponse(AuditEventProjection event) {
+  public AuditEventResponse toResponse(AuditEventRow event) {
     return new AuditEventResponse(
         event.id(),
         event.eventCode(),

@@ -15,7 +15,7 @@ import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.security.JwtService;
-import com.example.nss.user.service.AuthRateLimiter;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.user.service.FirstAccessService;
 import com.example.nss.user.service.RefreshSessionService;
 import com.example.nss.user.service.UserService;
@@ -69,7 +69,8 @@ class AuthControllerTest {
     when(authentication.getPrincipal()).thenReturn(principal);
     when(authenticationManager.authenticate(any())).thenReturn(authentication);
     when(userService.entityById(7L)).thenReturn(user);
-    when(jwtService.generateToken(user)).thenReturn("access-token");
+    when(refreshSessions.currentGeneration(7L)).thenReturn("generation-1");
+    when(jwtService.generateToken(user, "generation-1")).thenReturn("access-token");
     when(refreshSessions.issue(user)).thenReturn("refresh-token");
     when(userMapper.toResponse(user)).thenReturn(userResponse);
     ReflectionTestUtils.setField(controller, "refreshCookieName", "nss_refresh");
@@ -81,7 +82,7 @@ class AuthControllerTest {
         ArgumentCaptor.forClass(UsernamePasswordAuthenticationToken.class);
     verify(authenticationManager).authenticate(captor.capture());
     assertEquals("ana@example.com", captor.getValue().getPrincipal());
-    verify(jwtService).generateToken(user);
+    verify(jwtService).generateToken(user, "generation-1");
     verify(userDetailsService, never()).loadUserByUsername(any());
   }
 
@@ -170,7 +171,8 @@ class AuthControllerTest {
         .thenReturn(new RefreshSessionService.Rotation(user, "new-token"));
     when(roleUserDetailsService.loadUserById(7L))
         .thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
-    when(jwtService.generateToken(user)).thenReturn("new-access");
+    when(refreshSessions.currentGeneration(7L)).thenReturn("generation-1");
+    when(jwtService.generateToken(user, "generation-1")).thenReturn("new-access");
     when(userMapper.toResponse(user))
         .thenReturn(new UserResponse(null, "Ana", "ana@example.com", true));
     ReflectionTestUtils.setField(controller, "refreshCookieName", "nss_refresh");
@@ -180,7 +182,7 @@ class AuthControllerTest {
 
     verify(refreshSessions).rotateWithToken("old-token");
     verify(userMapper).toResponse(user);
-    verify(jwtService).generateToken(user);
+    verify(jwtService).generateToken(user, "generation-1");
     verify(response).addHeader(eq("Set-Cookie"), any());
   }
 

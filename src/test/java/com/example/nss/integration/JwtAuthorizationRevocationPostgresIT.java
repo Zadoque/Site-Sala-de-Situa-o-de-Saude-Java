@@ -8,6 +8,7 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.IdentityAuthorizationService;
+import com.example.nss.user.service.RefreshSessionService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,12 @@ class JwtAuthorizationRevocationPostgresIT {
   @Autowired UserRepository users;
   @Autowired JwtService jwt;
   @Autowired IdentityAuthorizationService authorization;
+  @Autowired RefreshSessionService refreshSessions;
+
+  private String accessToken(User user) {
+    refreshSessions.issue(user, true);
+    return jwt.generateToken(user, refreshSessions.currentGeneration(user.getId()));
+  }
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -99,7 +106,7 @@ class JwtAuthorizationRevocationPostgresIT {
         "teste de atribuição",
         UUID.randomUUID().toString());
     long afterRoleAssignment = authorizationVersion(user.getId());
-    String roleToken = jwt.generateToken(users.findById(user.getId()).orElseThrow());
+    String roleToken = accessToken(users.findById(user.getId()).orElseThrow());
     mockMvc
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + roleToken))
         .andExpect(status().isOk());
@@ -116,7 +123,7 @@ class JwtAuthorizationRevocationPostgresIT {
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + roleToken))
         .andExpect(status().isUnauthorized());
 
-    String grantToken = jwt.generateToken(users.findById(user.getId()).orElseThrow());
+    String grantToken = accessToken(users.findById(user.getId()).orElseThrow());
     mockMvc
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + grantToken))
         .andExpect(status().isOk());
@@ -134,7 +141,7 @@ class JwtAuthorizationRevocationPostgresIT {
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + grantToken))
         .andExpect(status().isUnauthorized());
 
-    String revokeGrantToken = jwt.generateToken(users.findById(user.getId()).orElseThrow());
+    String revokeGrantToken = accessToken(users.findById(user.getId()).orElseThrow());
     long beforeGrantRevocation = authorizationVersion(user.getId());
     authorization.revokeGrant(
         user.getId(),

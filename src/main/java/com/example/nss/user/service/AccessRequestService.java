@@ -1,5 +1,6 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.security.token.TokenGenerator;
 import com.example.nss.user.entity.AccessDecisionCommand;
 import com.example.nss.user.entity.AccessRequestCommand;
 import com.example.nss.user.entity.AccessRequestPage;
@@ -8,7 +9,7 @@ import com.example.nss.user.entity.AccessRequestSubmission;
 import com.example.nss.user.entity.AccessRequestTracking;
 import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
-import com.example.nss.user.exception.RateLimitExceededException;
+import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.user.repository.AccessRequestRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

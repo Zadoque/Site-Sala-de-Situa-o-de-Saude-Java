@@ -9,6 +9,7 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.RefreshSessionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +24,7 @@ class JwtAuthenticationIntegrationIT {
   @Autowired MockMvc mockMvc;
   @Autowired JwtService jwtService;
   @Autowired UserRepository users;
+  @Autowired RefreshSessionService refreshSessions;
 
   @Test
   void exposesLivenessAndReadinessProbesWithoutAuthentication() throws Exception {
@@ -41,7 +43,7 @@ class JwtAuthenticationIntegrationIT {
   void acceptsAValidJwtForAnAdminEndpoint() throws Exception {
     String email = "jwt-admin@nss.test";
     User user = persistUser(email, AccountType.ADMIN, true);
-    String token = jwtService.generateToken(user);
+    String token = accessToken(user);
 
     mockMvc
         .perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + token))
@@ -59,7 +61,7 @@ class JwtAuthenticationIntegrationIT {
   void authenticatesAUserButStillDeniesTheAdminEndpoint() throws Exception {
     String email = "jwt-user@nss.test";
     User user = persistUser(email, AccountType.USER, true);
-    String token = jwtService.generateToken(user);
+    String token = accessToken(user);
 
     mockMvc
         .perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + token))
@@ -70,7 +72,7 @@ class JwtAuthenticationIntegrationIT {
   void rejectsTokenIssuedBeforeAccountWasDisabledAndReactivated() throws Exception {
     User user = persistUser("jwt-reactivated@nss.test", AccountType.USER, true);
     Long issuedAccountVersion = user.getAccountVersion();
-    String token = jwtService.generateToken(user);
+    String token = accessToken(user);
     user.setAtivo(false);
     user = users.saveAndFlush(user);
     user.setAtivo(true);
@@ -84,7 +86,7 @@ class JwtAuthenticationIntegrationIT {
     mockMvc
         .perform(
             get("/api/v1/users/me")
-                .header("Authorization", "Bearer " + jwtService.generateToken(user)))
+                .header("Authorization", "Bearer " + accessToken(user)))
         .andExpect(status().isOk());
   }
 
@@ -92,7 +94,7 @@ class JwtAuthenticationIntegrationIT {
   void rejectsAValidJwtForADisabledUser() throws Exception {
     String email = "jwt-disabled@nss.test";
     User user = persistUser(email, AccountType.USER, false);
-    String token = jwtService.generateToken(user);
+    String token = jwtService.generateToken(user, "disabled-test-session");
 
     mockMvc
         .perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + token))
@@ -103,7 +105,7 @@ class JwtAuthenticationIntegrationIT {
   void doesNotReuseAnOldTokenWhenTheEmailIsAssignedToANewUser() throws Exception {
     String email = "reused-email@nss.test";
     User previousUser = persistUser(email, AccountType.USER, true);
-    String token = jwtService.generateToken(previousUser);
+    String token = accessToken(previousUser);
 
     users.delete(previousUser);
     users.flush();
@@ -113,6 +115,11 @@ class JwtAuthenticationIntegrationIT {
     mockMvc
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isUnauthorized());
+  }
+
+  private String accessToken(User user) {
+    refreshSessions.issue(user, true);
+    return jwtService.generateToken(user, refreshSessions.currentGeneration(user.getId()));
   }
 
   private User persistUser(String email, AccountType accountType, boolean active) {

@@ -10,7 +10,7 @@ import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.entity.AnalyticsResult;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.service.EpidemiologyService;
-import com.example.nss.shared.service.GrantScopeAuthorization;
+import com.example.nss.analytics.security.HumanAnalyticsAuthorization;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +22,7 @@ import org.springframework.security.core.Authentication;
 class EpidemiologyControllerTest {
   @Mock EpidemiologyService service;
   @Mock AnalyticsMapper mapper;
-  @Mock GrantScopeAuthorization grantScope;
+  @Mock HumanAnalyticsAuthorization grantScope;
 
   @Test
   void sanitizesFormulaLikeCellsInCsvExport() {

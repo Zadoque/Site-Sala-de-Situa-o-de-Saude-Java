@@ -2,7 +2,7 @@ package com.example.nss.user.service;
 
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
-import com.example.nss.user.security.EmailNormalizer;
+import com.example.nss.shared.security.EmailNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

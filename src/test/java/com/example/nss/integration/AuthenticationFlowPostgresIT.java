@@ -10,6 +10,7 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.RefreshSessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,7 @@ class AuthenticationFlowPostgresIT {
   @Autowired UserRepository users;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired JwtService jwtService;
+  @Autowired RefreshSessionService refreshSessions;
   @Autowired RedisConnectionFactory redisConnectionFactory;
 
   @MockitoBean com.example.nss.shared.service.MailService mail;
@@ -68,7 +70,7 @@ class AuthenticationFlowPostgresIT {
     persistUser("versioned@nss.test", "Versioned", AccountType.USER, true, "Password123!");
     User user = users.findByEmailIgnoreCase("versioned@nss.test").orElseThrow();
     Long issuedAccountVersion = user.getAccountVersion();
-    String oldToken = jwtService.generateToken(user);
+    String oldToken = accessToken(user);
     user.setAtivo(false);
     user = users.saveAndFlush(user);
     user.setAtivo(true);
@@ -83,7 +85,7 @@ class AuthenticationFlowPostgresIT {
     mockMvc
         .perform(
             get("/api/v1/users/me")
-                .header("Authorization", "Bearer " + jwtService.generateToken(fresh)))
+                .header("Authorization", "Bearer " + accessToken(fresh)))
         .andExpect(status().isOk());
   }
 
@@ -162,7 +164,7 @@ class AuthenticationFlowPostgresIT {
     expiredUser.setId(999L);
     expiredUser.setAccountVersion(0L);
     expiredUser.setEmail("expired@nss.test");
-    String expired = new JwtService(JWT_SECRET, -1).generateToken(expiredUser);
+    String expired = new JwtService(JWT_SECRET, -1).generateToken(expiredUser, "expired-test-session");
 
     mockMvc
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
@@ -188,6 +190,11 @@ class AuthenticationFlowPostgresIT {
             result.getResponse().getContentAsString(), "$.accessToken");
     assertNotNull(token);
     return token;
+  }
+
+  private String accessToken(User user) {
+    refreshSessions.issue(user, true);
+    return jwtService.generateToken(user, refreshSessions.currentGeneration(user.getId()));
   }
 
   private User persistUser(

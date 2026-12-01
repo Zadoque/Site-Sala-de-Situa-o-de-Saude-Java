@@ -22,7 +22,7 @@ class JwtServiceTest {
   void acceptsAnEnabledUserBoundToTheToken() {
     User entity = entity(42L);
     UserDetails details = details("user@nss.test", false);
-    String token = jwt.generateToken(entity);
+    String token = jwt.generateToken(entity, "generation-1");
 
     assertEquals(42L, jwt.extractUserId(token));
     assertTrue(jwt.isTokenValid(token, entity.getId(), details.isEnabled()));
@@ -33,12 +33,12 @@ class JwtServiceTest {
     User entity = entity(42L);
     UserDetails disabled = details("user@nss.test", true);
 
-    assertFalse(jwt.isTokenValid(jwt.generateToken(entity), entity.getId(), disabled.isEnabled()));
+    assertFalse(jwt.isTokenValid(jwt.generateToken(entity, "generation-1"), entity.getId(), disabled.isEnabled()));
   }
 
   @Test
   void doesNotUseTheEmailAsTheJwtIdentity() {
-    String token = jwt.generateToken(entity(42L));
+    String token = jwt.generateToken(entity(42L), "generation-1");
 
     assertEquals(42L, jwt.extractUserId(token));
   }
@@ -51,27 +51,28 @@ class JwtServiceTest {
   @Test
   void validatesStepUpProofOnlyForItsUser() {
     User user = entity(42L);
-    String proof = jwt.generateStepUpProof(user);
+    String proof = jwt.generateStepUpProof(user, "generation-1");
 
-    assertTrue(jwt.isStepUpProofValid(proof, user));
+    assertTrue(jwt.isStepUpProofValid(proof, user, "generation-1"));
     User other = entity(43L);
-    assertFalse(jwt.isStepUpProofValid(proof, other));
+    assertFalse(jwt.isStepUpProofValid(proof, other, "generation-1"));
   }
 
   @Test
   void rejectsStepUpProofAfterEitherAccountOrAuthorizationVersionChanges() {
     User user = entity(42L);
     user.setAuthorizationVersion(4L);
-    String proof = jwt.generateStepUpProof(user);
+    String proof = jwt.generateStepUpProof(user, "generation-1");
 
     User accountChanged = entity(42L);
     accountChanged.setAuthorizationVersion(4L);
     accountChanged.setAccountVersion(1L);
-    assertFalse(jwt.isStepUpProofValid(proof, accountChanged));
+    assertFalse(jwt.isStepUpProofValid(proof, accountChanged, "generation-1"));
 
     User authorizationChanged = entity(42L);
     authorizationChanged.setAuthorizationVersion(5L);
-    assertFalse(jwt.isStepUpProofValid(proof, authorizationChanged));
+    assertFalse(jwt.isStepUpProofValid(proof, authorizationChanged, "generation-1"));
+    assertFalse(jwt.isStepUpProofValid(proof, user, "generation-2"));
   }
 
   @Test
@@ -80,7 +81,7 @@ class JwtServiceTest {
     entity.setAccountVersion(3L);
     entity.setAuthorizationVersion(9L);
 
-    String token = jwt.generateToken(entity);
+    String token = jwt.generateToken(entity, "generation-1");
     assertEquals(9L, VersionedUserDetails.revision(entity));
     assertTrue(jwt.hasAccountRevision(token, 9L));
     assertFalse(jwt.hasAccountRevision(token, 3L));
@@ -94,7 +95,7 @@ class JwtServiceTest {
 
     assertEquals(
         "generation-1", jwt.extractSessionGeneration(jwt.generateToken(entity, "generation-1")));
-    assertNull(jwt.extractSessionGeneration(jwt.generateToken(entity)));
+    assertThrows(IllegalArgumentException.class, () -> jwt.generateToken(entity, null));
   }
 
   @Test

@@ -17,7 +17,8 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.UserPageView;
 import com.example.nss.user.security.CustomUserDetailsService;
-import com.example.nss.user.security.JwtService;
+import com.example.nss.shared.security.authentication.AccessTokenVerifier;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AdminUserService;
 import com.example.nss.user.service.UserService;
 import java.util.List;
@@ -38,8 +39,9 @@ class AdminUserControllerWebMvcTest {
 
   @MockitoBean AdminUserService service;
   @MockitoBean UserService userService;
-  @MockitoBean JwtService jwtService;
+  @MockitoBean StepUpProofService stepUpProofs;
   @MockitoBean CustomUserDetailsService userDetailsService;
+  @MockitoBean AccessTokenVerifier accessTokenVerifier;
   @MockitoBean UserMapper userMapper;
 
   @Test

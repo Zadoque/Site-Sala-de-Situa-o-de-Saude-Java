@@ -1,4 +1,4 @@
-package com.example.nss.user.service;
+package com.example.nss.shared.security.token;
 
 import java.security.SecureRandom;
 import org.springframework.stereotype.Component;

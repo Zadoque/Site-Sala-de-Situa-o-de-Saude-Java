@@ -4,8 +4,8 @@ import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.GrantChangeRequest;
 import com.example.nss.user.dto.request.RoleChangeRequest;
 import com.example.nss.user.dto.response.UserSummaryResponse;
-import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.user.service.IdentityAuthorizationService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 public class IdentityAuthorizationController {
   private final IdentityAuthorizationService service;
   private final UserService users;
-  private final com.example.nss.user.security.JwtService jwt;
+  private final StepUpProofService stepUpProofs;
   private final UserMapper mapper;
 
   @PostMapping("/roles")
@@ -49,7 +49,7 @@ public class IdentityAuthorizationController {
       @RequestParam(defaultValue = "revogação administrativa") String reason,
       Authentication authentication) {
     var actor = users.entityByEmail(authentication.getName());
-    if (!jwt.isStepUpProofValid(proof, actor)) throw new StepUpRequiredException();
+    stepUpProofs.requireValid(proof, actor);
     return mapper.toUserSummaryResponse(
         service.revokeRole(userId, actor.getId(), role, reason, key));
   }
@@ -87,6 +87,6 @@ public class IdentityAuthorizationController {
 
   private void verifyStepUp(String proof, Authentication authentication) {
     var actor = users.entityByEmail(authentication.getName());
-    if (!jwt.isStepUpProofValid(proof, actor)) throw new StepUpRequiredException();
+    stepUpProofs.requireValid(proof, actor);
   }
 }

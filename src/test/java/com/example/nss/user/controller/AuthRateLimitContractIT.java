@@ -85,8 +85,8 @@ class AuthRateLimitContractIT {
             new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities()));
     when(userService.entityById(71L)).thenReturn(user);
     when(refreshSessions.issue(user)).thenReturn("refresh-token");
-    when(refreshSessions.currentGeneration(71L)).thenReturn(null);
-    when(jwtService.generateToken(user)).thenReturn("access-token");
+    when(refreshSessions.currentGeneration(71L)).thenReturn("test-session-generation");
+    when(jwtService.generateToken(user, "test-session-generation")).thenReturn("access-token");
     when(userMapper.toResponse(user))
         .thenReturn(new UserResponse(71L, "Teste", user.getEmail(), true));
 

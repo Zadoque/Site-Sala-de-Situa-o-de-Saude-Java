@@ -2,7 +2,7 @@ package com.example.nss.audit.repository;
 
 import java.time.OffsetDateTime;
 
-public record AuditEventProjection(
+public record AuditEventRow(
     long id,
     String eventCode,
     String result,

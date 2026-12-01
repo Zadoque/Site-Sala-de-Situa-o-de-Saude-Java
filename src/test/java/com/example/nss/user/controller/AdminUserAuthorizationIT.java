@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.nss.user.entity.UserPageView;
 import com.example.nss.user.security.CustomUserDetailsService;
-import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AdminUserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,7 @@ class AdminUserAuthorizationIT {
   @Autowired MockMvc mockMvc;
 
   @MockitoBean AdminUserService service;
-  @MockitoBean JwtService jwtService;
+  @MockitoBean StepUpProofService stepUpProofs;
   @MockitoBean CustomUserDetailsService userDetailsService;
 
   @Test

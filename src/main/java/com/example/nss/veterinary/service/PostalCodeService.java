@@ -1,6 +1,6 @@
 package com.example.nss.veterinary.service;
 
-import com.example.nss.user.service.AuthRateLimiter;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.veterinary.dto.mapper.PostalCodeMapper;
 import com.example.nss.veterinary.dto.response.PostalCodeResponse;
 import com.example.nss.veterinary.repository.PostalCodeRepository;

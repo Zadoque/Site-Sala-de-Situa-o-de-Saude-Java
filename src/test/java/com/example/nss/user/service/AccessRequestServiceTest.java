@@ -1,5 +1,6 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;

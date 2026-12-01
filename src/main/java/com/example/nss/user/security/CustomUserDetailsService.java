@@ -1,5 +1,8 @@
 package com.example.nss.user.security;
 
+import com.example.nss.shared.security.EmailNormalizer;
+import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
+import com.example.nss.shared.security.authentication.AuthenticatedUserProvider;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import java.util.List;
@@ -11,7 +14,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class CustomUserDetailsService implements UserDetailsService {
+public class CustomUserDetailsService implements UserDetailsService, AuthenticatedUserProvider {
 
   private final UserRepository userRepository;
 
@@ -24,6 +27,11 @@ public class CustomUserDetailsService implements UserDetailsService {
             .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
 
     return toUserDetails(user);
+  }
+
+  @Override
+  public AuthenticatedPrincipal loadById(long id) throws UsernameNotFoundException {
+    return (AuthenticatedPrincipal) loadUserById(id);
   }
 
   public UserDetails loadUserById(Long id) throws UsernameNotFoundException {

@@ -7,9 +7,8 @@ import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.entity.AccountInvitationCommand;
-import com.example.nss.user.exception.StepUpRequiredException;
-import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.AdminUserService;
+import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -26,7 +25,7 @@ public class AdminUserController {
   private final AdminUserService service;
   private final UserMapper mapper;
   private final UserService users;
-  private final JwtService jwt;
+  private final StepUpProofService stepUpProofs;
 
   @GetMapping
   public UserPageResponse search(
@@ -61,8 +60,7 @@ public class AdminUserController {
       @PathVariable Long id,
       @RequestHeader("X-Step-Up-Proof") String stepUpProof,
       Authentication authentication) {
-    if (!jwt.isStepUpProofValid(stepUpProof, users.entityByEmail(authentication.getName())))
-      throw new StepUpRequiredException();
+    stepUpProofs.requireValid(stepUpProof, users.entityByEmail(authentication.getName()));
     service.resetPassword(id);
   }
 

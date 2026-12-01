@@ -1,6 +1,7 @@
-package com.example.nss.user.security;
+package com.example.nss.shared.config;
 
-import com.example.nss.shared.security.RequestIdFilter;
+import com.example.nss.shared.security.filter.JwtAuthenticationFilter;
+import com.example.nss.shared.security.filter.RequestIdFilter;
 import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,6 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -55,6 +57,21 @@ public class SecurityConfig {
     repository.setCookieCustomizer(
         cookie -> cookie.secure(secureCookie).sameSite("Strict").path("/"));
     return repository;
+  }
+
+  @Bean
+  FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterServletRegistration(
+      JwtAuthenticationFilter filter) {
+    FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
+  @Bean
+  FilterRegistrationBean<RequestIdFilter> requestIdServletRegistration(RequestIdFilter filter) {
+    FilterRegistrationBean<RequestIdFilter> registration = new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
   }
 
   @Bean

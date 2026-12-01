@@ -1,4 +1,4 @@
-package com.example.nss.user.service;
+package com.example.nss.shared.security.token;
 
 @FunctionalInterface
 public interface TokenGenerator {

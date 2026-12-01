@@ -6,14 +6,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.cms.exception.CmsVersionConflictException;
+import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
+import com.example.nss.institutional.exception.InstitutionalContentNotFoundException;
 import com.example.nss.institutional.repository.AboutRevisionRow;
 import com.example.nss.institutional.repository.InstitutionalAboutRepository;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -40,10 +40,10 @@ class AboutServiceTest {
 
     var error =
         assertThrows(
-            ResponseStatusException.class,
+            InstitutionalContentNotFoundException.class,
             () -> service(repository, mock(CacheEpochService.class)).published());
 
-    assertEquals(404, error.getStatusCode().value());
+    assertEquals("página Sobre não publicada", error.getMessage());
   }
 
   @Test
@@ -74,7 +74,7 @@ class AboutServiceTest {
     when(repository.latestRevision()).thenReturn(4);
 
     assertThrows(
-        CmsVersionConflictException.class,
+        InstitutionalVersionConflictException.class,
         () ->
             service(repository, mock(CacheEpochService.class))
                 .publish(

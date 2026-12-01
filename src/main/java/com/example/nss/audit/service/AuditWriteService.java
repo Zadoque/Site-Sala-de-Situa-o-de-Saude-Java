@@ -1,8 +1,9 @@
 package com.example.nss.audit.service;
 
 import com.example.nss.audit.repository.AuditRepository;
-import com.example.nss.shared.security.RequestIdFilter;
-import com.example.nss.user.repository.UserRepository;
+import com.example.nss.audit.api.AuditEventRecorder;
+import com.example.nss.shared.security.AuthorizationDeniedRecorder;
+import com.example.nss.shared.security.filter.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -16,11 +17,11 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 @RequiredArgsConstructor
-public class AuditWriteService {
+public class AuditWriteService implements AuthorizationDeniedRecorder, AuditEventRecorder {
   private final AuditRepository repository;
-  private final UserRepository users;
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Override
   public void recordDenied(long actor, String event, UUID resourceId, String reason) {
     HttpServletRequest request = currentRequest();
     Object rawRequestId = request == null ? null : request.getAttribute(RequestIdFilter.ATTRIBUTE);
@@ -39,18 +40,15 @@ public class AuditWriteService {
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void recordAuthorizationDenied(String principal, String reason) {
-    Long actor =
-        principal == null
-            ? null
-            : users.findByEmailIgnoreCase(principal).map(user -> user.getId()).orElse(null);
+  @Override
+  public void recordAuthorizationDenied(Long actorId, String reason) {
     HttpServletRequest request = currentRequest();
     Object rawRequestId = request == null ? null : request.getAttribute(RequestIdFilter.ATTRIBUTE);
     UUID requestId = parseUuid(rawRequestId);
     String requestIdValue = rawRequestId == null ? null : rawRequestId.toString();
     String origin = request == null ? null : request.getHeader("Origin");
     repository.recordAuthorizationDenied(
-        actor,
+        actorId,
         effectiveRoleSnapshot(),
         request == null ? null : request.getRequestURI(),
         requestId,
@@ -60,6 +58,7 @@ public class AuditWriteService {
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Override
   public void recordCmsSuccess(
       long actor,
       String event,

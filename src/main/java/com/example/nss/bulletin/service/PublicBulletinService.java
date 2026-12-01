@@ -1,5 +1,6 @@
 package com.example.nss.bulletin.service;
 
+import com.example.nss.bulletin.api.PublicBulletinQuery;
 import com.example.nss.bulletin.dto.mapper.PublicBulletinMapper;
 import com.example.nss.bulletin.dto.response.PublicBulletinPageResponse;
 import com.example.nss.bulletin.dto.response.PublicBulletinResponse;
@@ -19,10 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
-public class PublicBulletinService {
+public class PublicBulletinService implements PublicBulletinQuery {
   private final PublicBulletinRepository repository;
   private final PublicBulletinMapper mapper;
 
+  @Override
   public PublicBulletinPageResponse page(int page, int size) {
     if (page < 0 || size < 1 || size > 20)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page/size inválidos");

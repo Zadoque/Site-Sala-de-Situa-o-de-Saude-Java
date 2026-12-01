@@ -1,6 +1,7 @@
 package com.example.nss.audit.controller;
 
 import com.example.nss.audit.dto.response.AuditEventPageResponse;
+import com.example.nss.audit.dto.request.AuditEventsRequest;
 import com.example.nss.audit.service.AuditQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +24,6 @@ public class AuditController {
       Authentication auth) {
     boolean chief =
         auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CHEFE_GERAL"));
-    return service.page(actorId, action, page, size, auth.getName(), chief);
+    return service.page(new AuditEventsRequest(actorId, action, page, size), auth.getName(), chief);
   }
 }

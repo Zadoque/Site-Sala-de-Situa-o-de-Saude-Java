@@ -1,12 +1,14 @@
 package com.example.nss.user.security;
 
+import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
 import com.example.nss.user.entity.User;
 import java.util.LinkedHashSet;
 import java.util.List;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 /** Includes the account revision already loaded with the user's authorities. */
-public final class VersionedUserDetails extends org.springframework.security.core.userdetails.User {
+public final class VersionedUserDetails extends org.springframework.security.core.userdetails.User
+    implements AuthenticatedPrincipal {
   private static final long serialVersionUID = 1L;
   private final long revisionValue;
   private final long accountVersionValue;

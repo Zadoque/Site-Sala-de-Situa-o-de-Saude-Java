@@ -6,7 +6,7 @@ import com.example.nss.user.dto.response.AcceptedResponse;
 import com.example.nss.user.entity.AccessRequestCommand;
 import com.example.nss.user.entity.AccessRequestTracking;
 import com.example.nss.user.service.AccessRequestService;
-import com.example.nss.user.service.AuthRateLimiter;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

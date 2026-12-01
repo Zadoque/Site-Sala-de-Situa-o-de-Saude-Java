@@ -8,7 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.audit.service.AuditWriteService;
+import com.example.nss.audit.api.AuditEventRecorder;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.exception.CmsVersionConflictException;
@@ -27,7 +27,7 @@ class CmsPostServiceTest {
   private final CmsPostRepository repository = mock(CmsPostRepository.class);
   private final PostMapper mapper = mock(PostMapper.class);
   private final CacheEpochService cacheEpochs = mock(CacheEpochService.class);
-  private final AuditWriteService auditWriter = mock(AuditWriteService.class);
+  private final AuditEventRecorder auditWriter = mock(AuditEventRecorder.class);
   private final CmsPostService service =
       new CmsPostService(repository, mapper, cacheEpochs, auditWriter);
   private final ObjectMapper json = new ObjectMapper();

@@ -1,4 +1,4 @@
-package com.example.nss.user.security;
+package com.example.nss.shared.security;
 
 import java.util.Locale;
 

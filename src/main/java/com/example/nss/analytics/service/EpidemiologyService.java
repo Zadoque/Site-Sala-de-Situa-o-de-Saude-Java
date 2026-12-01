@@ -5,7 +5,7 @@ import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.EpidemiologyFilter;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.entity.MetadataResult;
-import com.example.nss.analytics.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
 import com.example.nss.analytics.repository.EpidemiologyTotals;

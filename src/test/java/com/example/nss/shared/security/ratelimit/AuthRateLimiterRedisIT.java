@@ -1,10 +1,10 @@
-package com.example.nss.user.service;
+package com.example.nss.shared.security.ratelimit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.example.nss.shared.config.DedicatedRedis;
-import com.example.nss.user.exception.RateLimitExceededException;
+import com.example.nss.shared.exception.RateLimitExceededException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;

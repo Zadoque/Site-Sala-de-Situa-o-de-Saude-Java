@@ -1,4 +1,4 @@
-package com.example.nss.user.security;
+package com.example.nss.shared.security;
 
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
