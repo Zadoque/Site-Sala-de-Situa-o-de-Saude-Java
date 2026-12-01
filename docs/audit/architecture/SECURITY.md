@@ -1,0 +1,21 @@
+# Política de segurança e decisões
+
+## Estado observado
+
+A configuração global e os filtros de servlet/Spring Security estão em `shared/config` e `shared/security/filter`. O filtro depende de contratos compartilhados de verificação de token e carregamento de principal; a implementação JWT e o provedor de identidade permanecem em `user`. `HumanAnalyticsAuthorization` e `AnimalAnalyticsAuthorization` ficam nas features que definem seus escopos. `AuthRateLimiter`, o contrato/implementação de geração de tokens e os helpers genéricos de endereço/email estão em `shared.security`; handlers locais convertem exceções próprias sem acoplar exceções de domínio a HTTP; a regra ArchUnit nova ainda detecta services com dependências HTTP/Servlet (G-010), cuja correção está pendente.
+
+## Decisões de auditoria
+
+- Configuração de `SecurityFilterChain`, CORS, CSRF, headers e resposta 401/403 pertence a `shared/config`.
+- Provedor de identidade que consulta `UserRepository`, entidade `User` e seu mapper permanecem em `user`. Contratos compartilhados não podem importar implementações de `user`.
+- RBAC (papéis), concessões diretas por usuário, ABAC (atributos), ReBAC (vínculos) e escopo territorial devem ser descritos separadamente; não se presume que toda decisão use os três modelos.
+- PostgreSQL é autoridade para identidade/grants/vínculos; Redis armazena estado de sessão, mas indisponibilidade deve falhar fechado em decisões que dependem dele.
+- Nenhuma regra nova ou hierarquia será inventada. Matriz de acesso será conciliada com RFC v1.5/v1.7 e casos existentes antes de refatorar.
+
+## Hipóteses direcionadas
+
+`S-001` e `S-002` em `FINDINGS.csv` registram as vulnerabilidades confirmadas. A correção exige `tokenType=access` e geração ativa para bearer; a prova `step-up` é rejeitada como bearer e vinculada à sessão que a emitiu. Logout/rotação invalida a prova, e falha do Redis fecha a autorização. Testes unitários e fluxos de integração dirigidos passaram; repetir regressão dos contratos após concluir a refatoração arquitetural.
+
+## Cadeia alvo
+
+HTTP → Servlet container → Spring Security filter chain → autenticação JWT e validação de conta/sessão → SecurityContext → autorização geral → DispatcherServlet/controller → autorização contextual no limite do caso de uso → service → repository/PostgreSQL.
