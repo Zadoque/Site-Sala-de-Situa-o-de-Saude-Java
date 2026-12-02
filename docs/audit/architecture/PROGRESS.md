@@ -303,3 +303,19 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 | M7 | 1 reconciliação final | não medido | 20m | depende dos gates | reconciliar ledger/diff e publicação atômica: **20m** |
 
 - Total: 380m conservador e 266m otimizado ante ~288m disponíveis (22m de reserva hipotética). Continuar a verificar a hipótese M4 sem retirar gates ou critérios.
+
+### Checkpoint CP-016 — controles de entrada e rate limiting (2026-12-02)
+
+- Hora: 02:11 BRT; cerca de 286m até o limite original. `AuthRateLimiter`, `ClientAddress`, `EmailNormalizer` e `RequestIdFilter` foram revisados juntos pelas fronteiras HTTP/abuso; Graphify guiou os callers e `rg` confirmou os usos atuais.
+- O rate limiter aplica bucket IP/global, limite por conta onde existe identificador e limite postal; as chaves usam HMAC, os scripts Redis são atômicos por chave e indisponibilidade Redis falha fechado. Configuração valida limites positivos e timeout antes da conexão. IP provém de `RemoteAddr` do servlet com `forward-headers-strategy: native` (a confiança final depende do proxy/container); request ID só aceita allowlist ASCII de até 128 caracteres, e email é canonicalizado por trim/lowercase `Locale.ROOT`.
+- Sem defeito objetivo novo. `AuthRateLimiterRedisIT` passou previamente 2/2; `RequestIdFilterTest` está dentro do grupo de 15 testes registrado em VALIDATION.md. Esses testes não foram repetidos. `EmailNormalizerTest` foi inspecionado como código, sem executar verificação nova.
+- Fila M4: 87 profundas + 127 agrupáveis. O grupo representa quatro arquivos profundos concluídos; revisão estática levou cerca de 2m e não substitui execução de gates.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Tempo projetado | Gargalo | Estratégia alternativa e tempo após otimização |
+|---|---|---|---:|---|---|
+| M4 | 87 profundas + 127 agrupáveis | grupo de quatro arquivos em ~2m, sem testes novos; taxa ainda não generalizável | 215m | semântica heterogênea dos fluxos restantes | Graphify/`rg` para agrupar callers e ler por risco; usar evidência anterior sem retestá-la: **102m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | exceções/falsos positivos | regras por package/type: **30m** |
+| M6 | 5 grupos de gates | Verify 3m54 agregado; PIT final não medido | 100m | PIT e suíte integral | serializar builds e reutilizar recursos: **110m** |
+| M7 | 1 reconciliação final e publicação | não medido | 20m | depende de todos os gates | ledger/diff determinísticos e publicação atômica: **20m** |
+
+- Total: 375m conservador e 262m otimizado, ante ~286m disponíveis (24m de reserva projetada). A meta continua sob a hipótese M4; nenhum gate/critério foi removido.
