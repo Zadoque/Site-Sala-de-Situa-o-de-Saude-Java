@@ -1,0 +1,154 @@
+package com.example.nss.integration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+
+@SpringBootTest
+@AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
+@Import(OpenApiGenerationIT.ContractMetadata.class)
+class OpenApiGenerationIT {
+  private static final Path CONTRACT =
+      Path.of("documentation/contracts/openapi-nss-v1.7-backend.yaml");
+  private static final Path GENERATED = Path.of("target/generated-openapi/openapi-nss-v1.7.json");
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private ObjectMapper objectMapper;
+
+  @Test
+  void generatesRuntimeContractAndPreservesDocumentedRoutesAndMethods() throws Exception {
+    String json =
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                    "/v3/api-docs"))
+            .andExpect(MockMvcResultMatchers.status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    JsonNode generated = objectMapper.readTree(json);
+    Map<String, Object> baselineDocument =
+        new Yaml(loaderOptions()).load(Files.readString(CONTRACT));
+    JsonNode baseline = objectMapper.valueToTree(baselineDocument);
+
+    Files.createDirectories(GENERATED.getParent());
+    objectMapper.writerWithDefaultPrettyPrinter().writeValue(GENERATED.toFile(), generated);
+
+    assertFalse(generated.path("paths").isEmpty());
+    assertEquals("3.1.0", generated.path("openapi").asText());
+    assertEquals(
+        "NSS/UENF — API contratual consolidada", generated.path("info").path("title").asText());
+    assertEquals("1.7.0", generated.path("info").path("version").asText());
+    assertEquals(operations(baseline.path("paths")), operations(generated.path("paths")));
+    assertEquals("1.7.0", baseline.path("info").path("version").asText());
+    assertSchema(baseline, generated, "MunicipalUpload", "MunicipalUploadResponse");
+    assertSchema(baseline, generated, "AccessRequestPage", "AccessRequestPageResponse");
+    assertEquals(
+        baseline.path("components").path("securitySchemes").properties().stream()
+            .map(Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet()),
+        generated.path("components").path("securitySchemes").properties().stream()
+            .map(Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet()));
+  }
+
+  private Set<String> operations(JsonNode paths) {
+    Set<String> result = new HashSet<>();
+    paths
+        .properties()
+        .forEach(
+            path ->
+                path.getValue()
+                    .properties()
+                    .forEach(
+                        operation -> {
+                          try {
+                            HttpMethod.valueOf(operation.getKey().toUpperCase());
+                            result.add(operation.getKey().toLowerCase() + " " + path.getKey());
+                          } catch (IllegalArgumentException ignored) {
+                            // OpenAPI path-item metadata such as parameters is not an operation.
+                          }
+                        }));
+    return result;
+  }
+
+  private LoaderOptions loaderOptions() {
+    LoaderOptions options = new LoaderOptions();
+    options.setMaxAliasesForCollections(500);
+    return options;
+  }
+
+  private void assertSchema(
+      JsonNode baseline, JsonNode generated, String baselineName, String generatedName) {
+    JsonNode expected = baseline.path("components").path("schemas").path(baselineName);
+    JsonNode actual = generated.path("components").path("schemas").path(generatedName);
+    assertEquals(
+        expected.path("properties").properties().stream()
+            .map(Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet()),
+        actual.path("properties").properties().stream()
+            .map(Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet()),
+        baselineName + " property set");
+    assertEquals(
+        expected
+            .path("required")
+            .valueStream()
+            .map(JsonNode::asText)
+            .collect(java.util.stream.Collectors.toSet()),
+        actual
+            .path("required")
+            .valueStream()
+            .map(JsonNode::asText)
+            .collect(java.util.stream.Collectors.toSet()),
+        baselineName + " required fields");
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class ContractMetadata {
+    @Bean
+    OpenAPI openApiMetadata() {
+      return new OpenAPI()
+          .info(new Info().title("NSS/UENF — API contratual consolidada").version("1.7.0"))
+          .components(
+              new Components()
+                  .addSecuritySchemes(
+                      "BearerJWT",
+                      new SecurityScheme()
+                          .type(SecurityScheme.Type.HTTP)
+                          .scheme("bearer")
+                          .bearerFormat("JWT"))
+                  .addSecuritySchemes(
+                      "RefreshCookie",
+                      new SecurityScheme()
+                          .type(SecurityScheme.Type.APIKEY)
+                          .in(SecurityScheme.In.COOKIE)
+                          .name("nss_refresh")));
+    }
+  }
+}
