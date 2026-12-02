@@ -92,13 +92,14 @@ public class BulletinAdminRepository {
         issue);
   }
 
-  public void publish(UUID issue, UUID revision, long actor, long version) {
+  public void publish(UUID issue, UUID revision, long actor, long version, String reason) {
     jdbc.update(
         "UPDATE bulletins.revisions SET state='SUPERSEDED' WHERE issue_id=? AND state='PUBLISHED'",
         issue);
     jdbc.update(
-        "UPDATE bulletins.revisions SET state='PUBLISHED',approved_by=?,approved_at=now() WHERE id=? AND state='PENDING_REVIEW'",
+        "UPDATE bulletins.revisions SET state='PUBLISHED',approved_by=?,approved_at=now(),reason=? WHERE id=? AND state='PENDING_REVIEW'",
         actor,
+        reason,
         revision);
     jdbc.update(
         "UPDATE bulletins.issues SET current_published_revision_id=?,version=version+1,updated_at=now() WHERE id=? AND version=?",
@@ -107,10 +108,11 @@ public class BulletinAdminRepository {
         version);
   }
 
-  public void reject(UUID issue, UUID revision, long actor, long version) {
+  public void reject(UUID issue, UUID revision, long actor, long version, String reason) {
     jdbc.update(
-        "UPDATE bulletins.revisions SET state='REJECTED',approved_by=?,approved_at=now() WHERE id=? AND state='PENDING_REVIEW'",
+        "UPDATE bulletins.revisions SET state='REJECTED',approved_by=?,approved_at=now(),reason=? WHERE id=? AND state='PENDING_REVIEW'",
         actor,
+        reason,
         revision);
     jdbc.update(
         "UPDATE bulletins.issues SET version=version+1,updated_at=now() WHERE id=? AND version=?",
@@ -122,6 +124,47 @@ public class BulletinAdminRepository {
     return jdbc.update(
         "UPDATE bulletins.revisions SET state='UNPUBLISHED' WHERE issue_id=? AND state='PUBLISHED'",
         issue);
+  }
+
+  public void recordUnpublished(long actor, UUID issue, long version, String reason) {
+    jdbc.update(
+        "INSERT INTO audit.user_activity_events(actor_user_id,event_code,result,resource_type,resource_id,metadata) VALUES (?,'BULLETIN_UNPUBLISHED','SUCCESS','BULLETIN',?,jsonb_build_object('reason',?::text,'version',?::bigint))",
+        actor,
+        issue.toString(),
+        reason,
+        version);
+  }
+
+  public boolean insertIdempotency(long actor, String route, UUID key, String requestHash) {
+    return jdbc.update(
+            "INSERT INTO operational.idempotency_records(principal_key,route_key,idempotency_key,request_sha256,status,expires_at) VALUES (?,?,?,?, 'PROCESSING',now()+interval '24 hours') ON CONFLICT DO NOTHING",
+            Long.toString(actor),
+            route,
+            key,
+            requestHash)
+        == 1;
+  }
+
+  public String completedIdempotencyResponse(
+      long actor, String route, UUID key, String requestHash) {
+    return jdbc.query(
+        "SELECT response_body::text FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=? AND request_sha256=? AND status='COMPLETED'",
+        rs -> rs.next() ? rs.getString(1) : null,
+        Long.toString(actor),
+        route,
+        key,
+        requestHash);
+  }
+
+  public void completeIdempotency(long actor, String route, UUID key, String response) {
+    if (jdbc.update(
+            "UPDATE operational.idempotency_records SET status='COMPLETED',http_status=200,response_body=?::jsonb,resource_ref=?,completed_at=now() WHERE principal_key=? AND route_key=? AND idempotency_key=? AND status='PROCESSING'",
+            response,
+            key.toString(),
+            Long.toString(actor),
+            route,
+            key)
+        != 1) throw new IllegalStateException("registro de idempotência não foi concluído");
   }
 
   public void clearPublishedRevision(UUID issue, long version) {

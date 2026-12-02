@@ -36,8 +36,11 @@ class BulletinAdminServiceTest {
         AccessDeniedException.class,
         () ->
             new BulletinAdminService(
-                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
-                .decision(UUID.randomUUID(), "APPROVE", 1L));
+                    repository,
+                    mock(CacheEpochService.class),
+                    new PublicBulletinMapper(),
+                    new com.fasterxml.jackson.databind.ObjectMapper())
+                .decision(UUID.randomUUID(), "APPROVE", null, 1L, UUID.randomUUID().toString()));
     org.mockito.Mockito.verify(repository).userId("agent@example.com");
   }
 
@@ -52,7 +55,10 @@ class BulletinAdminServiceTest {
         AccessDeniedException.class,
         () ->
             new BulletinAdminService(
-                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
+                    repository,
+                    mock(CacheEpochService.class),
+                    new PublicBulletinMapper(),
+                    new com.fasterxml.jackson.databind.ObjectMapper())
                 .page(null, null, 0, 20));
     org.mockito.Mockito.verifyNoInteractions(repository);
   }
@@ -68,8 +74,11 @@ class BulletinAdminServiceTest {
         AccessDeniedException.class,
         () ->
             new BulletinAdminService(
-                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
-                .decision(UUID.randomUUID(), "APPROVE", 0));
+                    repository,
+                    mock(CacheEpochService.class),
+                    new PublicBulletinMapper(),
+                    new com.fasterxml.jackson.databind.ObjectMapper())
+                .decision(UUID.randomUUID(), "APPROVE", null, 0, UUID.randomUUID().toString()));
     org.mockito.Mockito.verifyNoInteractions(repository);
   }
 
@@ -85,8 +94,11 @@ class BulletinAdminServiceTest {
         AccessDeniedException.class,
         () ->
             new BulletinAdminService(
-                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
-                .unpublish(UUID.randomUUID(), 1L));
+                    repository,
+                    mock(CacheEpochService.class),
+                    new PublicBulletinMapper(),
+                    new com.fasterxml.jackson.databind.ObjectMapper())
+                .unpublish(UUID.randomUUID(), 1L, "reason", UUID.randomUUID().toString()));
     org.mockito.Mockito.verifyNoInteractions(repository);
   }
 }
