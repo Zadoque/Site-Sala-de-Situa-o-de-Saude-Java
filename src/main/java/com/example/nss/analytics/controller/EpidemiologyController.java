@@ -67,7 +67,7 @@ public class EpidemiologyController {
   @PreAuthorize(
       "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public MetadataResponse metadata() {
-    return service.metadataResponse();
+    return service.metadata();
   }
 
   @GetMapping("/epidemiology/export")

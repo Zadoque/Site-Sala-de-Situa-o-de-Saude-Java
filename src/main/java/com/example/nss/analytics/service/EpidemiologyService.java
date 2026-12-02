@@ -6,9 +6,9 @@ import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.DiseaseListResponse;
 import com.example.nss.analytics.dto.response.MetadataResponse;
+import com.example.nss.analytics.dto.response.MunicipalityOnlyScopeResponse;
 import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
-import com.example.nss.analytics.entity.MetadataResult;
 import com.example.nss.shared.csv.CsvCellEncoder;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
@@ -284,7 +284,7 @@ public class EpidemiologyService {
   }
 
   @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
-  public MetadataResult metadata() {
+  public MetadataResponse metadata() {
     List<MetadataCatalogRow> catalogRows = repository.metadataCatalog();
     if (catalogRows.isEmpty()) {
       throw new MetadataCatalogUnavailableException(
@@ -311,7 +311,7 @@ public class EpidemiologyService {
                     LinkedHashMap::new));
     List<String> supportedSexes = new ArrayList<>(EpidemiologyFilterRequest.SEXES);
     supportedSexes.add("ALL");
-    return new MetadataResult(
+    return new MetadataResponse(
         new ArrayList<>(orderedByYear.keySet()),
         orderedByYear.entrySet().stream()
             .collect(
@@ -325,14 +325,9 @@ public class EpidemiologyService {
         supportedSexes,
         catalogRows.stream()
             .filter(MetadataCatalogRow::municipalityOnly)
-            .map(row -> new MetadataResult.MunicipalityOnlyScope(row.disease(), row.year()))
+            .map(row -> new MunicipalityOnlyScopeResponse(row.disease(), row.year()))
             .toList(),
         repository.publicationFingerprint());
-  }
-
-  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
-  public MetadataResponse metadataResponse() {
-    return mapper.toResponse(metadata());
   }
 
   private AnalyticsResponse buildResult(
