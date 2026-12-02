@@ -73,10 +73,14 @@ public class BulletinAdminService {
       throw new AccessDeniedException("sem delegação vigente para aprovar boletim");
     UUID revision = repository.latestRevision(id);
     if ("APPROVE".equals(normalized)) {
-      repository.publish(id, revision, actor, expectedVersion, effectiveReason);
+      if (!repository.publish(id, revision, actor, expectedVersion, effectiveReason))
+        throw new ServiceFailure(
+            ServiceFailure.Kind.STATE_CONFLICT, "revisão pendente inexistente");
       cacheEpochs.bump("bulletins");
     } else {
-      repository.reject(id, revision, actor, expectedVersion, effectiveReason);
+      if (!repository.reject(id, revision, actor, expectedVersion, effectiveReason))
+        throw new ServiceFailure(
+            ServiceFailure.Kind.STATE_CONFLICT, "revisão pendente inexistente");
     }
     PublicBulletinResponse response = current(id);
     repository.completeIdempotency(actor, route, key, writeResponse(response));

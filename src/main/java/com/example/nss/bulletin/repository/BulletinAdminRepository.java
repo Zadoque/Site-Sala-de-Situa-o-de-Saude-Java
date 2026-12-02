@@ -92,32 +92,39 @@ public class BulletinAdminRepository {
         issue);
   }
 
-  public void publish(UUID issue, UUID revision, long actor, long version, String reason) {
+  public boolean publish(UUID issue, UUID revision, long actor, long version, String reason) {
+    if (jdbc.update(
+            "UPDATE bulletins.revisions SET state='PUBLISHED',approved_by=?,approved_at=now(),reason=? WHERE id=? AND state='PENDING_REVIEW'",
+            actor,
+            reason,
+            revision)
+        != 1) return false;
     jdbc.update(
-        "UPDATE bulletins.revisions SET state='SUPERSEDED' WHERE issue_id=? AND state='PUBLISHED'",
-        issue);
-    jdbc.update(
-        "UPDATE bulletins.revisions SET state='PUBLISHED',approved_by=?,approved_at=now(),reason=? WHERE id=? AND state='PENDING_REVIEW'",
-        actor,
-        reason,
-        revision);
-    jdbc.update(
-        "UPDATE bulletins.issues SET current_published_revision_id=?,version=version+1,updated_at=now() WHERE id=? AND version=?",
-        revision,
+        "UPDATE bulletins.revisions SET state='SUPERSEDED' WHERE issue_id=? AND state='PUBLISHED' AND id<>?",
         issue,
-        version);
+        revision);
+    if (jdbc.update(
+            "UPDATE bulletins.issues SET current_published_revision_id=?,version=version+1,updated_at=now() WHERE id=? AND version=?",
+            revision,
+            issue,
+            version)
+        != 1) throw new IllegalStateException("versão do boletim alterada durante publicação");
+    return true;
   }
 
-  public void reject(UUID issue, UUID revision, long actor, long version, String reason) {
-    jdbc.update(
-        "UPDATE bulletins.revisions SET state='REJECTED',approved_by=?,approved_at=now(),reason=? WHERE id=? AND state='PENDING_REVIEW'",
-        actor,
-        reason,
-        revision);
-    jdbc.update(
-        "UPDATE bulletins.issues SET version=version+1,updated_at=now() WHERE id=? AND version=?",
-        issue,
-        version);
+  public boolean reject(UUID issue, UUID revision, long actor, long version, String reason) {
+    if (jdbc.update(
+            "UPDATE bulletins.revisions SET state='REJECTED',approved_by=?,approved_at=now(),reason=? WHERE id=? AND state='PENDING_REVIEW'",
+            actor,
+            reason,
+            revision)
+        != 1) return false;
+    if (jdbc.update(
+            "UPDATE bulletins.issues SET version=version+1,updated_at=now() WHERE id=? AND version=?",
+            issue,
+            version)
+        != 1) throw new IllegalStateException("versão do boletim alterada durante rejeição");
+    return true;
   }
 
   public int unpublish(UUID issue) {

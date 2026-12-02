@@ -2,6 +2,7 @@ package com.example.nss.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +14,7 @@ import com.example.nss.bulletin.repository.BulletinAdminRepository;
 import com.example.nss.bulletin.repository.BulletinCheckpointRepository;
 import com.example.nss.bulletin.service.BulletinAdminService;
 import com.example.nss.bulletin.service.PublicationCheckpointWorker;
+import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
@@ -627,6 +629,68 @@ class BulletinPublicationPostgresIT {
             "SELECT count(*) FROM audit.user_activity_events WHERE event_code='BULLETIN_UNPUBLISHED' AND resource_id=?",
             Integer.class,
             unpublishIssue.toString()));
+  }
+
+  @Test
+  void approvalAndRejectionWithoutPendingRevisionLeaveBulletinAndEpochUnchanged() {
+    User chief = persistChief("no-pending-bulletin@nss.test", "No pending chief");
+    UUID approveIssue = UUID.randomUUID();
+    UUID rejectIssue = UUID.randomUUID();
+    UUID approveRevision = UUID.randomUUID();
+    UUID rejectRevision = UUID.randomUUID();
+    String approveKey = UUID.randomUUID().toString();
+    String rejectKey = UUID.randomUUID().toString();
+    jdbc.update(
+        "INSERT INTO bulletins.issues(id,disease_code,scope_type,scope_code,competence,source_dataset,version) VALUES (?, 'DENG', 'BRAZIL', 'BR', '2026-10', 'GOLD_HUMAN', 3), (?, 'DENG', 'BRAZIL', 'BR', '2026-11', 'GOLD_HUMAN', 4)",
+        approveIssue,
+        rejectIssue);
+    jdbc.update(
+        "INSERT INTO bulletins.revisions(id,issue_id,revision_number,source_fingerprint,snapshot_json,state) VALUES (?, ?, 1, repeat('a',64), '{\"total\":1}', 'REJECTED'), (?, ?, 1, repeat('b',64), '{\"total\":1}', 'SUPERSEDED')",
+        approveRevision,
+        approveIssue,
+        rejectRevision,
+        rejectIssue);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken(chief.getEmail(), "n/a", "ROLE_CHEFE_GERAL"));
+    try {
+      assertThrows(
+          ServiceFailure.class,
+          () -> bulletinAdmin.decision(approveIssue, "APPROVE", null, 3, approveKey));
+      assertThrows(
+          ServiceFailure.class,
+          () -> bulletinAdmin.decision(rejectIssue, "REJECT", null, 4, rejectKey));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
+    assertEquals(
+        3L,
+        jdbc.queryForObject(
+            "SELECT version FROM bulletins.issues WHERE id=?", Long.class, approveIssue));
+    assertEquals(
+        4L,
+        jdbc.queryForObject(
+            "SELECT version FROM bulletins.issues WHERE id=?", Long.class, rejectIssue));
+    assertEquals(
+        "REJECTED",
+        jdbc.queryForObject(
+            "SELECT state FROM bulletins.revisions WHERE id=?", String.class, approveRevision));
+    assertEquals(
+        "SUPERSEDED",
+        jdbc.queryForObject(
+            "SELECT state FROM bulletins.revisions WHERE id=?", String.class, rejectRevision));
+    assertNull(
+        jdbc.queryForObject(
+            "SELECT current_published_revision_id FROM bulletins.issues WHERE id=?",
+            UUID.class,
+            approveIssue));
+    assertEquals(
+        0L,
+        jdbc.queryForObject(
+            "SELECT epoch FROM operational.cache_epochs WHERE namespace='bulletins'", Long.class));
+    assertEquals(
+        0,
+        jdbc.queryForObject("SELECT count(*) FROM operational.idempotency_records", Integer.class));
   }
 
   @Test
