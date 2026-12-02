@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       JWT_SECRET: Y2ktb25seS1qd3Qtc2VjcmV0LXdpdGgtc3VmZmljaWVudC1sZW5ndGg=
+      NSS_OUTBOX_PAYLOAD_SECRET: test-outbox-secret-for-tests
+      NSS_RUN_REAL_REDIS_TESTS: "true"
       SPRING_DATA_REDIS_URL: redis://localhost:6379
     services:
       redis:
