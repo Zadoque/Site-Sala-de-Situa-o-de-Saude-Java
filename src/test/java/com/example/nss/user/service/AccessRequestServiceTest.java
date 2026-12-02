@@ -18,6 +18,8 @@ import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.user.repository.AccessRequestRepository;
+import com.example.nss.user.repository.AccessRequestRepository.VerificationRecipient;
+import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -166,6 +168,116 @@ class AccessRequestServiceTest {
         new com.fasterxml.jackson.databind.ObjectMapper()
             .readTree("{\"values\":{" + payload.getValue() + "}}");
     assertEquals(reason, json.path("values").path("reason").asText());
+  }
+
+  @Test
+  void pendingRejectsInvalidBoundsBeforeRepositoryAccessAndMapsValidPage() {
+    var service = service();
+    for (int[] bounds : new int[][] {{-1, 1}, {0, 0}, {0, 21}}) {
+      assertThrows(IllegalArgumentException.class, () -> service.pending(bounds[0], bounds[1]));
+    }
+    org.mockito.Mockito.verifyNoInteractions(repository);
+
+    when(repository.countPending()).thenReturn(0L);
+    when(repository.findPending(0, 20)).thenReturn(java.util.List.of());
+    var page = service.pending(0, 20);
+    assertEquals(0L, page.totalElements());
+    assertEquals(0, page.totalPages());
+  }
+
+  @Test
+  void submissionEnforcesBothRetryPoliciesBeforePersisting() {
+    var service = service();
+    when(repository.rejectionRetrySeconds("rejected@example.test")).thenReturn(120L);
+    assertThrows(
+        RateLimitExceededException.class,
+        () -> service.submit(request("rejected@example.test")));
+    when(repository.rejectionRetrySeconds("frequent@example.test")).thenReturn(null);
+    when(repository.recentVerifiedRequestCount("frequent@example.test")).thenReturn(3L);
+    assertThrows(
+        RateLimitExceededException.class,
+        () -> service.submit(request("frequent@example.test")));
+
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .saveSubmission(any(), anyString(), anyString(), anyString(), anyString(), anyString(), any(), anyString(), any(), anyString(), anyString());
+  }
+
+  @Test
+  void trackingRejectsUnknownProtocolAndSecret() {
+    when(repository.findTracking(anyString(), eq("NSS-123456789012"))).thenReturn(Optional.empty());
+    assertThrows(
+        AccessRequestTrackingNotFoundException.class,
+        () -> service().tracking(" NSS-123456789012 ", "secret"));
+  }
+
+  @Test
+  void successfulVerificationConsumesTokenAndQueuesReview() {
+    UUID requestId = UUID.randomUUID();
+    when(repository.lockVerificationSubject(anyString())).thenReturn(Optional.of(requestId.toString()));
+    when(repository.markVerified(requestId)).thenReturn(1);
+    when(repository.verificationRecipient(requestId))
+        .thenReturn(new VerificationRecipient("applicant@nss.test", "NSS-123456789012"));
+
+    service().verify("valid-token");
+
+    org.mockito.Mockito.verify(repository).consumeVerificationToken(anyString());
+    org.mockito.Mockito.verify(repository)
+        .enqueueReview(requestId, "applicant@nss.test", "NSS-123456789012");
+  }
+
+  @Test
+  void alreadyVerifiedRequestDoesNotConsumeTokenOrQueueReviewAgain() {
+    UUID requestId = UUID.randomUUID();
+    when(repository.lockVerificationSubject(anyString())).thenReturn(Optional.of(requestId.toString()));
+    when(repository.markVerified(requestId)).thenReturn(0);
+
+    assertThrows(AccessVerificationExpiredException.class, () -> service().verify("replayed-token"));
+
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).consumeVerificationToken(anyString());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).verificationRecipient(requestId);
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).enqueueReview(any(), anyString(), anyString());
+  }
+
+  @Test
+  void unauthorizedExplicitAndRequestedRolesAreRejectedBeforeDecisionSideEffects() {
+    for (boolean explicit : new boolean[] {true, false}) {
+      UUID requestId = UUID.randomUUID();
+      SecurityContextHolder.getContext()
+          .setAuthentication(
+              new TestingAuthenticationToken(
+                  "reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+      User actor = new User();
+      actor.setId(1L);
+      when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
+      when(identityAuthorization.normalizeRole("ROLE_ADMIN" )).thenReturn("ROLE_ADMIN");
+      doThrow(new AccessDeniedException("role mutation denied"))
+          .when(identityAuthorization)
+          .authorizeRoleMutation(1L, "ROLE_ADMIN");
+      if (!explicit) when(repository.desiredRoles(requestId)).thenReturn(java.util.List.of("ROLE_ADMIN"));
+
+      var roles = explicit ? java.util.List.of("ROLE_ADMIN") : null;
+      assertThrows(
+          AccessDeniedException.class,
+          () ->
+              service()
+                  .decide(
+                      requestId,
+                      new AccessDecisionRequest("APPROVE", "reason", roles),
+                      UUID.randomUUID().toString(),
+                      "proof"));
+
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findRecipient(requestId);
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).claimDecision(anyString(), anyString(), any(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).updateDecision(any(), anyString(), anyString(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).assignRole(any(), anyString(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).enqueueDecision(any(), anyString(), anyString(), anyString());
+      org.mockito.Mockito.clearInvocations(repository, users, identityAuthorization);
+    }
+  }
+
+  private AccessRequestRequest request(String email) {
+    return new AccessRequestRequest(
+        "Test User", email, "Justificativa suficientemente longa", "USUARIO_COMUM", true, true);
   }
 
   private AccessRequestService service() {
