@@ -33,3 +33,10 @@
 - Follow-up after moving `TerritoryCatalog` to `analytics/repository`: `TerritoryCatalogTest`, `EpidemiologyServiceTest`, `EpidemiologyRepositoryTest`, and `LayeredArchitectureTest` **53 passed**; repository annotation and package rule pass without a new abstraction.
 - Inventory verifier: **290 unique rows / 286 production files**, including 4 removed baseline files documented. `git diff --check` passed after normalizing INVENTORY.csv line endings.
 - Not run: full Maven Verify, PIT, JaCoCo gate, Redis-backed IT suite, or final Graphify; these remain later gates.
+
+
+### Metadata response and G-009 Redis follow-up (2026-12-01)
+
+- `./mvnw -B -DskipITs -Dtest=EpidemiologyServiceTest,EpidemiologyControllerTest,AnalyticsMapperTest,MetadataResponseTest,LayeredArchitectureTest test`: **50 passed**. Includes JSON shape/defaults for `MetadataResponse`, service-level fingerprint/scope assertions and ArchUnit.
+- `./mvnw -B -Dit.test=AuthRateLimiterRedisIT test-compile failsafe:integration-test failsafe:verify`: **2 passed** with temporary Redis 8.10.3 launched using `nix-shell -p redis`; the same command without Redis previously errored at connection setup (`localhost:6379`), not an assertion/code failure. Redis process and generated `dump.rdb` were removed after the run.
+- Checked-in OpenAPI endpoint still references its existing `PublicationMetadata` component; runtime controller return type remains `MetadataResponse`. No generated OpenAPI diff was run.
