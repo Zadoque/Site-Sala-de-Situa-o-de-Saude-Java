@@ -11,6 +11,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -21,7 +22,8 @@ public class AuditQueryService {
   private final AuditAuthorization authorization;
 
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
-  public AuditEventPageResponse page(AuditEventsRequest request, Authentication authentication) {
+  public AuditEventPageResponse page(AuditEventsRequest request) {
+    Authentication authentication = authenticated();
     authorization.requireAuditRole(authentication);
     long actor = repository.userId(authentication.getName());
     long target = authorization.targetActor(authentication, actor, request.actorId());
@@ -29,10 +31,16 @@ public class AuditQueryService {
   }
 
   @PreAuthorize("isAuthenticated()")
-  public AuditEventPageResponse page(MyActivityRequest request, Authentication authentication) {
-    authorization.requireAuthenticated(authentication);
+  public AuditEventPageResponse page(MyActivityRequest request) {
+    Authentication authentication = authenticated();
     long actor = repository.userId(authentication.getName());
     return page(actor, request.action(), request.page(), request.size());
+  }
+
+  private Authentication authenticated() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    authorization.requireAuthenticated(authentication);
+    return authentication;
   }
 
   private AuditEventPageResponse page(long target, String action, int page, int size) {

@@ -2,6 +2,7 @@ package com.example.nss.audit.security;
 
 import java.util.Set;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
@@ -10,13 +11,17 @@ public class AuditAuthorization {
   private static final Set<String> AUDIT_ROLES = Set.of("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
 
   public void requireAuditRole(Authentication authentication) {
-    if (authentication == null || !authentication.isAuthenticated() || !hasAuditRole(authentication)) {
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || !hasAuditRole(authentication)) {
       throw new AccessDeniedException("Acesso à auditoria negado");
     }
   }
 
   public void requireAuthenticated(Authentication authentication) {
-    if (authentication == null || !authentication.isAuthenticated()) {
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken) {
       throw new AccessDeniedException("Acesso à atividade negado");
     }
   }

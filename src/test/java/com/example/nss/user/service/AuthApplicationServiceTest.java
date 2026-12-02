@@ -51,17 +51,39 @@ class AuthApplicationServiceTest {
   }
 
   @Test
+  void derivesDisplayedPermissionsFromTheSameAuthorityPolicyUsedByLogin() {
+    var authorities =
+        java.util.List.of(
+            new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"),
+            new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                "ROLE_REPRESENTANTE_MUNICIPAL"),
+            new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                "PERM_veterinary.notification.read"));
+
+    assertEquals(
+        java.util.List.of(
+            "USER_MANAGEMENT",
+            "MUNICIPAL_UPLOAD",
+            "map.human.view",
+            "map.animal.view",
+            "veterinary.notification.read"),
+        service.permissions(authorities));
+  }
+
+  @Test
   void loginNormalizesEmailChecksVersionsAndIssuesSession() {
     User user = user(1L, 2L);
     VersionedUserDetails details =
-        new VersionedUserDetails(user, java.util.List.of("CHEFE_GERAL"), java.util.List.of("map.human.view"));
+        new VersionedUserDetails(
+            user, java.util.List.of("CHEFE_GERAL"), java.util.List.of("map.human.view"));
     when(authentication.getPrincipal()).thenReturn(details);
     when(authenticationManager.authenticate(any())).thenReturn(authentication);
     when(users.entityById(7L)).thenReturn(user);
     when(refreshSessions.issue(user)).thenReturn("refresh-token");
     when(refreshSessions.currentGeneration(7L)).thenReturn("generation-1");
     when(jwtService.generateToken(user, "generation-1")).thenReturn("access-token");
-    when(userMapper.toResponse(user)).thenReturn(new UserResponse(7L, "Ana", "ana@example.com", true));
+    when(userMapper.toResponse(user))
+        .thenReturn(new UserResponse(7L, "Ana", "ana@example.com", true));
 
     var result = service.login(new LoginRequest("  Ana@Example.COM ", "secret"));
 
@@ -135,7 +157,8 @@ class AuthApplicationServiceTest {
     when(userDetailsService.loadUserById(7L)).thenReturn(details);
     when(refreshSessions.currentGeneration(7L)).thenReturn("generation-2");
     when(jwtService.generateToken(user, "generation-2")).thenReturn("new-access-token");
-    when(userMapper.toResponse(user)).thenReturn(new UserResponse(7L, "Ana", "ana@example.com", true));
+    when(userMapper.toResponse(user))
+        .thenReturn(new UserResponse(7L, "Ana", "ana@example.com", true));
 
     var result = service.refresh("old-token");
 
@@ -152,8 +175,7 @@ class AuthApplicationServiceTest {
     when(jwtService.generateStepUpProof(user, "generation-1")).thenReturn("step-up-proof");
 
     assertEquals("step-up-proof", service.stepUp("ana@example.com", "current-password").proof());
-    verify(authenticationManager)
-        .authenticate(any(UsernamePasswordAuthenticationToken.class));
+    verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
 
     service.logout("refresh-token");
     verify(refreshSessions).revoke("refresh-token");

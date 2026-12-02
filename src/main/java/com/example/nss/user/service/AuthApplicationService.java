@@ -16,6 +16,7 @@ import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.security.JwtService;
 import com.example.nss.user.security.VersionedUserDetails;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -24,10 +25,13 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-/** Orchestrates authentication use cases; HTTP cookie and response handling stays in the controller. */
+/**
+ * Orchestrates authentication use cases; HTTP cookie and response handling stays in the controller.
+ */
 @Service
 @RequiredArgsConstructor
 public class AuthApplicationService {
@@ -116,35 +120,28 @@ public class AuthApplicationService {
             accessToken,
             accessExpiration / 1000,
             userMapper.toResponse(user),
-            permissions(details));
+            permissions(details.getAuthorities()));
     return new AuthenticatedSession(response, refreshToken);
   }
 
-  private List<String> permissions(UserDetails details) {
+  public List<String> permissions(Collection<? extends GrantedAuthority> authorities) {
     var permissions = new ArrayList<String>();
-    if (hasAuthority(details, "ROLE_ADMIN")) permissions.add("USER_MANAGEMENT");
-    if (hasAnyAuthority(details, "ROLE_ADMIN", "ROLE_REPRESENTANTE_MUNICIPAL"))
+    if (authorities.stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())))
+      permissions.add("USER_MANAGEMENT");
+    if (authorities.stream()
+        .map(a -> a.getAuthority())
+        .anyMatch(Set.of("ROLE_ADMIN", "ROLE_REPRESENTANTE_MUNICIPAL")::contains))
       permissions.add("MUNICIPAL_UPLOAD");
-    if (details.getAuthorities().stream().anyMatch(this::hasAutomaticMapAccess)) {
+    if (authorities.stream().anyMatch(this::hasAutomaticMapAccess)) {
       permissions.add("map.human.view");
       permissions.add("map.animal.view");
     }
-    details.getAuthorities().stream()
+    authorities.stream()
         .map(a -> a.getAuthority())
         .filter(a -> a.startsWith("PERM_"))
         .map(a -> a.substring("PERM_".length()))
         .forEach(permissions::add);
     return permissions;
-  }
-
-  private boolean hasAuthority(UserDetails details, String role) {
-    return details.getAuthorities().stream().anyMatch(a -> role.equals(a.getAuthority()));
-  }
-
-  private boolean hasAnyAuthority(UserDetails details, String... roles) {
-    return details.getAuthorities().stream()
-        .map(a -> a.getAuthority())
-        .anyMatch(Set.of(roles)::contains);
   }
 
   private boolean hasAutomaticMapAccess(
