@@ -40,3 +40,10 @@
 - `./mvnw -B -DskipITs -Dtest=EpidemiologyServiceTest,EpidemiologyControllerTest,AnalyticsMapperTest,MetadataResponseTest,LayeredArchitectureTest test`: **50 passed**. Includes JSON shape/defaults for `MetadataResponse`, service-level fingerprint/scope assertions and ArchUnit.
 - `./mvnw -B -Dit.test=AuthRateLimiterRedisIT test-compile failsafe:integration-test failsafe:verify`: **2 passed** with temporary Redis 8.10.3 launched using `nix-shell -p redis`; the same command without Redis previously errored at connection setup (`localhost:6379`), not an assertion/code failure. Redis process and generated `dump.rdb` were removed after the run.
 - Checked-in OpenAPI endpoint still references its existing `PublicationMetadata` component; runtime controller return type remains `MetadataResponse`. No generated OpenAPI diff was run.
+
+
+### Response DTO extraction and mapper boundary (2026-12-01)
+
+- `./mvnw -B -DskipITs -Dtest=EpidemiologyServiceTest,EpidemiologyControllerTest,AnalyticsMapperTest,AnalyticsResponseCacheTest,MetadataResponseTest,LayeredArchitectureTest test`: **56 passed**. This includes cache legacy JSON, output mapping, coverage values, unmapped neighborhood display name, and the ArchUnit guard against repository dependencies/nested response DTOs.
+- `SPRING_DATA_REDIS_URL=redis://localhost:6379 NSS_RUN_REAL_REDIS_TESTS=true ./mvnw -B -Dit.test=AnalyticsResponseCacheRedisIT test-compile failsafe:integration-test failsafe:verify`: **1 passed**. The first invocation skipped because its opt-in `NSS_RUN_REAL_REDIS_TESTS=true` was omitted; rerun enabled the integration.
+- No Maven Verify, PIT, JaCoCo gate, or OpenAPI regeneration run in this lot.

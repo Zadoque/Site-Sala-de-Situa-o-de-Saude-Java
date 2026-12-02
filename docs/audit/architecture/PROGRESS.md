@@ -76,3 +76,14 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 - **Validação incremental:** 50 testes unitários direcionados passaram após a consolidação MetadataResult; `AuthRateLimiterRedisIT` passou 2/2. Inventário agora tem 291 registros, 286 arquivos de produção atuais, 265 baseline, 26 adições e 5 removidos documentados; verificador e `git diff --check` passaram.
 - **Tempo incremental estimado por relógio da sessão:** cerca de 0,3h incluindo Nix, validação, correção de compilação e atualização de evidências.
 - **Pendente:** continuar IND-004/009 e IND-005/006/007/011, restante da revisão semântica por risco e os gates finais JaCoCo/PIT/Graphify; não houve execução de Maven Verify, PIT ou geração do OpenAPI.
+
+
+### Complemento — mapeamento estrutural de analytics (2026-12-01)
+
+- `buildResult()` mantém no service a classificação de cobertura e a decisão/razão `municipalityOnly`; o `AnalyticsMapper` agora monta FilterResponse/CoverageResponse/AnalyticsResponse e timestamps usando apenas valores simples. Mapeamentos repetidos de itens territoriais e a apresentação de bairro CNES foram movidos ao mapper. O mapper não importa repository, entity de persistência nem executa decisão de domínio. O método trivial `toDiseaseListResponse` foi removido; o service cria esse wrapper final diretamente.
+- `FilterResponse`, `CoverageResponse` e `TerritoryItemResponse` agora são records de topo próprios. O overload de três argumentos de `CoverageResponse` foi removido conforme solicitado; ambos os fixtures que o usavam agora passam `null, null` explicitamente. Overload curto de FilterResponse permanece e os defaults de MetadataResponse também permanecem.
+- ArchUnit passou a proibir classes aninhadas em `dto/response`; RULES.md/AGENTS.md documentam a regra. O mapeamento que importava `TerritoryCatalog.Entry` foi ajustado após ArchUnit sinalizar a dependência proibida; o mapper recebe apenas seus campos.
+- Validação: 56 testes unitários direcionados passaram; `AnalyticsResponseCacheRedisIT` passou 1/1 com `NSS_RUN_REAL_REDIS_TESTS=true` e Redis local via Nix. Fixture legacy e round-trip Redis verificam JSON/campos; Redis key/revision não foram alterados. OpenAPI estático revisado e não alterado; geração de schema não executada.
+- Revisão por inventário: `AnimalMetadataResponse` segue resposta direta sem modelo interno duplicado; `MunicipalityOnlyScopeRow` segue projection de persistência e não foi confundida com DTO.
+- Tempo incremental observado: aproximadamente 0,2h.
+- Restam G-011 audit/grants e achados IND-004/005/006/007/011, restante da auditoria semântica por risco e gates finais JaCoCo/PIT/Graphify.
