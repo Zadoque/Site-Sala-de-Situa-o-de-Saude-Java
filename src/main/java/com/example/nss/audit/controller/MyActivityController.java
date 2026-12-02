@@ -24,6 +24,6 @@ public class MyActivityController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,
       Authentication auth) {
-    return service.page(new MyActivityRequest(action, page, size), auth.getName());
+    return service.page(new MyActivityRequest(action, page, size), auth);
   }
 }

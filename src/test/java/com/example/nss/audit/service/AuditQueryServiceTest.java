@@ -1,6 +1,8 @@
 package com.example.nss.audit.service;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -9,17 +11,22 @@ import com.example.nss.audit.dto.request.AuditEventsRequest;
 import com.example.nss.audit.dto.request.MyActivityRequest;
 import com.example.nss.audit.dto.response.AuditEventPageResponse;
 import com.example.nss.audit.repository.AuditRepository;
+import com.example.nss.audit.security.AuditAuthorization;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 @ExtendWith(MockitoExtension.class)
 class AuditQueryServiceTest {
   @Mock AuditRepository repository;
   @Mock AuditMapper mapper;
+  @Spy AuditAuthorization authorization = new AuditAuthorization();
   @InjectMocks AuditQueryService service;
 
   @Test
@@ -31,7 +38,8 @@ class AuditQueryServiceTest {
     when(repository.pageEvents(7L, "LOGIN", 10, 10)).thenReturn(List.of());
     when(mapper.toPage(List.of(), 1, 10, 0)).thenReturn(response);
 
-    assertSame(response, service.page(request, "person@nss.test"));
+    var authentication = new UsernamePasswordAuthenticationToken("person@nss.test", null, List.of());
+    assertSame(response, service.page(request, authentication));
 
     verify(repository).pageEvents(7L, "LOGIN", 10, 10);
   }
@@ -45,8 +53,23 @@ class AuditQueryServiceTest {
     when(repository.pageEvents(8L, null, 20, 0)).thenReturn(List.of());
     when(mapper.toPage(List.of(), 0, 20, 0)).thenReturn(response);
 
-    assertSame(response, service.page(request, "chief@nss.test", true));
+    var authentication =
+        new UsernamePasswordAuthenticationToken(
+            "chief@nss.test", null, List.of(() -> "ROLE_CHEFE_GERAL"));
+    assertSame(response, service.page(request, authentication));
 
     verify(repository).pageEvents(8L, null, 20, 0);
+  }
+
+  @Test
+  void adminCannotSelectAuditEventsFromAnotherActor() {
+    var request = new AuditEventsRequest(8L, null, 0, 20);
+    var authentication =
+        new UsernamePasswordAuthenticationToken("admin@nss.test", null, List.of(() -> "ROLE_ADMIN"));
+    when(repository.userId("admin@nss.test")).thenReturn(7L);
+
+    assertThrows(AccessDeniedException.class, () -> service.page(request, authentication));
+
+    verify(repository, never()).countEvents(8L, null);
   }
 }

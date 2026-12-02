@@ -22,8 +22,6 @@ public class AuditController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,
       Authentication auth) {
-    boolean chief =
-        auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CHEFE_GERAL"));
-    return service.page(new AuditEventsRequest(actorId, action, page, size), auth.getName(), chief);
+    return service.page(new AuditEventsRequest(actorId, action, page, size), auth);
   }
 }

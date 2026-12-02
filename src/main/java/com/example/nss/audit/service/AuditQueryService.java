@@ -6,8 +6,11 @@ import com.example.nss.audit.dto.request.MyActivityRequest;
 import com.example.nss.audit.dto.response.AuditEventPageResponse;
 import com.example.nss.audit.dto.response.AuditEventResponse;
 import com.example.nss.audit.repository.AuditRepository;
+import com.example.nss.audit.security.AuditAuthorization;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -15,22 +18,26 @@ import org.springframework.stereotype.Service;
 public class AuditQueryService {
   private final AuditRepository repository;
   private final AuditMapper mapper;
+  private final AuditAuthorization authorization;
 
-  public AuditEventPageResponse page(
-      AuditEventsRequest request, String principal, boolean chief) {
-    return page(request.actorId(), request.action(), request.page(), request.size(), principal, chief);
+  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
+  public AuditEventPageResponse page(AuditEventsRequest request, Authentication authentication) {
+    authorization.requireAuditRole(authentication);
+    long actor = repository.userId(authentication.getName());
+    long target = authorization.targetActor(authentication, actor, request.actorId());
+    return page(target, request.action(), request.page(), request.size());
   }
 
-  public AuditEventPageResponse page(MyActivityRequest request, String principal) {
-    return page(null, request.action(), request.page(), request.size(), principal, false);
+  @PreAuthorize("isAuthenticated()")
+  public AuditEventPageResponse page(MyActivityRequest request, Authentication authentication) {
+    authorization.requireAuthenticated(authentication);
+    long actor = repository.userId(authentication.getName());
+    return page(actor, request.action(), request.page(), request.size());
   }
 
-  private AuditEventPageResponse page(
-      Long requestedActor, String action, int page, int size, String principal, boolean chief) {
+  private AuditEventPageResponse page(long target, String action, int page, int size) {
     if (page < 0 || size < 1 || size > 20)
       throw new IllegalArgumentException("page/size inválidos");
-    long actor = repository.userId(principal);
-    long target = chief && requestedActor != null ? requestedActor : actor;
     String event = action == null || action.isBlank() ? null : action.trim();
     long total = repository.countEvents(target, event);
     List<AuditEventResponse> items =
