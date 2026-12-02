@@ -47,3 +47,9 @@
 - `./mvnw -B -DskipITs -Dtest=EpidemiologyServiceTest,EpidemiologyControllerTest,AnalyticsMapperTest,AnalyticsResponseCacheTest,MetadataResponseTest,LayeredArchitectureTest test`: **56 passed**. This includes cache legacy JSON, output mapping, coverage values, unmapped neighborhood display name, and the ArchUnit guard against repository dependencies/nested response DTOs.
 - `SPRING_DATA_REDIS_URL=redis://localhost:6379 NSS_RUN_REAL_REDIS_TESTS=true ./mvnw -B -Dit.test=AnalyticsResponseCacheRedisIT test-compile failsafe:integration-test failsafe:verify`: **1 passed**. The first invocation skipped because its opt-in `NSS_RUN_REAL_REDIS_TESTS=true` was omitted; rerun enabled the integration.
 - No Maven Verify, PIT, JaCoCo gate, or OpenAPI regeneration run in this lot.
+
+
+### Audit contextual authorization (2026-12-01)
+
+- `./mvnw -B -DskipITs -Dtest=AuditQueryServiceTest,AuditWriteServiceTest,LayeredArchitectureTest test`: **34 passed**. Includes explicit CHEFE_GERAL third-party access and ADMIN denial; role check occurs before user-id lookup and event query.
+- No integration with PostgreSQL for audit was rerun in this lot; service unit coverage verifies authorization branch and repository calls.

@@ -87,3 +87,11 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 - Revisão por inventário: `AnimalMetadataResponse` segue resposta direta sem modelo interno duplicado; `MunicipalityOnlyScopeRow` segue projection de persistência e não foi confundida com DTO.
 - Tempo incremental observado: aproximadamente 0,2h.
 - Restam G-011 audit/grants e achados IND-004/005/006/007/011, restante da auditoria semântica por risco e gates finais JaCoCo/PIT/Graphify.
+
+
+### G-011 — contexto de acesso à auditoria (2026-12-01)
+
+- `AuditController` deixou de interpretar `ROLE_CHEFE_GERAL` e passar booleano. `AuditQueryService` recebe a autenticação e aplica a decisão antes da consulta de eventos; `AuditAuthorization` permite acesso ao próprio ator para ADMIN/CHEFE_GERAL e somente CHEFE_GERAL seleciona outro ator. Role é validada antes de resolver o ID no repository; eventos não são lidos antes da decisão contextual. `MyActivity` também valida identidade autenticada na fronteira do caso de uso.
+- Classe nova justificada pela política contextual e reutilizada no caso de uso; nenhuma abstração de role genérica criada. `actorId` igual ao próprio usuário é permitido; acesso a outro actor por ADMIN é negado com 403. Contratos de request/response não alterados.
+- Validação: `AuditQueryServiceTest`, `AuditWriteServiceTest` e ArchUnit passaram (34/34); caso positivo de CHEFE_GERAL e negação de ADMIN para terceiro testados. Tempo incremental observado: cerca de 0,1h.
+- **Estado de G-011:** IND-002 e IND-009 implementados e validados; IND-004 (`assignGrant` e precedência/vínculos) continua pendente.
