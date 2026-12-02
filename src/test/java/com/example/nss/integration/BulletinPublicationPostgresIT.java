@@ -26,6 +26,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -238,12 +240,16 @@ class BulletinPublicationPostgresIT {
       throws InterruptedException {
     start.await();
     try {
-      bulletinAdmin.decision(issue, "APPROVE", 0, email);
+      SecurityContextHolder.getContext()
+          .setAuthentication(new TestingAuthenticationToken(email, "n/a", "ROLE_CHEFE_GERAL"));
+      bulletinAdmin.decision(issue, "APPROVE", 0);
       return true;
     } catch (com.example.nss.shared.exception.ServiceFailure conflict) {
       assertEquals(
           com.example.nss.shared.exception.ServiceFailure.Kind.STATE_CONFLICT, conflict.kind());
       return false;
+    } finally {
+      SecurityContextHolder.clearContext();
     }
   }
 

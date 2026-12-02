@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +37,8 @@ public class BulletinAdminService {
   }
 
   @Transactional
-  public PublicBulletinResponse decision(
-      UUID id, String decision, long expectedVersion, String principal) {
-    Long actor = repository.userId(principal);
+  public PublicBulletinResponse decision(UUID id, String decision, long expectedVersion) {
+    Long actor = repository.userId(authenticated().getName());
     try {
       repository.lockIssue(id, expectedVersion);
     } catch (org.springframework.dao.EmptyResultDataAccessException exception) {
@@ -59,7 +62,10 @@ public class BulletinAdminService {
   }
 
   @Transactional
-  public PublicBulletinResponse unpublish(UUID id, long expectedVersion, String principal) {
+  public PublicBulletinResponse unpublish(UUID id, long expectedVersion) {
+    if (authenticated().getAuthorities().stream()
+        .noneMatch(authority -> "ROLE_CHEFE_GERAL".equals(authority.getAuthority())))
+      throw new AccessDeniedException("Somente Chefe Geral pode retirar boletins publicados");
     repository.lockIssue(id, expectedVersion);
     int changed = repository.unpublish(id);
     if (changed != 1) throw new IllegalStateException("boletim não publicado");
@@ -70,5 +76,14 @@ public class BulletinAdminService {
 
   private PublicBulletinResponse current(UUID id) {
     return mapper.toResponse(repository.current(id));
+  }
+
+  private Authentication authenticated() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken)
+      throw new AccessDeniedException("Usuário autenticado obrigatório");
+    return authentication;
   }
 }

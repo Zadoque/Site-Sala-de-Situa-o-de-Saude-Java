@@ -9,7 +9,6 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("denyAll()")
@@ -33,17 +32,15 @@ public class BulletinAdminController {
   @PreAuthorize("hasAnyRole('CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public PublicBulletinResponse decision(
       @PathVariable UUID id,
-      @Valid @RequestBody BulletinDecisionRequest input,
-      Authentication auth) {
-    return service.decision(id, input.decision(), input.expectedVersion(), auth.getName());
+      @Valid @RequestBody BulletinDecisionRequest input) {
+    return service.decision(id, input.decision(), input.expectedVersion());
   }
 
   @PostMapping("/{id}/unpublish")
   @PreAuthorize("hasRole('CHEFE_GERAL')")
   public PublicBulletinResponse unpublish(
       @PathVariable UUID id,
-      @Valid @RequestBody BulletinUnpublishRequest input,
-      Authentication auth) {
-    return service.unpublish(id, input.expectedVersion(), auth.getName());
+      @Valid @RequestBody BulletinUnpublishRequest input) {
+    return service.unpublish(id, input.expectedVersion());
   }
 }

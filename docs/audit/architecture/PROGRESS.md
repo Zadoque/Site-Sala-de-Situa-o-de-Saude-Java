@@ -253,3 +253,20 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 | M7 | 1 reconciliação final, diff, commit e push | não medido | 20m | gates finais | ledger e publicação atômica: **20m** |
 
 - 400m conservador versus 280m otimizado; cerca de 302m disponíveis, margem otimizada projetada ~22m. A estimativa M4 segue hipótese, sem produtividade de auditoria homogênea observada. Nenhum gate foi removido.
+
+### Checkpoint CP-013 — grupo Bulletin e atualização de projeção (2026-12-02)
+
+- Hora: 02:02 BRT; restam aproximadamente 295m até o limite global original de 06:57:09. A correção restrita S-003/IND-012 foi concluída dentro dos 40m de trabalho reservados no CP-008; o teste PostgreSQL final terminou às 02:00. Nenhum item de M3 foi reaberto.
+- No M4, revisão conjunta de `BulletinAdminController`/`BulletinAdminService` identificou dois limites de confiança: decisão aceitava email fornecido pelo chamador e retirada de publicação confiava apenas no controller. O caso de uso deriva o ator autenticado do `SecurityContext` e exige `ROLE_CHEFE_GERAL` antes de acessar o repository para unpublish. Rotas, DTOs, body e headers permanecem iguais. Graphify e `rg` confirmaram callers; revisão do fluxo e testes foi feita no código atual, não apenas no grafo.
+- Validação direcionada: `BulletinAdminServiceTest` 2/2 e `BulletinPublicationPostgresIT` 5/5 (7/7, Maven BUILD SUCCESS; 1m37s). A autorização direta negativa não toca o repository; o IT conserva o cenário concorrente de publicação.
+- A fila M4 passa de 97 profundas + 132 agrupáveis para 96 + 131 após este grupo. Uma janela de aproximadamente 7m desde CP-012 incluiu leitura/revisão, alterações e teste; não é taxa generalizável. Faixa anterior de 18–28h continua sem base em medições homogêneas e não orienta a projeção abaixo.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Tempo projetado | Gargalo | Estratégia alternativa e tempo após otimização |
+|---|---|---|---:|---|---|
+| M4 | 96 profundas + 131 agrupáveis por responsabilidade/dependência | um grupo de 2 arquivos de produção revisado em ~7m incluindo teste; amostra insuficiente para extrapolar | 235m | leitura contextual e achados emergentes em fluxos de autorização, persistência e concorrência | Graphify para localizar fronteiras, `rg`/Git para callers e diff; grupos por dependência e gates direcionados: **115m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | exceções legítimas e falsos positivos | regras por package/type, executar uma vez por lote: **30m** |
+| M6 | 5 grupos de gates (Verify/integrações, JaCoCo, PIT, contratos/OpenAPI/cache, Graphify final) | Verify 3m54 agregado; PIT final sem tempo medido | 100m | compilação/PIT e suíte integral desconhecidos | serializar builds, reutilizar caches e serviços, sem concorrer por `target`: **110m** |
+| M7 | 1 reconciliação final, diff, commit e push | 7 testes deste grupo em 1m37 de Maven; publicação não medida | 20m | dependência dos gates completos | reconciliação determinística do ledger e publicação atômica: **20m** |
+
+- Total restante: 395m na projeção conservadora e 275m otimizada, ante ~295m disponíveis (reserva teórica otimizada de 20m). A meta cabe apenas sob a hipótese M4; manter todos os gates/qualidade e explicitar qualquer pendência se a evidência não sustentar o prazo.
+- Commits/pushes já publicados durante esta retomada: `f0e9082` (S-003), `97bff15` (G-011/IND-012), `2b35e5b` (S-004), `29ac516` (IND-004). O grupo Bulletin e este checkpoint serão publicados atomicamente antes de prosseguir M4.

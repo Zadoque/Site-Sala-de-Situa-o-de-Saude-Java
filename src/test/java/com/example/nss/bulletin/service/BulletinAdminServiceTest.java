@@ -10,11 +10,22 @@ import com.example.nss.bulletin.repository.BulletinAdminRepository;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 class BulletinAdminServiceTest {
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
+
   @Test
   void agentWithoutActiveApprovalGrantCannotDecide() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("agent@example.com", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
     when(repository.userId("agent@example.com")).thenReturn(7L);
     when(repository.canApprove(eq(7L), org.mockito.ArgumentMatchers.any(UUID.class)))
@@ -25,6 +36,23 @@ class BulletinAdminServiceTest {
         () ->
             new BulletinAdminService(
                     repository, mock(CacheEpochService.class), new PublicBulletinMapper())
-                .decision(UUID.randomUUID(), "APPROVE", 1L, "agent@example.com"));
+                .decision(UUID.randomUUID(), "APPROVE", 1L));
+    org.mockito.Mockito.verify(repository).userId("agent@example.com");
+  }
+
+  @Test
+  void unpublishRejectsDirectServiceCallWithoutChiefRoleBeforeRepositoryAccess() {
+    BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("agent@example.com", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
+
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            new BulletinAdminService(
+                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
+                .unpublish(UUID.randomUUID(), 1L));
+    org.mockito.Mockito.verifyNoInteractions(repository);
   }
 }
