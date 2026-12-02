@@ -70,7 +70,7 @@ public class AccessRequestRepository {
                     ? null
                     : rs.getTimestamp("verified_at").toInstant()),
         size,
-        page * size);
+        (long) page * size);
   }
 
   public Optional<String> lockVerificationSubject(String tokenHash) {

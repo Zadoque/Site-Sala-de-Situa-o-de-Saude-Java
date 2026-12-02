@@ -49,7 +49,7 @@ public class AuditQueryService {
     String event = action == null || action.isBlank() ? null : action.trim();
     long total = repository.countEvents(target, event);
     List<AuditEventResponse> items =
-        repository.pageEvents(target, event, size, page * size).stream()
+        repository.pageEvents(target, event, size, (long) page * size).stream()
             .map(mapper::toResponse)
             .toList();
     return mapper.toPage(items, page, size, total);

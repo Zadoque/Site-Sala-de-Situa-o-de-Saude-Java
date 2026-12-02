@@ -128,11 +128,11 @@ public class MunicipalUploadRepository {
     Object[] args =
         broadScope
             ? (municipality == null
-                ? new Object[] {size, page * size}
-                : new Object[] {municipality, size, page * size})
+                ? new Object[] {size, (long) page * size}
+                : new Object[] {municipality, size, (long) page * size})
             : (municipality == null
-                ? new Object[] {actor, size, page * size}
-                : new Object[] {municipality, actor, size, page * size});
+                ? new Object[] {actor, size, (long) page * size}
+                : new Object[] {municipality, actor, size, (long) page * size});
     return jdbc.query(
         "SELECT u.id, u.municipality_ibge, u.disease_code, u.competence, u.sha256, u.status, u.supersedes_upload_id, u.effective_limit_bytes FROM municipal.uploads u WHERE 1=1"
             + filter

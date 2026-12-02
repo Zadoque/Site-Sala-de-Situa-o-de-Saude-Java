@@ -21,6 +21,6 @@ public class AuditMapper {
   public AuditEventPageResponse toPage(
       List<AuditEventResponse> items, int page, int size, long total) {
     int pages = (int) Math.ceil(total / (double) size);
-    return new AuditEventPageResponse(items, page, size, total, pages, page + 1 < pages);
+    return new AuditEventPageResponse(items, page, size, total, pages, (long) page + 1 < pages);
   }
 }

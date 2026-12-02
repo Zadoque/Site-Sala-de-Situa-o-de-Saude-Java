@@ -29,12 +29,12 @@ public class PublicPostService {
     long total = repository.count(normalized);
     int totalPages = (int) Math.ceil(total / (double) size);
     return new PublicPostPageResponse(
-        repository.page(normalized, size, page * size).stream().map(mapper::toResponse).toList(),
+        repository.page(normalized, size, (long) page * size).stream().map(mapper::toResponse).toList(),
         page,
         size,
         total,
         totalPages,
-        page + 1 < totalPages);
+        (long) page + 1 < totalPages);
   }
 
   public PublicPostResponse bySlug(String slug) {

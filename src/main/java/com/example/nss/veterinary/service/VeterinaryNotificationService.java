@@ -84,7 +84,7 @@ public class VeterinaryNotificationService {
     }
     long total = repository.count(clinicId, actor, broadScope);
     List<VetNotificationResponse> items =
-        repository.page(clinicId, actor, broadScope, size, page * size).stream()
+        repository.page(clinicId, actor, broadScope, size, (long) page * size).stream()
             .map(mapper::toResponse)
             .toList();
     return new VetNotificationPageResponse(items, page, size, total);

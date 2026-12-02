@@ -34,9 +34,12 @@ public class BulletinAdminService {
     String c = competence == null || competence.isBlank() ? null : competence.trim();
     long total = repository.count(d, c, actor);
     List<PublicBulletinResponse> items =
-        repository.page(d, c, size, page * size, actor).stream().map(mapper::toResponse).toList();
+        repository.page(d, c, size, (long) page * size, actor).stream()
+            .map(mapper::toResponse)
+            .toList();
     int pages = (int) Math.ceil(total / (double) size);
-    return new PublicBulletinPageResponse(items, page, size, total, pages, page + 1 < pages);
+    return new PublicBulletinPageResponse(
+        items, page, size, total, pages, (long) page + 1 < pages);
   }
 
   @Transactional

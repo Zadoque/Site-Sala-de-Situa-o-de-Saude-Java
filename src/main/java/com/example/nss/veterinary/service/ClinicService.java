@@ -67,7 +67,7 @@ public class ClinicService {
     boolean broad =
         hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     long total = repository.count(actor, broad);
-    List<ClinicView> items = repository.page(actor, broad, size, page * size);
+    List<ClinicView> items = repository.page(actor, broad, size, (long) page * size);
     return mapper.toPageResponse(new ClinicPage(items, page, size, total));
   }
 

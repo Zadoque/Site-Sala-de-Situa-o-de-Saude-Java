@@ -12,6 +12,6 @@ public class PublicSearchMapper {
     long total = posts.totalElements() + bulletins.totalElements();
     int pages = (int) Math.ceil(total / (double) size);
     return new PublicSearchResponse(
-        posts.items(), bulletins.items(), page, size, total, pages, page + 1 < pages);
+        posts.items(), bulletins.items(), page, size, total, pages, (long) page + 1 < pages);
   }
 }

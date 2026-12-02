@@ -49,7 +49,7 @@ public class ClinicRepository {
         actor);
   }
 
-  public List<ClinicView> page(long actor, boolean broad, int size, int offset) {
+  public List<ClinicView> page(long actor, boolean broad, int size, long offset) {
     return jdbc.query(
         "SELECT c.id, coalesce(c.public_name, c.legal_name) name, c.city_ibge, c.status, concat_ws(', ', c.street, c.street_number, c.neighborhood_text) address, c.version FROM veterinary.clinics c WHERE ? OR EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id=c.id AND m.user_id=? AND m.status='ACTIVE') ORDER BY c.created_at DESC LIMIT ? OFFSET ?",
         this::map,

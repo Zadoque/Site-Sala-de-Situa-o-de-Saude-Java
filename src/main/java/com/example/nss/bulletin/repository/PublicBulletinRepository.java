@@ -19,7 +19,7 @@ public class PublicBulletinRepository {
         Long.class);
   }
 
-  public List<PublicBulletinRow> page(int limit, int offset) {
+  public List<PublicBulletinRow> page(int limit, long offset) {
     return jdbc.query(
         "SELECT i.id,i.disease_code,i.competence,i.scope_code,r.state,r.source_fingerprint,i.source_dataset,i.created_at,i.version "
             + "FROM bulletins.issues i JOIN bulletins.revisions r ON r.id=i.current_published_revision_id AND r.state='PUBLISHED' "

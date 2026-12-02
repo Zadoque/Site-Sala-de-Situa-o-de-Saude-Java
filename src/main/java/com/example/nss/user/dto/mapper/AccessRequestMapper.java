@@ -22,6 +22,6 @@ public class AccessRequestMapper {
         size,
         totalElements,
         totalPages,
-        page + 1 < totalPages);
+        (long) page + 1 < totalPages);
   }
 }

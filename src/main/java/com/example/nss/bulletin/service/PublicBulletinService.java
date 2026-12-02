@@ -30,12 +30,12 @@ public class PublicBulletinService implements PublicBulletinQuery {
     long total = repository.count();
     int pages = (int) Math.ceil(total / (double) size);
     return new PublicBulletinPageResponse(
-        repository.page(size, page * size).stream().map(mapper::toResponse).toList(),
+        repository.page(size, (long) page * size).stream().map(mapper::toResponse).toList(),
         page,
         size,
         total,
         pages,
-        page + 1 < pages);
+        (long) page + 1 < pages);
   }
 
   public PublicBulletinResponse byId(UUID id) {

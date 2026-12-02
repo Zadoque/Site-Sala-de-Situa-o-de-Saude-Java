@@ -39,7 +39,7 @@ public class BulletinAdminRepository {
   }
 
   public List<PublicBulletinRow> page(
-      String disease, String competence, int limit, int offset, long actor) {
+      String disease, String competence, int limit, long offset, long actor) {
     return jdbc.query(
         ISSUE_SELECT
             + "WHERE (CAST(? AS TEXT) IS NULL OR i.disease_code=?) AND (CAST(? AS TEXT) IS NULL OR i.competence=?) AND ("

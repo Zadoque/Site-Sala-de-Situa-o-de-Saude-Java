@@ -128,7 +128,7 @@ public class VeterinaryNotificationRepository {
   }
 
   public List<VetNotificationRow> page(
-      UUID clinicId, long actor, boolean broadScope, int size, int offset) {
+      UUID clinicId, long actor, boolean broadScope, int size, long offset) {
     return broadScope
         ? jdbc.query(
             "SELECT id, clinic_id, status, created_at, version FROM veterinary.notifications WHERE clinic_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",

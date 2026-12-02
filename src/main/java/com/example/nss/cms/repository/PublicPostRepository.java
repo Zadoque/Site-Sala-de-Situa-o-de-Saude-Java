@@ -24,7 +24,7 @@ public class PublicPostRepository {
         query);
   }
 
-  public List<PublicPostRow> page(String query, int limit, int offset) {
+  public List<PublicPostRow> page(String query, int limit, long offset) {
     return jdbc.query(
         "SELECT p.id, p.slug, r.title, r.body_json::text AS body, r.published_at "
             + "FROM cms.posts p JOIN cms.post_revisions r "
