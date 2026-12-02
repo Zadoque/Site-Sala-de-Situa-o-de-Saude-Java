@@ -25,7 +25,7 @@ Fonte de verdade para a auditoria desta branch. Mantém MVC e monólito modular 
 - Repositories não dependem de services/controllers/mappers. DTOs request usados como filtros e o DTO response serializado por `AnalyticsResponseCache` ficam limitados à mesma feature.
 - Um mapper só pode consumir record/interface de projeção do pacote `repository` da mesma feature, não um bean de repository; sufixos de classe não concedem exceção.
 - Entities e DTOs não dependem de camadas externas; mappers não consultam persistência nem aplicam regra de negócio.
-- Cada DTO de resposta fica em tipo de topo próprio no pacote `dto/response`; mappers apenas convertem estruturas, enquanto decisões e cálculos permanecem no service.
+- Cada DTO de resposta fica em tipo de topo próprio no pacote `dto/response`; mappers convertem estruturas e podem derivar metadados mecânicos de paginação (`totalPages`/`hasNext`) dos valores já fornecidos; regras e cálculos de domínio permanecem no service.
 - Classes de exceção e handlers ficam diretamente no pacote `exception`, sem subpacotes. Exceções não dependem de HTTP/Servlet; handlers podem usar infraestrutura HTTP/Servlet para preservar os contratos de erro.
 - Services, repositories, entities e DTOs não dependem de handlers de exceção.
 - Features não importam implementações internas de outra feature. Integrações necessárias usam contratos públicos e justificativa registrada.
