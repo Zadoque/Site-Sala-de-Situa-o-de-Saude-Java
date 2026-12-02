@@ -64,6 +64,12 @@ public class EpidemiologyService {
             ? areaEntries(geography, filter)
             : catalog.forGeography(
                 filter.municipalityCode(), filter.districtCode(), geography.name());
+    if (geography == Geography.DISTRICT && filter.districtCode() != null) {
+      territories =
+          territories.stream()
+              .filter(entry -> filter.districtCode().equals(entry.territoryId()))
+              .toList();
+    }
     if (geography == Geography.MUNICIPALITY && filter.ufCode() != null) {
       territories =
           territories.stream()

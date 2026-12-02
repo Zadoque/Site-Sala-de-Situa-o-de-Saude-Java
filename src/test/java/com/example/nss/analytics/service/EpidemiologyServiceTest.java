@@ -272,6 +272,27 @@ class EpidemiologyServiceTest {
   }
 
   @Test
+  void districtFilterReturnsOnlyTheRequestedDistrict() {
+    TerritoryCatalog.Entry first =
+        new TerritoryCatalog.Entry("A", "District A", "DISTRICT", "3301009", null, "AVAILABLE");
+    TerritoryCatalog.Entry selected =
+        new TerritoryCatalog.Entry("B", "District B", "DISTRICT", "3301009", null, "AVAILABLE");
+    when(catalog.forGeography("3301009", "B", "DISTRICT")).thenReturn(List.of(first, selected));
+    when(repository.totals(any(), eq(Geography.DISTRICT), any()))
+        .thenReturn(new EpidemiologyTotals(4L, 4L));
+    when(repository.aggregate(any(), eq(Geography.DISTRICT), eq(List.of("B"))))
+        .thenReturn(List.of(new TerritoryAggregate("B", 4L)));
+
+    AnalyticsResponse response =
+        service.query(
+            Geography.DISTRICT,
+            new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", "B"));
+
+    assertEquals(List.of("B"), response.items().stream().map(TerritoryItemResponse::code).toList());
+    verify(repository).aggregate(any(), eq(Geography.DISTRICT), eq(List.of("B")));
+  }
+
+  @Test
   void municipalityWithCodeUsesTheRequestedMunicipalityOnly() {
     TerritoryCatalog.Entry municipality =
         new TerritoryCatalog.Entry(
