@@ -23,3 +23,16 @@ HTTP → Servlet container → Spring Security filter chain → autenticação J
 ## Autorização de papéis e grants de identidade
 
 `IdentityAuthorizationService` deriva o ator do `SecurityContext`; controllers não escolhem a identidade que será auditada. A política é revalidada antes de consultar idempotência: papel exige autoridade administrativa persistida; grants exigem administrador/Chefe Geral ou agente com `map.animal.view` e vínculo ativo compartilhado com a clínica. Um usuário com papel administrativo e papel de agente mantém o escopo administrativo. Revogação de grant permanece administrativa. PostgreSQL segue como fonte para papéis, vínculos, auditoria e idempotência. Cobertura do service e PostgreSQL dirigida passou; precedência completa de authorities RFC e negação por padrão da configuração global continuam pendentes.
+
+### Matriz de mapas humanos/animais — G-013
+
+RFC NSS v1.5, P-03, concede os dois mapas automaticamente a Chefe Geral, Administrador, Agente Epidemiológico, Analista de Dados e Escritor-Chefe. A autoridade de sistema `ADMIN` também permanece ampla, conforme a implementação existente. Escritor, Representante de Clínica, Usuário Comum e Representante Municipal dependem de grants individuais; o último papel sozinho não concede mapa. Grants humanos continuam sujeitos à contenção territorial, e grant animal permanece separado.
+
+| Principal efetivo | Mapa humano | Mapa animal | Evidência |
+|---|---|---|---|
+| ADMIN, ADMINISTRADOR, CHEFE_GERAL, AGENTE_EPIDEMIOLOGICO, ANALISTA_DADOS, ESCRITOR_CHEFE | Sim, amplo | Sim, amplo | Unitário por autoridade; integração para ADMINISTRADOR |
+| ADMINISTRADOR + ESCRITOR | Sim, amplo | Sim, amplo | IT no endpoint humano; união de authorities no principal |
+| Usuário com `map.human.view` | Sim, no escopo autorizado | — | IT de consulta humana com grant explícito |
+| Usuário comum sem grant | Não | Não | IT nega rota humana; políticas de grant negam escopo ausente |
+
+`EpidemiologyController` agora aplica ADMINISTRADOR às seis rotas geográficas que já reconheciam os demais papéis de mapa; o OpenAPI foi alinhado nas descrições de região e estado. `HumanAnalyticsAuthorization` já tratava esse papel como amplo; o desvio observável estava nas expressões do controller.

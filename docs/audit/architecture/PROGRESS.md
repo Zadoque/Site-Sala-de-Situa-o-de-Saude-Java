@@ -145,3 +145,9 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Projeção pré-otimização desta tabela: 535m; alvo após agrupamento: 370m versus ~383m disponíveis (13m de reserva). Confiança baixa: 100 revisões profundas em 120m e duração final de PIT não foram medidas. O alvo cabe apenas se a revisão em grupos atingir o ritmo previsto; não há redução de critérios. Se a evidência derrubar esse alvo, declarar pendências no teto temporal em vez de omitir gates.
 - Estratégia imediata: estabilizar e validar o IT Identity com Redis reutilizável; fechar G-013 e G-017; executar M2/M3; percorrer M4 por grupos de risco e responsabilidade; manter gates M5/M6 intactos.
+
+### M1 — resultado G-013 após CP-005
+
+- RFC v1.5 P-03 consultada no workspace deployment; autoriza ambos os mapas automaticamente para os cinco papéis funcionais previstos. Código atual já unia account type, múltiplos papéis e grants no `VersionedUserDetails`; política de service já considerava `ADMINISTRADOR` broad.
+- Divergência confirmada por leitura das seis expressões humanas do controller: `ADMINISTRADOR` era omitido nessas rotas, mas liberado em metadata/export; RFC e descrição OpenAPI de região/estado reconhecem o acesso automático. Corrigidas seis expressões e descrições correspondentes; contratos de request/response e contenção territorial preservados.
+- Matriz testada: os seis papéis amplos individualmente, múltiplos papéis `ADMINISTRADOR + ESCRITOR`, grant humano explícito com service real e usuário comum sem grant. `HumanAnalyticsAuthorizationTest` 9/9; `EpidemiologyControllerIntegrationIT` 6/6. Próxima tarefa M1 é G-017: inventariar handlers e comprovar política de negação por padrão.

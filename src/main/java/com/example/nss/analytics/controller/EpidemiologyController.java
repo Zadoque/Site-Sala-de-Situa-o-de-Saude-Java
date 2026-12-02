@@ -23,42 +23,42 @@ public class EpidemiologyController {
 
   @GetMapping("/epidemiology/region")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse region(@ModelAttribute EpidemiologyFilterRequest request) {
     return service.query("REGION", request);
   }
 
   @GetMapping("/epidemiology/state")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse state(@ModelAttribute EpidemiologyFilterRequest request) {
     return service.query("STATE", request);
   }
 
   @GetMapping("/epidemiology/municipalities")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse municipalities(@ModelAttribute EpidemiologyFilterRequest request) {
     return service.query("MUNICIPALITY", request);
   }
 
   @GetMapping("/epidemiology/districts")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse districts(@ModelAttribute EpidemiologyFilterRequest request) {
     return service.query("DISTRICT", request);
   }
 
   @GetMapping("/epidemiology/neighborhoods")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public AnalyticsResponse neighborhoods(@ModelAttribute EpidemiologyFilterRequest request) {
     return service.query("NEIGHBORHOOD", request);
   }
 
   @GetMapping("/diseases")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
   public DiseaseListResponse diseases() {
     return service.diseaseResponse();
   }

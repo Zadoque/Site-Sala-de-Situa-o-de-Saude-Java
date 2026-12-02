@@ -2724,7 +2724,7 @@ paths:
     get:
       tags: [Epidemiologia humana]
       summary: Agregar notificações humanas por região
-      description: Requer grant map.human.view ou papel ADMIN, CHEFE_GERAL, ANALISTA_DADOS, AGENTE_EPIDEMIOLOGICO ou ESCRITOR_CHEFE, além do escopo territorial correspondente.
+      description: Requer grant map.human.view ou papel ADMIN, ADMINISTRADOR, CHEFE_GERAL, ANALISTA_DADOS, AGENTE_EPIDEMIOLOGICO ou ESCRITOR_CHEFE, além do escopo territorial correspondente.
       operationId: GET_api_v1_epidemiology_region
       parameters: &humanFilters
       - {name: disease, in: query, required: true, schema: {type: string}}
@@ -2754,7 +2754,7 @@ paths:
     get:
       tags: [Epidemiologia humana]
       summary: Agregar notificações humanas por estado
-      description: Requer grant map.human.view ou papel ADMIN, CHEFE_GERAL, ANALISTA_DADOS, AGENTE_EPIDEMIOLOGICO ou ESCRITOR_CHEFE, além do escopo territorial correspondente.
+      description: Requer grant map.human.view ou papel ADMIN, ADMINISTRADOR, CHEFE_GERAL, ANALISTA_DADOS, AGENTE_EPIDEMIOLOGICO ou ESCRITOR_CHEFE, além do escopo territorial correspondente.
       operationId: GET_api_v1_epidemiology_state
       parameters: *humanFilters
       responses:

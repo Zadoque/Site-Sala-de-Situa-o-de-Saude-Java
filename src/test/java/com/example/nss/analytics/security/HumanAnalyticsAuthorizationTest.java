@@ -95,11 +95,30 @@ class HumanAnalyticsAuthorizationTest {
   }
 
   @Test
-  void broadRoleBypassesGrantAndAnimalScopeChecks() {
-    var admin = authenticationWithRole("ROLE_ADMIN");
+  void everyRfcMapRoleBypassesGrantAndAnimalScopeChecks() {
+    for (String role :
+        List.of(
+            "ROLE_ADMIN",
+            "ROLE_ADMINISTRADOR",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_AGENTE_EPIDEMIOLOGICO",
+            "ROLE_ANALISTA_DADOS",
+            "ROLE_ESCRITOR_CHEFE")) {
+      var authentication = authenticationWithRole(role);
+      assertDoesNotThrow(
+          () -> authorization.requireHuman(authentication, Geography.REGION, filter(null, null, null, null)));
+      assertDoesNotThrow(() -> animalAuthorization.requireAnimal(authentication));
+    }
+    verifyNoInteractions(repository);
+  }
 
-    assertDoesNotThrow(() -> authorization.requireHuman(admin, Geography.REGION, filter(null, null, null, null)));
-    assertDoesNotThrow(() -> animalAuthorization.requireAnimal(admin));
+  @Test
+  void administratorRetainsMapAuthorityWhenCombinedWithAnotherRole() {
+    var authentication = authenticationWithRoles("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR");
+
+    assertDoesNotThrow(
+        () -> authorization.requireHuman(authentication, Geography.REGION, filter(null, null, null, null)));
+    assertDoesNotThrow(() -> animalAuthorization.requireAnimal(authentication));
     verifyNoInteractions(repository);
   }
 
@@ -135,14 +154,15 @@ class HumanAnalyticsAuthorizationTest {
   }
 
   private UsernamePasswordAuthenticationToken authenticationWithRole(String role) {
+    return authenticationWithRoles(role);
+  }
+
+  private UsernamePasswordAuthenticationToken authenticationWithRoles(String... roles) {
     var principal = details();
     return new UsernamePasswordAuthenticationToken(
         principal,
         null,
-        List.of(
-            new SimpleGrantedAuthority(role),
-            new SimpleGrantedAuthority("map.human.view"),
-            new SimpleGrantedAuthority("map.animal.view")));
+        java.util.Arrays.stream(roles).map(SimpleGrantedAuthority::new).toList());
   }
 
   private VersionedUserDetails details() {

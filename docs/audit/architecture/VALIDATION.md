@@ -67,3 +67,10 @@
 - `./mvnw -B -DskipITs -Dtest=LayeredArchitectureTest,IdentityAuthorizationServiceTest,IdentityAuthorizationControllerTest,AboutServiceTest,LegalServiceTest test`: **63 passed** (30 ArchUnit + 23 identity service + 1 controller + 9 institutional service; suítes repetidas no comando, total 63 casos distintos).
 - Os testes cobrem ator sem autoridade, ator sem autenticação, múltiplos papéis, escopo de agente, identidade do ator derivada do contexto e reautorização antes do replay de idempotência. ArchUnit 30/30 passou. Maven Verify, JaCoCo, PIT, G-013 completo e G-017 permanecem pendentes.
 - Revisão QA identificou possível limpeza do `SecurityContext` pelo MockMvc antes de chamadas diretas; IT agora autentica explicitamente antes de cada mutação. `JwtAuthorizationRevocationPostgresIT`: **1 passed** com Redis já ativo via `SPRING_DATA_REDIS_URL=redis://localhost:16380`; execução inicialmente falhou porque o teste usou o default localhost:6379, causa ambiental confirmada no relatório Failsafe.
+
+### G-013 — precedência de papéis/grants de mapas
+
+- Fonte normativa lida: RFC NSS v1.5, P-03 (`nss-deployment/RFC_NSS_v1_5_Pacote_Desenvolvimento/RFC_NSS_v1_5_consolidado.md`); os artefatos v1.7 disponíveis e o código divergiam em `ADMINISTRADOR` para consultas geográficas.
+- `./mvnw -B -DskipITs -Dtest=HumanAnalyticsAuthorizationTest test`: **9 passed**, cobrindo todos os papéis amplos e um conjunto de múltiplos papéis.
+- `./mvnw -B -Dit.test=EpidemiologyControllerIntegrationIT test-compile failsafe:integration-test failsafe:verify`: **6 passed**, incluindo `ADMINISTRADOR + ESCRITOR`, usuário comum sem grant e consulta com permissão explícita.
+- O impacto foi confirmado: antes da alteração, seis expressões `@PreAuthorize` de `EpidemiologyController` omitiam `ADMINISTRADOR` apesar da concessão automática prevista em P-03 e da política ampla do service. Corrigidas as seis e alinhadas descrições OpenAPI de região/estado. A matriz completa de todas as features/rotas e G-017 permanecem pendentes.

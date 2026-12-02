@@ -133,6 +133,24 @@ class EpidemiologyControllerIntegrationIT {
   }
 
   @Test
+  void administratorRoleReceivesTheAutomaticHumanMapAuthority() throws Exception {
+    when(grantScope.isAllowed(any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
+        .thenReturn(true);
+    when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(new EpidemiologyTotals(2L, 2L));
+    when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(List.of(new TerritoryAggregate("3301009", 2L)));
+
+    mockMvc
+        .perform(
+            get("/api/v1/epidemiology/municipalities")
+                .with(user("admin@nss.test").roles("ADMINISTRADOR", "ESCRITOR"))
+                .param("disease", "DENG")
+                .param("year", "2026"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   @WithMockUser(roles = "USER")
   void deniesDirectServiceInvocationBeforeRepositoryAccess() {
     org.junit.jupiter.api.Assertions.assertThrows(
