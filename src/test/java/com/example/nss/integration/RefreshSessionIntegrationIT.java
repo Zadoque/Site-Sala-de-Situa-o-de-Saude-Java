@@ -34,7 +34,7 @@ class RefreshSessionIntegrationIT {
   @Test
   void rotatesAPersistentRefreshSessionThroughTheHttpEndpoint() throws Exception {
     User user = persistUser("refresh-rotate@nss.test", true);
-    String rawToken = refreshSessions.issue(user);
+    String rawToken = refreshSessions.issue(user, true);
 
     mockMvc
         .perform(
@@ -54,7 +54,7 @@ class RefreshSessionIntegrationIT {
   @Test
   void logoutRevokesThePersistentRefreshSession() throws Exception {
     User user = persistUser("refresh-logout@nss.test", true);
-    String rawToken = refreshSessions.issue(user);
+    String rawToken = refreshSessions.issue(user, true);
 
     mockMvc
         .perform(
@@ -73,7 +73,7 @@ class RefreshSessionIntegrationIT {
   @Test
   void rejectsAnExpiredPersistentRefreshSession() throws Exception {
     User user = persistUser("refresh-expired@nss.test", true);
-    String rawToken = refreshSessions.issue(user);
+    String rawToken = refreshSessions.issue(user, true);
     String tokenKey = key(rawToken);
     redis.opsForHash().put(tokenKey, "expiresAt", Instant.now().minusSeconds(1).toString());
 
