@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
+import com.example.nss.analytics.dto.response.CoverageResponse;
+import com.example.nss.analytics.dto.response.FilterResponse;
 import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -83,9 +85,9 @@ class AnalyticsResponseCacheTest {
     return new AnalyticsResponse(
         "notifications",
         Geography.MUNICIPALITY,
-        new AnalyticsResponse.FilterResponse("DENG", 2024, null, null, null, null, null),
+        new FilterResponse("DENG", 2024, null, null, null, null, null),
         1L,
-        new AnalyticsResponse.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
+        new CoverageResponse(CoverageStatus.AVAILABLE, 1L, 0L, null, null),
         List.of(),
         Instant.parse("2026-11-21T12:00:00Z"),
         Instant.parse("2026-11-21T12:05:00Z"));

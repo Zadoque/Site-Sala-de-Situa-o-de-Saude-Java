@@ -16,6 +16,7 @@ Consuma o schema preparado pelo NSS-database e mantenha sessões de refresh no R
 - Organize cada feature em pacotes próprios com `controller`, `dto/request`, `dto/response`, `dto/mapper`, `entity`, `repository`, `service` e `exception` quando aplicável.
 - Use nomes de pacote minúsculos e classes `*Request`, `*Response` e `*Mapper`. Não crie novos DTOs `Input` nem use o pacote maiúsculo `DTO`.
 - Cada operação HTTP deve ter o contrato de entrada e saída adequado ao seu caso de uso. Não reutilize uma response apenas para agrupar respostas de telas ou operações diferentes.
+- Cada DTO de resposta deve ocupar um tipo/arquivo próprio em `dto/response`; responses compostas podem referenciar outros DTOs de resposta também independentes.
 - Mappers são responsáveis pelas conversões entre request, entidade, projection e response. Use MapStruct quando aplicável e explicite os campos sensíveis ou não triviais.
 - Controllers cuidam somente da camada HTTP: binding, validação, autenticação/autorização de entrada, status HTTP e delegação ao service.
 - Classes de exceção e classes `@ControllerAdvice`/`@RestControllerAdvice` ficam diretamente em `feature/exception` ou `shared/exception`, sem subpacotes. Exceções permanecem independentes de HTTP/Servlet; handlers podem converter falhas em respostas HTTP.

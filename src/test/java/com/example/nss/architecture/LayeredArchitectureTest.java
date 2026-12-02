@@ -255,6 +255,18 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..dto.request..", "..dto.response..", "..dto.mapper..");
 
   @ArchTest
+  static void response_dtos_are_top_level(JavaClasses classes) {
+    List<String> nestedResponses = new ArrayList<>();
+    for (JavaClass javaClass : classes) {
+      if (javaClass.getPackageName().contains(".dto.response")
+          && javaClass.getEnclosingClass().isPresent()) nestedResponses.add(javaClass.getName());
+    }
+    assertTrue(
+        nestedResponses.isEmpty(),
+        () -> "DTOs de resposta devem ter arquivo próprio:\n" + String.join("\n", nestedResponses));
+  }
+
+  @ArchTest
   static final ArchRule configurations_are_located_in_config =
       classes()
           .that()

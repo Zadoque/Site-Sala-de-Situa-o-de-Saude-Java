@@ -9,6 +9,7 @@ import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
+import com.example.nss.analytics.dto.response.TerritoryItemResponse;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
 import com.example.nss.analytics.repository.DiseaseRow;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
@@ -21,13 +22,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class EpidemiologyServiceTest {
   @Mock EpidemiologyRepository repository;
   @Mock TerritoryCatalog catalog;
-  @Mock AnalyticsMapper mapper;
+  @Spy AnalyticsMapper mapper = new AnalyticsMapper();
   @Mock AnalyticsResponseCache cache;
   @InjectMocks EpidemiologyService service;
 
@@ -292,7 +294,7 @@ class EpidemiologyServiceTest {
 
     assertEquals(
         List.of("3302403"),
-        response.items().stream().map(AnalyticsResponse.TerritoryItem::code).toList());
+        response.items().stream().map(TerritoryItemResponse::code).toList());
   }
 
   @Test
@@ -325,7 +327,7 @@ class EpidemiologyServiceTest {
     var regions = service.query(Geography.REGION, filter);
     assertEquals(
         List.of("CO", "N", "NE", "S", "SE"),
-        regions.items().stream().map(AnalyticsResponse.TerritoryItem::code).sorted().toList());
+        regions.items().stream().map(TerritoryItemResponse::code).sorted().toList());
 
     for (String region : List.of("N", "NE", "SE", "S", "CO")) {
       var states =

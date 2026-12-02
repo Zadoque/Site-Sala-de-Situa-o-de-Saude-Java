@@ -7,17 +7,17 @@ import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.DiseaseListResponse;
 import com.example.nss.analytics.dto.response.MetadataResponse;
 import com.example.nss.analytics.dto.response.MunicipalityOnlyScopeResponse;
+import com.example.nss.analytics.dto.response.TerritoryItemResponse;
 import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
-import com.example.nss.shared.csv.CsvCellEncoder;
-import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.PublicationMetadataRow;
 import com.example.nss.analytics.repository.TerritoryCatalog;
-import java.net.URLDecoder;
+import com.example.nss.shared.csv.CsvCellEncoder;
+import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,8 +28,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -80,14 +80,14 @@ public class EpidemiologyService {
     EpidemiologyTotals totals = repository.totals(filter, geography, mappedIds);
     long total = totals.total();
     long mapped = totals.mapped();
-    List<AnalyticsResponse.TerritoryItem> items = new ArrayList<>();
+    List<TerritoryItemResponse> items = new ArrayList<>();
     Map<String, Long> aggregates = new HashMap<>();
     repository
         .aggregate(filter, geography, mappedIds)
         .forEach(row -> aggregates.put(row.code(), row.total()));
     for (TerritoryCatalog.Entry entry : territories) {
       items.add(
-          new AnalyticsResponse.TerritoryItem(
+          mapper.toTerritoryItem(
               entry.territoryId(),
               entry.name(),
               aggregates.getOrDefault(entry.territoryId(), 0L),
@@ -100,11 +100,7 @@ public class EpidemiologyService {
         String code = aggregate.getKey();
         if (!knownCodes.contains(code) && code.startsWith("CNES_BAIRRO:")) {
           items.add(
-              new AnalyticsResponse.TerritoryItem(
-                  code,
-                  nameOnlyNeighborhoodName(code),
-                  aggregate.getValue(),
-                  filter.districtCode()));
+              mapper.toUnmappedNeighborhood(code, aggregate.getValue(), filter.districtCode()));
         }
       }
     }
@@ -114,13 +110,13 @@ public class EpidemiologyService {
       items = new ArrayList<>();
       for (TerritoryCatalog.Entry entry : catalog.forGeography(null, null, geography.name()))
         items.add(
-            new AnalyticsResponse.TerritoryItem(
+            mapper.toTerritoryItem(
                 entry.territoryId(),
                 entry.name(),
                 aggregates.getOrDefault(entry.territoryId(), 0L),
                 null));
     }
-    items.sort(Comparator.comparing(AnalyticsResponse.TerritoryItem::code));
+    items.sort(Comparator.comparing(TerritoryItemResponse::code));
     CoverageStatus status =
         total == 0 || mapped == total ? CoverageStatus.AVAILABLE : CoverageStatus.PARTIAL;
     EpidemiologyTotals unitTotals =
@@ -153,7 +149,7 @@ public class EpidemiologyService {
     StringBuilder csv =
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,name,notificationsTotal,disclaimer\n");
-    for (AnalyticsResponse.TerritoryItem item : response.items()) {
+    for (TerritoryItemResponse item : response.items()) {
       csv.append("notifications,ANALYTICS_GOLD,")
           .append(CsvCellEncoder.encode(
               response.sourceExtractedAt() == null
@@ -168,12 +164,6 @@ public class EpidemiologyService {
           .append(",Notificações não equivalem a casos confirmados.\n");
     }
     return csv.toString().getBytes(StandardCharsets.UTF_8);
-  }
-
-  private String nameOnlyNeighborhoodName(String code) {
-    String[] parts = code.split(":", 3);
-    if (parts.length < 3 || parts[2].isBlank()) return "Bairro informado no CNES";
-    return URLDecoder.decode(parts[2], StandardCharsets.UTF_8);
   }
 
   private String cacheKey(Geography geography, EpidemiologyFilterRequest f) {
@@ -280,7 +270,7 @@ public class EpidemiologyService {
 
   @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
   public DiseaseListResponse diseaseResponse() {
-    return mapper.toDiseaseListResponse(diseases());
+    return new DiseaseListResponse(diseases());
   }
 
   @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
@@ -338,30 +328,19 @@ public class EpidemiologyService {
       long mapped,
       long unmapped,
       EpidemiologyTotals unitTotals,
-      List<AnalyticsResponse.TerritoryItem> items,
+      List<TerritoryItemResponse> items,
       PublicationMetadataRow publication) {
     boolean municipalityOnly =
         unitTotals != null && unitTotals.total() > 0 && unitTotals.mapped() == 0;
-    return new AnalyticsResponse(
-        "notifications",
+    return mapper.toAnalyticsResponse(
         geography,
-        new AnalyticsResponse.FilterResponse(
-            f.disease(),
-            f.year(),
-            f.month(),
-            f.sex(),
-            f.ageBand(),
-            f.municipalityCode(),
-            f.districtCode(),
-            f.ufCode(),
-            f.regionCode()),
+        f,
         total,
-        new AnalyticsResponse.Coverage(
-            status,
-            mapped,
-            unmapped,
-            municipalityOnly ? "MUNICIPALITY_ONLY" : null,
-            municipalityOnly ? "NOTIFICATION_UNIT_NOT_PROVIDED_BY_SOURCE" : null),
+        status,
+        mapped,
+        unmapped,
+        municipalityOnly ? "MUNICIPALITY_ONLY" : null,
+        municipalityOnly ? "NOTIFICATION_UNIT_NOT_PROVIDED_BY_SOURCE" : null,
         items,
         publication == null ? null : publication.sourceExtractedAt(),
         publication == null ? null : publication.addedAt());
