@@ -1435,7 +1435,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PublishAction'
+              $ref: '#/components/schemas/PostUnpublishAction'
       parameters:
       - name: postId
         in: path
@@ -1720,7 +1720,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PublishAction'
+              $ref: '#/components/schemas/BulletinUnpublishAction'
       parameters:
       - name: id
         in: path
@@ -3384,11 +3384,21 @@ components:
     PublishAction:
       type: object
       properties:
-        reason: *id004
         version:
           type: integer
       required:
       - version
+    PostUnpublishAction:
+      type: object
+      properties:
+        version:
+          type: integer
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - version
+      - reason
     Bulletin:
       type: object
       properties:
@@ -3432,6 +3442,17 @@ components:
       required:
       - decision
       - expectedVersion
+    BulletinUnpublishAction:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+      required:
+      - reason
+      - version
     Coverage:
       type: object
       properties:

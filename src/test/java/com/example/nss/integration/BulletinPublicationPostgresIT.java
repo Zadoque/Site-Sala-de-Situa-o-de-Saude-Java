@@ -1,8 +1,8 @@
 package com.example.nss.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -691,6 +691,18 @@ class BulletinPublicationPostgresIT {
     assertEquals(
         0,
         jdbc.queryForObject("SELECT count(*) FROM operational.idempotency_records", Integer.class));
+  }
+
+  @Test
+  void unpublishRequiresReasonBeforeCallingService() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/bulletins/" + UUID.randomUUID() + "/unpublish")
+                .with(user("chief@nss.test").roles("CHEFE_GERAL"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

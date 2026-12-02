@@ -3,6 +3,7 @@ package com.example.nss.cms.controller;
 import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.dto.request.PostReviewRequest;
 import com.example.nss.cms.dto.request.PostSubmissionRequest;
+import com.example.nss.cms.dto.request.PostUnpublishRequest;
 import com.example.nss.cms.dto.response.PostResponse;
 import com.example.nss.cms.service.CmsPostService;
 import com.example.nss.shared.audit.RequestAuditContext;
@@ -61,10 +62,9 @@ public class CmsPostController {
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR_CHEFE')")
   public PostResponse unpublish(
       @PathVariable UUID postId,
-      @RequestBody PostSubmissionRequest input,
+      @Valid @RequestBody PostUnpublishRequest input,
       HttpServletRequest request) {
-    return service.unpublish(
-        postId, input.version(), "despublicação solicitada", auditContext(request));
+    return service.unpublish(postId, input.version(), input.reason(), auditContext(request));
   }
 
   private RequestAuditContext auditContext(HttpServletRequest request) {

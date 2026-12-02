@@ -332,6 +332,17 @@ class CmsPublicationPostgresIT {
                 .with(user(reviewer.getEmail()).roles("ESCRITOR_CHEFE"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":" + correctedPublishedVersion + "}"))
+        .andExpect(status().isBadRequest());
+
+    mockMvc
+        .perform(
+            post("/api/v1/posts/" + postId + "/unpublish")
+                .with(user(reviewer.getEmail()).roles("ESCRITOR_CHEFE"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"version\":"
+                        + correctedPublishedVersion
+                        + ",\"reason\":\"correção editorial\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("UNPUBLISHED"))
         .andExpect(jsonPath("$.title").value("Boletim editorial corrigido"));

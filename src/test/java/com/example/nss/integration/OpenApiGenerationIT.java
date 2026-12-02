@@ -74,6 +74,9 @@ class OpenApiGenerationIT {
     assertEquals("1.7.0", baseline.path("info").path("version").asText());
     assertSchema(baseline, generated, "MunicipalUpload", "MunicipalUploadResponse");
     assertSchema(baseline, generated, "AccessRequestPage", "AccessRequestPageResponse");
+    assertSchema(baseline, generated, "BulletinAction", "BulletinDecisionRequest");
+    assertSchema(baseline, generated, "BulletinUnpublishAction", "BulletinUnpublishRequest");
+    assertSchema(baseline, generated, "PostUnpublishAction", "PostUnpublishRequest");
     assertEquals(
         baseline.path("components").path("securitySchemes").properties().stream()
             .map(Map.Entry::getKey)
