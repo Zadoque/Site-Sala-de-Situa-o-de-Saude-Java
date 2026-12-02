@@ -4,6 +4,7 @@ import com.example.nss.bulletin.entity.BulletinAutoScope;
 import com.example.nss.bulletin.entity.BulletinPublication;
 import com.example.nss.bulletin.entity.BulletinPublicationTotals;
 import com.example.nss.bulletin.repository.BulletinCheckpointRepository;
+import com.fasterxml.jackson.core.io.JsonStringEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -63,17 +64,17 @@ public class PublicationCheckpointWorker {
       BulletinPublicationTotals totals,
       String competence) {
     return "{\"disease\":\""
-        + publication.disease()
+        + jsonValue(publication.disease())
         + "\",\"competence\":\""
-        + competence
+        + jsonValue(competence)
         + "\",\"scopeType\":\""
-        + scope.type()
+        + jsonValue(scope.type())
         + "\",\"scopeCode\":\""
-        + scope.code()
+        + jsonValue(scope.code())
         + "\",\"sourceDataset\":\""
-        + scope.dataset()
+        + jsonValue(scope.dataset())
         + "\",\"batchId\":\""
-        + publication.batch()
+        + jsonValue(publication.batch())
         + "\",\"groupsTotal\":"
         + totals.groups()
         + ",\"casesTotal\":"
@@ -97,9 +98,7 @@ public class PublicationCheckpointWorker {
   }
 
   private String jsonValue(String value) {
-    return value == null
-        ? ""
-        : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+    return value == null ? "" : new String(JsonStringEncoder.getInstance().quoteAsString(value));
   }
 
   private String sha256(String value) {

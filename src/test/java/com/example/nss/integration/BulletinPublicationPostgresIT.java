@@ -139,6 +139,25 @@ class BulletinPublicationPostgresIT {
   }
 
   @Test
+  void serializesBatchIdsAsJsonStrings() {
+    String scopeHash = "j".repeat(64);
+    String batchId = "batch\"json";
+    jdbc.update(
+        "INSERT INTO bulletins.auto_scopes(disease_code,scope_type,scope_code,source_dataset,enabled) VALUES ('DENG','BRAZIL','BR','GOLD_HUMAN',true)");
+    jdbc.update(
+        "INSERT INTO analytics.pipeline_publications(disease_codigo,ano,batch_id,geographic_scope_sha256,published_at,groups_total,cases_total,cd_mun) VALUES ('DENG',2026,?,?,TIMESTAMPTZ '2026-10-15 12:00:00+00',3,10,'3301009')",
+        batchId,
+        scopeHash);
+
+    checkpointWorker.poll();
+
+    assertEquals(
+        batchId,
+        jdbc.queryForObject(
+            "SELECT snapshot_json->>'batchId' FROM bulletins.revisions", String.class));
+  }
+
+  @Test
   void restartKeepsTheSamePublicationIdempotent() {
     String scopeHash = "r".repeat(64);
     jdbc.update(

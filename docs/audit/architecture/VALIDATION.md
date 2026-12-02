@@ -158,3 +158,8 @@
 
 - `AccessRequestServiceTest` **6/6** (8,13 s) e `PublicAccessRequestPostgresIT` **8/8** (37,81 s) passaram. O caso direto verifica `AuthRateLimiter` antes de qualquer consulta; o contrato HTTP continua retornando 202 no reenvio.
 - A limitação de reenvio saiu do controller e é aplicada no caso de uso, incluindo chamadas internas. O relatório Surefire confirmou a execução com PostgreSQL Testcontainers. O fork do Surefire demorou o timeout de shutdown de 30 s em hooks de Spring/Ryuk; resultados dos testes foram aprovados e não houve nova execução apenas para repetir a limpeza.
+
+## Checkpoint CP-032 (2026-12-02 04:52 BRT)
+
+- `BulletinPublicationPostgresIT` **7/7** passou em PostgreSQL (Surefire, classe explicitamente selecionada; tempo dos testes 36,954 s). A regressão grava `batch_id` com aspas e confirma round-trip correto em `snapshot_json` jsonb. Primeira execução falhou no caso novo como esperado, reproduzindo a interpolação JSON inválida; após aplicar escaping a todos os campos textuais, a execução completa passou.
+- Nenhum gate global foi repetido. Testes focados de user/analytics/veterinary anteriores foram reaproveitados conforme CP-031; não houve dump de shutdown novo nesta execução.
