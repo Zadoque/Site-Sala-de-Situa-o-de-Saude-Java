@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 class CacheEpochServiceTest {
   private final CacheEpochRepository repository = mock(CacheEpochRepository.class);
-  private final CacheEpochService service = new CacheEpochService(repository);
+  private final CacheEpochService service =
+      new CacheEpochService(repository, new com.example.nss.shared.dto.mapper.CacheEpochMapper());
 
   @Test
   void onlyAllowsKnownNamespaces() {
@@ -25,6 +26,6 @@ class CacheEpochServiceTest {
   void returnsCurrentEpochsFromRepository() {
     when(repository.current()).thenReturn(Map.of("posts", 4L));
 
-    assertEquals(Map.of("posts", 4L), service.current());
+    assertEquals(4L, service.current().posts());
   }
 }

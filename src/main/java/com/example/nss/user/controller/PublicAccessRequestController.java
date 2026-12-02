@@ -3,8 +3,7 @@ package com.example.nss.user.controller;
 import com.example.nss.user.dto.request.AccessRequestRequest;
 import com.example.nss.user.dto.request.AccessVerificationRequest;
 import com.example.nss.user.dto.response.AcceptedResponse;
-import com.example.nss.user.entity.AccessRequestCommand;
-import com.example.nss.user.entity.AccessRequestTracking;
+import com.example.nss.user.dto.response.AccessRequestTracking;
 import com.example.nss.user.service.AccessRequestService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,10 +26,7 @@ public class PublicAccessRequestController {
   @PreAuthorize("permitAll()")
   @PostMapping
   public ResponseEntity<AcceptedResponse> submit(@Valid @RequestBody AccessRequestRequest input) {
-    var submission =
-        service.submit(
-            new AccessRequestCommand(
-                input.name(), input.email(), input.reason(), input.requestedRole()));
+    var submission = service.submit(input);
     return ResponseEntity.accepted()
         .body(
             new AcceptedResponse(

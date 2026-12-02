@@ -5,7 +5,6 @@ import com.example.nss.user.dto.request.ActivationRequest;
 import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
-import com.example.nss.user.entity.AccountInvitationCommand;
 import com.example.nss.user.service.AdminUserService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -37,7 +36,7 @@ public class AdminUserController {
   public ResponseEntity<ManagedUserResponse> invite(
       @Valid @RequestBody AccountInvitationRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.invite(new AccountInvitationCommand(request.email(), request.accountType())));
+        .body(service.invite(request));
   }
 
   @PatchMapping("/{id}/activation")

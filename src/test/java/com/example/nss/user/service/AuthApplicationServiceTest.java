@@ -18,6 +18,7 @@ import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.security.JwtService;
 import com.example.nss.user.security.VersionedUserDetails;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,6 +29,10 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -48,6 +53,43 @@ class AuthApplicationServiceTest {
   @BeforeEach
   void setAccessTokenLifetime() {
     ReflectionTestUtils.setField(service, "accessExpiration", 900_000L);
+  }
+
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
+
+  @Test
+  void currentUserDerivesIdentityAndPermissionsFromSecurityContext() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken(
+                "ana@example.com",
+                null,
+                java.util.List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+    User user = user(1L, 0L);
+    when(users.getByEmail("ana@example.com")).thenReturn(user);
+    when(userMapper.toResponse(user))
+        .thenReturn(new UserResponse(7L, "Ana", "ana@example.com", true));
+
+    var response = service.currentUser();
+
+    assertEquals("ana@example.com", response.email());
+    assertEquals("Ana", response.name());
+    assertEquals(
+        java.util.List.of(
+            "USER_MANAGEMENT", "MUNICIPAL_UPLOAD", "map.human.view", "map.animal.view"),
+        response.permissions());
+  }
+
+  @Test
+  void currentUserRejectsDirectCallWithoutAuthenticatedContextBeforeLookup() {
+    SecurityContextHolder.clearContext();
+
+    assertThrows(AccessDeniedException.class, service::currentUser);
+
+    verify(users, never()).getByEmail(any());
   }
 
   @Test

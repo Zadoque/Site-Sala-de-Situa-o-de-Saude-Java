@@ -1,6 +1,5 @@
 package com.example.nss.veterinary.controller;
 
-import com.example.nss.veterinary.dto.mapper.ClinicMapper;
 import com.example.nss.veterinary.dto.request.ClinicAgentAssignRequest;
 import com.example.nss.veterinary.dto.request.ClinicCreateRequest;
 import com.example.nss.veterinary.dto.request.ClinicInvitationRequest;
@@ -9,8 +8,6 @@ import com.example.nss.veterinary.dto.request.InvitationAcceptRequest;
 import com.example.nss.veterinary.dto.response.ClinicPageResponse;
 import com.example.nss.veterinary.dto.response.ClinicResponse;
 import com.example.nss.veterinary.dto.response.InvitationQueuedResponse;
-import com.example.nss.veterinary.entity.ClinicCommand;
-import com.example.nss.veterinary.entity.ClinicPage;
 import com.example.nss.veterinary.service.ClinicService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -26,36 +23,25 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ClinicController {
   private final ClinicService service;
-  private final ClinicMapper mapper;
 
   @PostMapping
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public ResponseEntity<ClinicResponse> create(@Valid @RequestBody ClinicCreateRequest input) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(
-            mapper.toResponse(
-                service.create(
-                    new ClinicCommand(
-                        input.name(),
-                        input.municipalityIbge(),
-                        input.postalCode(),
-                        input.address(),
-                        input.cnpj(),
-                        input.source()))));
+        .body(service.create(input));
   }
 
   @GetMapping
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
   public ClinicPageResponse page(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-    ClinicPage result = service.page(page, size);
-    return mapper.toPageResponse(result);
+    return service.page(page, size);
   }
 
   @GetMapping("/{clinicId}")
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
   public ClinicResponse find(@PathVariable UUID clinicId) {
-    return mapper.toResponse(service.find(clinicId));
+    return service.find(clinicId);
   }
 
   @PostMapping("/{clinicId}/status")
@@ -64,7 +50,7 @@ public class ClinicController {
       @PathVariable UUID clinicId,
       @RequestHeader("If-Match") String etag,
       @Valid @RequestBody ClinicStatusRequest input) {
-    return mapper.toResponse(service.changeStatus(clinicId, input.status(), input.reason(), etag));
+    return service.changeStatus(clinicId, input.status(), input.reason(), etag);
   }
 
   @PostMapping("/{clinicId}/agents")
@@ -103,6 +89,6 @@ public class ClinicController {
   @PostMapping("/invitations/accept")
   @PreAuthorize("isAuthenticated()")
   public ClinicResponse accept(@Valid @RequestBody InvitationAcceptRequest input) {
-    return mapper.toResponse(service.acceptInvitation(input.token()));
+    return service.acceptInvitation(input.token());
   }
 }

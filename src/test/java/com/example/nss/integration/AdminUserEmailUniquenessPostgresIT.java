@@ -3,7 +3,7 @@ package com.example.nss.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.example.nss.shared.service.MailService;
-import com.example.nss.user.entity.AccountInvitationCommand;
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.service.AdminUserService;
@@ -77,7 +77,7 @@ class AdminUserEmailUniquenessPostgresIT {
               .setAuthentication(
                   new TestingAuthenticationToken("admin@nss.test", null, "ROLE_ADMIN"));
           try {
-            service.invite(new AccountInvitationCommand(email, AccountType.USER));
+            service.invite(new AccountInvitationRequest(email, AccountType.USER));
             return true;
           } catch (IllegalArgumentException exception) {
             return false;

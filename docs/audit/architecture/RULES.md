@@ -8,8 +8,8 @@ Fonte de verdade para a auditoria desta branch. Mantém MVC e monólito modular 
 | entity | Entidades e tipos de valor de domínio |
 | dto/request | DTOs de entrada e tipos de valor |
 | dto/response | DTOs de saída e tipos de valor |
-| dto/mapper | Entity, request, response e mapper |
-| repository | Entity, repository e projection de persistência |
+| dto/mapper | Entity, request, response, mapper e tipos record/interface de projeção do repository da mesma feature |
+| repository | Entity, repository e DTOs request da mesma feature; AnalyticsResponseCache pode serializar seu DTO response |
 | service | Entity, repository, DTO, mapper, domínio e contratos explícitos |
 | controller | Services, request/response e identidade autenticada |
 | exception | Classes de exceção e handlers `@ControllerAdvice`/`@RestControllerAdvice`; exceções independem de HTTP, handlers convertem falhas em respostas HTTP |
@@ -20,13 +20,18 @@ Fonte de verdade para a auditoria desta branch. Mantém MVC e monólito modular 
 ## Restrições
 
 - Controllers não acessam repositories, entidades de persistência, HTTP client/security token internamente nem decidem autorização contextual manualmente.
+- Controllers não dependem de classes em `entity` ou `dto.mapper`; montagem de respostas pertence ao caso de uso e ao mapper estrutural.
 - Services não dependem de controllers nem manipulam tipos HTTP; autorização contextual fica na fronteira do caso de uso.
-- Repositories não dependem de services/controllers. Row/projection de persistência fica interno à feature.
+- Repositories não dependem de services/controllers/mappers. DTOs request usados como filtros e o DTO response serializado por `AnalyticsResponseCache` ficam limitados à mesma feature.
+- Um mapper só pode consumir record/interface de projeção do pacote `repository` da mesma feature, não um bean de repository; sufixos de classe não concedem exceção.
 - Entities e DTOs não dependem de camadas externas; mappers não consultam persistência nem aplicam regra de negócio.
 - Cada DTO de resposta fica em tipo de topo próprio no pacote `dto/response`; mappers apenas convertem estruturas, enquanto decisões e cálculos permanecem no service.
 - Classes de exceção e handlers ficam diretamente no pacote `exception`, sem subpacotes. Exceções não dependem de HTTP/Servlet; handlers podem usar infraestrutura HTTP/Servlet para preservar os contratos de erro.
 - Services, repositories, entities e DTOs não dependem de handlers de exceção.
 - Features não importam implementações internas de outra feature. Integrações necessárias usam contratos públicos e justificativa registrada.
+- Features são descobertas pelos pacotes sob `com.example.nss`; cada uma usa somente `config`, `controller`, `dto`, `entity`, `exception`, `repository`, `security` e `service`. Nenhum desses pacotes precisa existir quando não há responsabilidade correspondente.
+- `shared` é descoberto separadamente e pode conter `audit`, `config`, `controller`, `dto`, `exception`, `repository`, `security` e `service`; não depende de implementações de feature. Os slices entre features permanecem sem ciclos.
+- Os únicos contratos interfeature liberados no código são `AuditEventRecorder`, `PublicBulletinQuery`, `PublicBulletinPageResponse` e `PublicBulletinResponse`, consumidos por CMS.
 - `shared` fornece mecanismo/contrato transversal e não importa classes concretas de features.
 - Configuração global não contém regras de negócio. Componentes de segurança específicos seguem no módulo que fornece dados/políticas.
 - REST, OpenAPI v1.7, autenticação, autorização e interpretação epidemiológica atuais são preservados.

@@ -10,8 +10,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.entity.AccessRequestCommand;
-import com.example.nss.user.entity.AccessDecisionCommand;
+import com.example.nss.user.dto.request.AccessRequestRequest;
+import com.example.nss.user.dto.request.AccessDecisionRequest;
 import com.example.nss.user.entity.AccessRequestStatus;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
@@ -51,11 +51,13 @@ class AccessRequestServiceTest {
     AccessRequestService service = service();
     var submission =
         service.submit(
-            new AccessRequestCommand(
+            new AccessRequestRequest(
                 "Ana Silva",
                 "ANA@EXAMPLE.TEST",
                 "Justificativa suficientemente longa",
-                "USUARIO_COMUM"));
+                "USUARIO_COMUM",
+                true,
+                true));
     assertEquals(16, submission.protocol().length());
     assertEquals(43, submission.trackingSecret().length());
     org.mockito.Mockito.verify(repository)
@@ -101,7 +103,7 @@ class AccessRequestServiceTest {
             service()
                 .decide(
                     UUID.randomUUID(),
-                    new AccessDecisionCommand("REJECT", "reason", null),
+                    new AccessDecisionRequest("REJECT", "reason", null),
                     UUID.randomUUID().toString(),
                     "proof"));
     org.mockito.Mockito.verifyNoInteractions(repository, stepUpProofs);
@@ -126,7 +128,7 @@ class AccessRequestServiceTest {
             service()
                 .decide(
                     UUID.randomUUID(),
-                    new AccessDecisionCommand("REJECT", "reason", null),
+                    new AccessDecisionRequest("REJECT", "reason", null),
                     UUID.randomUUID().toString(),
                     "proof"));
     org.mockito.Mockito.verifyNoInteractions(repository);
@@ -152,7 +154,7 @@ class AccessRequestServiceTest {
     service()
         .decide(
             requestId,
-            new AccessDecisionCommand("REJECT", reason, null),
+            new AccessDecisionRequest("REJECT", reason, null),
             UUID.randomUUID().toString(),
             "proof");
 
@@ -174,7 +176,8 @@ class AccessRequestServiceTest {
             rateLimiter,
             stepUpProofs,
             users,
-            identityAuthorization);
+            identityAuthorization,
+            new com.example.nss.user.dto.mapper.AccessRequestMapper());
     ReflectionTestUtils.setField(service, "outboxPayloadSecret", "unit-test-outbox-key");
     return service;
   }

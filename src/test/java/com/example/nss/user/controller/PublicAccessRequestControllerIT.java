@@ -6,8 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.user.entity.AccessRequestCommand;
-import com.example.nss.user.entity.AccessRequestSubmission;
+import com.example.nss.user.dto.request.AccessRequestRequest;
+import com.example.nss.user.dto.response.AccessRequestSubmission;
 import com.example.nss.user.service.AccessRequestService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -91,7 +91,7 @@ class PublicAccessRequestControllerIT {
   @Test
   void acceptsValidatedPublicRequestWithoutAuthentication() throws Exception {
     var cookie = csrfCookie();
-    when(service.submit(any(AccessRequestCommand.class)))
+    when(service.submit(any(AccessRequestRequest.class)))
         .thenReturn(new AccessRequestSubmission("NSS-TEST", "secret"));
     mockMvc
         .perform(
@@ -108,7 +108,7 @@ class PublicAccessRequestControllerIT {
   @Test
   void acceptsRawCookieTokenInHeaderAndRejectsMissingOrInvalidToken() throws Exception {
     var cookie = csrfCookie();
-    when(service.submit(any(AccessRequestCommand.class)))
+    when(service.submit(any(AccessRequestRequest.class)))
         .thenReturn(new AccessRequestSubmission("NSS-TEST", "secret"));
     String body =
         "{\"name\":\"Ana Silva\",\"email\":\"ana@example.test\","

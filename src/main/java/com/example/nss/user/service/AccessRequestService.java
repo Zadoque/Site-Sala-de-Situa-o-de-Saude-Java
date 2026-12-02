@@ -3,12 +3,14 @@ package com.example.nss.user.service;
 import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.shared.security.token.TokenGenerator;
 import com.fasterxml.jackson.core.io.JsonStringEncoder;
-import com.example.nss.user.entity.AccessDecisionCommand;
-import com.example.nss.user.entity.AccessRequestCommand;
-import com.example.nss.user.entity.AccessRequestPage;
 import com.example.nss.user.entity.AccessRequestStatus;
-import com.example.nss.user.entity.AccessRequestSubmission;
-import com.example.nss.user.entity.AccessRequestTracking;
+import com.example.nss.user.dto.mapper.AccessRequestMapper;
+import com.example.nss.user.dto.request.AccessDecisionRequest;
+import com.example.nss.user.dto.request.AccessRequestRequest;
+import com.example.nss.user.dto.response.AccessRequestPageResponse;
+import com.example.nss.user.dto.response.AccessRequestStatusResponse;
+import com.example.nss.user.dto.response.AccessRequestSubmission;
+import com.example.nss.user.dto.response.AccessRequestTracking;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
@@ -39,12 +41,13 @@ public class AccessRequestService {
   private final StepUpProofService stepUpProofs;
   private final UserService users;
   private final IdentityAuthorizationService identityAuthorization;
+  private final AccessRequestMapper mapper;
 
   @Value("${nss.outbox.payload-secret}")
   private String outboxPayloadSecret;
 
   @Transactional
-  public AccessRequestSubmission submit(AccessRequestCommand input) {
+  public AccessRequestSubmission submit(AccessRequestRequest input) {
     UUID requestId = UUID.randomUUID();
     String protocol =
         "NSS-" + requestId.toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
@@ -124,18 +127,18 @@ public class AccessRequestService {
   }
 
   @Transactional(readOnly = true)
-  public AccessRequestPage pending(int page, int size) {
+  public AccessRequestPageResponse pending(int page, int size) {
     if (page < 0 || size < 1 || size > 20) {
       throw new IllegalArgumentException("page deve ser >= 0 e size deve estar entre 1 e 20");
     }
     long total = repository.countPending();
     List<AccessRequestStatus> items = repository.findPending(page, size);
-    return new AccessRequestPage(items, page, size, total);
+    return mapper.toPageResponse(items, page, size, total);
   }
 
   @Transactional
-  public AccessRequestStatus decide(
-      UUID requestId, AccessDecisionCommand input, String idempotencyKey, String stepUpProof) {
+  public AccessRequestStatusResponse decide(
+      UUID requestId, AccessDecisionRequest input, String idempotencyKey, String stepUpProof) {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication == null
         || !authentication.isAuthenticated()
@@ -198,7 +201,7 @@ public class AccessRequestService {
     repository.enqueueDecision(requestId, templateKey, recipient, values);
     repository.completeDecision(principal, route, key);
     repository.auditDecision(requestId, decision);
-    return repository.findStatus(requestId);
+    return mapper.toStatusResponse(repository.findStatus(requestId));
   }
 
   private String sha256(String value) {

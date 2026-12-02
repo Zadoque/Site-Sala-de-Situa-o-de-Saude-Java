@@ -8,9 +8,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.dto.mapper.UserMapper;
-import com.example.nss.user.entity.AccountInvitationCommand;
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
@@ -83,7 +82,7 @@ class AdminUserServiceTest {
     when(firstAccess.pending(saved)).thenReturn(false);
 
     var response =
-        service.invite(new AccountInvitationCommand(request.email(), request.accountType()));
+        service.invite(new AccountInvitationRequest(request.email(), request.accountType()));
 
     assertEquals("new@example.com", response.email());
     var captor = org.mockito.ArgumentCaptor.forClass(User.class);
@@ -105,7 +104,7 @@ class AdminUserServiceTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            service.invite(new AccountInvitationCommand("existing@example.com", AccountType.USER)));
+            service.invite(new AccountInvitationRequest("existing@example.com", AccountType.USER)));
   }
 
   @Test

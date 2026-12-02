@@ -1,7 +1,8 @@
 package com.example.nss.shared.service;
 
 import com.example.nss.shared.repository.CacheEpochRepository;
-import java.util.Map;
+import com.example.nss.shared.dto.mapper.CacheEpochMapper;
+import com.example.nss.shared.dto.response.CacheEpochResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CacheEpochService {
   private final CacheEpochRepository repository;
+  private final CacheEpochMapper mapper;
 
   public void bump(String namespace) {
     if (!java.util.Set.of("posts", "bulletins", "institutional", "legal").contains(namespace))
@@ -16,7 +18,7 @@ public class CacheEpochService {
     repository.increment(namespace);
   }
 
-  public Map<String, Long> current() {
-    return repository.current();
+  public CacheEpochResponse current() {
+    return mapper.toResponse(repository.current());
   }
 }

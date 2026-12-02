@@ -1,6 +1,6 @@
 package com.example.nss.user.service;
 
-import com.example.nss.user.entity.AccountInvitationCommand;
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.InvitationView;
 import com.example.nss.user.entity.User;
@@ -50,7 +50,7 @@ public class AdminUserService {
   }
 
   @Transactional
-  public ManagedUserResponse invite(AccountInvitationCommand request) {
+  public ManagedUserResponse invite(AccountInvitationRequest request) {
     requireAdmin();
     String normalizedEmail = EmailNormalizer.normalize(request.email());
     if (users.findByEmailIgnoreCase(normalizedEmail).isPresent())

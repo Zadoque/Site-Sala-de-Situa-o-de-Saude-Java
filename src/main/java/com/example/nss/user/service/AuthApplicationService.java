@@ -10,6 +10,7 @@ import com.example.nss.user.dto.request.PasswordResetCompleteRequest;
 import com.example.nss.user.dto.request.PasswordResetRequest;
 import com.example.nss.user.dto.response.FirstAccessDetailsResponse;
 import com.example.nss.user.dto.response.LoginResponse;
+import com.example.nss.user.dto.response.MeResponse;
 import com.example.nss.user.dto.response.StepUpResponse;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.CustomUserDetailsService;
@@ -23,10 +24,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 /**
@@ -142,6 +147,16 @@ public class AuthApplicationService {
         .map(a -> a.substring("PERM_".length()))
         .forEach(permissions::add);
     return permissions;
+  }
+
+  public MeResponse currentUser() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken)
+      throw new AccessDeniedException("Autenticação obrigatória");
+    var user = userMapper.toResponse(users.getByEmail(authentication.getName()));
+    return authMapper.toMeResponse(user, permissions(authentication.getAuthorities()));
   }
 
   private boolean hasAutomaticMapAccess(

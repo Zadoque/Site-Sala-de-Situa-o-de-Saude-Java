@@ -3,6 +3,7 @@ package com.example.nss.architecture;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.core.domain.Dependency;
@@ -21,9 +22,39 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @AnalyzeClasses(packages = "com.example.nss", importOptions = ImportOption.DoNotIncludeTests.class)
 class LayeredArchitectureTest {
+  private static final Set<String> FEATURE_PACKAGES =
+      Set.of("config", "controller", "dto", "entity", "exception", "repository", "security", "service");
+  private static final Set<String> SHARED_PACKAGES =
+      Set.of("audit", "config", "controller", "dto", "exception", "repository", "security", "service");
+
+  @ArchTest
+  static void features_use_only_authorized_package_categories(JavaClasses classes) {
+    List<String> violations = new ArrayList<>();
+    for (JavaClass javaClass : classes) {
+      String packageName = javaClass.getPackageName();
+      String prefix = "com.example.nss.";
+      if (!packageName.startsWith(prefix)) continue;
+      String[] parts = packageName.substring(prefix.length()).split("\\.");
+      if (parts.length < 2) {
+        violations.add(javaClass.getName());
+        continue;
+      }
+      Set<String> allowed = parts[0].equals("shared") ? SHARED_PACKAGES : FEATURE_PACKAGES;
+      if (!allowed.contains(parts[1])) violations.add(javaClass.getName());
+    }
+    assertTrue(
+        violations.isEmpty(),
+        () -> "Tipos fora dos pacotes técnicos autorizados: " + String.join(", ", violations));
+  }
+
+  @ArchTest
+  static final ArchRule feature_slices_must_be_free_of_cycles =
+      slices().matching("com.example.nss.(*)..").should().beFreeOfCycles();
+
   @ArchTest
   static final ArchRule analytics_must_not_depend_on_user =
       noClasses()
@@ -44,21 +75,19 @@ class LayeredArchitectureTest {
 
   @ArchTest
   static void shared_must_not_depend_on_feature_classes(JavaClasses classes) {
-    noClasses()
-        .that()
-        .resideInAnyPackage("..shared..")
-        .should()
-        .dependOnClassesThat()
-        .resideInAnyPackage(
-            "com.example.nss.analytics..",
-            "com.example.nss.audit..",
-            "com.example.nss.bulletin..",
-            "com.example.nss.cms..",
-            "com.example.nss.institutional..",
-            "com.example.nss.municipal..",
-            "com.example.nss.user..",
-            "com.example.nss.veterinary..")
-        .check(classes);
+    List<String> violations = new ArrayList<>();
+    for (JavaClass source : classes) {
+      if (!"shared".equals(feature(source.getPackageName()))) continue;
+      for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
+        JavaClass target = dependency.getTargetClass();
+        String targetFeature = feature(target.getPackageName());
+        if (targetFeature != null && !targetFeature.equals("shared"))
+          violations.add(source.getName() + " -> " + target.getName());
+      }
+    }
+    assertTrue(
+        violations.isEmpty(),
+        () -> "shared depende de implementações de feature: " + String.join(", ", violations));
   }
 
   @ArchTest
@@ -94,7 +123,8 @@ class LayeredArchitectureTest {
     return sourceFeature.equals("cms")
         && (target.getName().equals("com.example.nss.audit.service.AuditEventRecorder")
             || target.getName().equals("com.example.nss.bulletin.service.PublicBulletinQuery")
-            || targetPackage.startsWith("com.example.nss.bulletin.dto.response"));
+            || target.getName().equals("com.example.nss.bulletin.dto.response.PublicBulletinPageResponse")
+            || target.getName().equals("com.example.nss.bulletin.dto.response.PublicBulletinResponse"));
   }
 
   @ArchTest
@@ -107,6 +137,24 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..repository..");
 
   @ArchTest
+  static final ArchRule controllers_must_not_access_mappers =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..dto.mapper..");
+
+  @ArchTest
+  static final ArchRule repositories_must_not_access_controllers =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..repository..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..controller..");
+
+  @ArchTest
   static final ArchRule controllers_must_not_depend_on_persistence_entities =
       noClasses()
           .that()
@@ -114,6 +162,15 @@ class LayeredArchitectureTest {
           .should()
           .dependOnClassesThat()
           .areAnnotatedWith(Entity.class);
+
+  @ArchTest
+  static final ArchRule controllers_must_not_depend_on_entity_packages =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..entity..");
 
   @ArchTest
   static final ArchRule epidemiology_controller_must_delegate_mapping =
@@ -191,14 +248,46 @@ class LayeredArchitectureTest {
       if (!source.getPackageName().contains(".dto.mapper")) continue;
       for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
         JavaClass target = dependency.getTargetClass();
-        if (target.isAnnotatedWith(Repository.class)
+        boolean projection = target.isRecord() || target.isInterface();
+        if ((target.isAnnotatedWith(Repository.class) && !target.isRecord())
             || (target.getPackageName().contains(".repository")
-                && !target.getSimpleName().endsWith("Row")
-                && !target.getSimpleName().endsWith("Projection")))
+                && (!projection
+                    || !source.getPackageName().startsWith(featureRoot(target)))))
           violations.add(source.getName() + " -> " + target.getName());
       }
     }
     assertTrue(violations.isEmpty(), () -> "Mappers acoplados a repositórios:\n" + String.join("\n", violations));
+  }
+
+  private static String featureRoot(JavaClass type) {
+    String prefix = "com.example.nss.";
+    String packageName = type.getPackageName();
+    if (!packageName.startsWith(prefix)) return "";
+    return prefix + packageName.substring(prefix.length()).split("\\.")[0] + ".";
+  }
+
+  @ArchTest
+  static void repositories_use_only_their_feature_request_or_response_dtos(JavaClasses classes) {
+    List<String> violations = new ArrayList<>();
+    for (JavaClass source : classes) {
+      if (!source.getPackageName().contains(".repository")) continue;
+      for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
+        JavaClass target = dependency.getTargetClass();
+        String targetPackage = target.getPackageName();
+        if (!targetPackage.contains(".dto.")) continue;
+        String dtoType = targetPackage.substring(targetPackage.indexOf(".dto.") + 5);
+        boolean requestDto = dtoType.startsWith("request");
+        boolean cachedResponse =
+            dtoType.startsWith("response")
+                && source.getSimpleName().equals("AnalyticsResponseCache");
+        if (!feature(source.getPackageName()).equals(feature(targetPackage))
+            || !(requestDto || cachedResponse))
+          violations.add(source.getName() + " -> " + target.getName());
+      }
+    }
+    assertTrue(
+        violations.isEmpty(),
+        () -> "Repository usa DTO fora de request/response da feature: " + String.join(", ", violations));
   }
 
   @ArchTest

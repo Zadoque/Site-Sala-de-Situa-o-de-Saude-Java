@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
 import com.example.nss.shared.service.MailService;
-import com.example.nss.user.entity.AccountInvitationCommand;
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.FirstAccessToken;
 import com.example.nss.user.entity.User;
@@ -46,7 +46,7 @@ class AdminUserServicePersistenceIT {
   void invitesSearchesAndDeactivatesAUserUsingPersistentState() {
     String email = "persistence-admin@nss.test";
 
-    var invited = service.invite(new AccountInvitationCommand(email, AccountType.USER));
+    var invited = service.invite(new AccountInvitationRequest(email, AccountType.USER));
 
     User persisted = users.findByEmail(email).orElseThrow();
     FirstAccessToken invitation = tokens.findByUserId(persisted.getId()).orElseThrow();
@@ -67,7 +67,7 @@ class AdminUserServicePersistenceIT {
   @Test
   void resetsPasswordByClearingCredentialsAndPersistingAResetInvitation() {
     String email = "persistence-reset@nss.test";
-    service.invite(new AccountInvitationCommand(email, AccountType.USER));
+    service.invite(new AccountInvitationRequest(email, AccountType.USER));
     User persisted = users.findByEmail(email).orElseThrow();
     persisted.setPassword("old-password");
     users.save(persisted);
@@ -90,11 +90,11 @@ class AdminUserServicePersistenceIT {
   @Test
   void rejectsASecondInvitationForTheSamePersistentEmail() {
     String email = "persistence-duplicate@nss.test";
-    service.invite(new AccountInvitationCommand(email, AccountType.USER));
+    service.invite(new AccountInvitationRequest(email, AccountType.USER));
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> service.invite(new AccountInvitationCommand(email.toUpperCase(), AccountType.USER)));
+        () -> service.invite(new AccountInvitationRequest(email.toUpperCase(), AccountType.USER)));
 
     assertNotNull(users.findByEmail(email).orElse(null));
   }

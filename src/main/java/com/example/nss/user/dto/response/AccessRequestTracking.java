@@ -1,4 +1,4 @@
-package com.example.nss.user.entity;
+package com.example.nss.user.dto.response;
 
 import java.time.Instant;
 import java.util.UUID;

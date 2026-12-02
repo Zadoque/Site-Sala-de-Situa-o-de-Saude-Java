@@ -38,6 +38,7 @@ Consuma o schema preparado pelo NSS-database e mantenha sessões de refresh no R
 ### Verificação arquitetural
 
 - A suíte ArchUnit deve impedir controllers de acessar repositories, repositories de acessar services e entities de acessar camadas externas.
+- Siga `docs/audit/architecture/RULES.md`: features descobertas sob `com.example.nss` usam somente os pacotes autorizados; controllers não dependem de entities/mappers, repositories não dependem de controllers e slices de features não formam ciclos. Mappers podem usar apenas projeções record/interface do repository da mesma feature; sufixos não concedem exceções.
 - A suíte deve exigir a localização correta de controllers, services, repositories, configurações e DTOs, além de rejeitar novos contratos HTTP genéricos ou `Input` quando houver contrato específico.
 - Antes de concluir uma feature, execute as verificações relevantes do Maven, incluindo testes unitários, integração com PostgreSQL/Redis, Spotless, Checkstyle, PMD e PIT dirigido quando aplicável.
 - Registre no PR os comandos executados, resultados, achados e limitações. Falhas ou verificações não executadas permanecem explícitas.

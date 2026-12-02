@@ -5,12 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.dto.request.ActivationRequest;
 import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
-import com.example.nss.user.entity.AccountInvitationCommand;
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.service.AdminUserService;
 import java.util.List;
@@ -57,7 +56,7 @@ class AdminUserControllerTest {
             List.of(),
             List.of(),
             List.of());
-    when(service.invite(new AccountInvitationCommand(request.email(), request.accountType())))
+    when(service.invite(new AccountInvitationRequest(request.email(), request.accountType())))
         .thenReturn(response);
 
     var result = controller.invite(request);

@@ -10,8 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.nss.shared.service.MailService;
-import com.example.nss.user.entity.AccessDecisionCommand;
-import com.example.nss.user.entity.AccessRequestCommand;
+import com.example.nss.user.dto.request.AccessDecisionRequest;
+import com.example.nss.user.dto.request.AccessRequestRequest;
+import com.example.nss.user.dto.response.AccessRequestStatusResponse;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
@@ -77,8 +78,13 @@ class PublicAccessRequestPostgresIT {
   void creates256BitVerificationTokenStoredAsHashAndEncryptedForEmailOnly() {
     var submission =
         accessRequests.submit(
-            new AccessRequestCommand(
-                "Ana Silva", "ana@nss.test", "Consulta epidemiológica", "USUARIO_COMUM"));
+            new AccessRequestRequest(
+                "Ana Silva",
+                "ana@nss.test",
+                "Consulta epidemiológica",
+                "USUARIO_COMUM",
+                true,
+                true));
     String ciphertext =
         jdbc.queryForObject(
             "SELECT payload->>'tokenCiphertext' FROM messaging.outbox WHERE template_key='access-request-verify'",
@@ -281,7 +287,7 @@ class PublicAccessRequestPostgresIT {
         "USUARIO_COMUM",
         "PENDING_REVIEW");
     String key = UUID.randomUUID().toString();
-    var decision = new AccessDecisionCommand("REJECT", "Documentação incompleta", null);
+    var decision = new AccessDecisionRequest("REJECT", "Documentação incompleta", null);
 
     var status = decideAsAdmin(requestId, decision, key, "reviewer@nss.test");
 
@@ -331,7 +337,7 @@ class PublicAccessRequestPostgresIT {
     var result =
         decideAsAdmin(
             requestId,
-            new AccessDecisionCommand("APPROVE", "Aprovado", List.of("USUARIO_COMUM")),
+            new AccessDecisionRequest("APPROVE", "Aprovado", List.of("USUARIO_COMUM")),
             key,
             reviewer.getEmail());
 
@@ -400,7 +406,7 @@ class PublicAccessRequestPostgresIT {
         () ->
             decideAsAdmin(
                 explicitRequest,
-                new AccessDecisionCommand("APPROVE", "approved", List.of("CHEFE_GERAL")),
+                new AccessDecisionRequest("APPROVE", "approved", List.of("CHEFE_GERAL")),
                 explicitKey,
                 reviewerEmail));
     assertThrows(
@@ -408,7 +414,7 @@ class PublicAccessRequestPostgresIT {
         () ->
             decideAsAdmin(
                 desiredRequest,
-                new AccessDecisionCommand("APPROVE", "approved", null),
+                new AccessDecisionRequest("APPROVE", "approved", null),
                 desiredKey,
                 reviewerEmail));
 
@@ -453,8 +459,8 @@ class PublicAccessRequestPostgresIT {
     return users.saveAndFlush(user);
   }
 
-  private com.example.nss.user.entity.AccessRequestStatus decideAsAdmin(
-      UUID requestId, AccessDecisionCommand command, String key, String email) {
+  private AccessRequestStatusResponse decideAsAdmin(
+      UUID requestId, AccessDecisionRequest command, String key, String email) {
     if (users.findByEmailIgnoreCase(email).isEmpty())
       persist(email, "Access reviewer", AccountType.ADMIN);
     SecurityContextHolder.getContext()
