@@ -14,7 +14,9 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
+import jakarta.persistence.Entity;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.ArrayList;
 import java.util.List;
@@ -102,6 +104,24 @@ class LayeredArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("..repository..");
+
+  @ArchTest
+  static final ArchRule controllers_must_not_depend_on_persistence_entities =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..controller..")
+          .should()
+          .dependOnClassesThat()
+          .areAnnotatedWith(Entity.class);
+
+  @ArchTest
+  static final ArchRule epidemiology_controller_must_delegate_mapping =
+      noClasses()
+          .that()
+          .haveFullyQualifiedName("com.example.nss.analytics.controller.EpidemiologyController")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..analytics.entity..", "..analytics.dto.mapper..");
 
   @ArchTest
   static final ArchRule repositories_must_not_access_services =
@@ -193,10 +213,22 @@ class LayeredArchitectureTest {
   static final ArchRule domain_exceptions_must_not_depend_on_http =
       noClasses()
           .that()
-          .resideInAnyPackage("..exception..")
+          .resideInAnyPackage("com.example.nss..")
+          .and()
+          .areAssignableTo(Throwable.class)
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("org.springframework.http..", "org.springframework.web..");
+
+  @ArchTest
+  static final ArchRule exception_types_are_in_exception_packages =
+      classes()
+          .that()
+          .resideInAnyPackage("com.example.nss..")
+          .and()
+          .areAssignableTo(Throwable.class)
+          .should()
+          .resideInAnyPackage("..exception");
 
   @ArchTest
   static final ArchRule repositories_are_located_in_repository =
@@ -239,12 +271,35 @@ class LayeredArchitectureTest {
           .resideInAnyPackage("..shared.config..");
 
   @ArchTest
-  static final ArchRule servlet_advice_is_in_controller_packages =
+  static final ArchRule exception_advice_is_in_exception_packages =
       classes()
           .that()
           .areAnnotatedWith(RestControllerAdvice.class)
+          .or()
+          .areAnnotatedWith(ControllerAdvice.class)
           .should()
-          .resideInAnyPackage("..controller..");
+          .resideInAnyPackage("..exception");
+
+  @ArchTest
+  static void application_and_contract_layers_do_not_depend_on_exception_handlers(
+      JavaClasses classes) {
+    List<String> violations = new ArrayList<>();
+    for (JavaClass source : classes) {
+      if (!source.getPackageName().contains(".service")
+          && !source.getPackageName().contains(".repository")
+          && !source.getPackageName().contains(".entity")
+          && !source.getPackageName().contains(".dto")) continue;
+      for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
+        JavaClass target = dependency.getTargetClass();
+        if (target.isAnnotatedWith(RestControllerAdvice.class)
+            || target.isAnnotatedWith(ControllerAdvice.class))
+          violations.add(source.getName() + " -> " + target.getName());
+      }
+    }
+    assertTrue(
+        violations.isEmpty(),
+        () -> "Camadas internas dependem de handlers HTTP:\n" + String.join("\n", violations));
+  }
 
   @ArchTest
   static final ArchRule persistence_rows_are_in_repository_packages =

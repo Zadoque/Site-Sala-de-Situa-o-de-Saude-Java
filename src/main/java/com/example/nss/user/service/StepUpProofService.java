@@ -11,6 +11,11 @@ import org.springframework.stereotype.Service;
 public class StepUpProofService {
   private final JwtService jwtService;
   private final RefreshSessionService refreshSessions;
+  private final UserService users;
+
+  public void requireValid(String proof, String actorEmail) {
+    requireValid(proof, users.entityByEmail(actorEmail));
+  }
 
   public void requireValid(String proof, User actor) {
     if (!jwtService.isStepUpProofValid(

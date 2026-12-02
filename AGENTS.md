@@ -18,6 +18,7 @@ Consuma o schema preparado pelo NSS-database e mantenha sessões de refresh no R
 - Cada operação HTTP deve ter o contrato de entrada e saída adequado ao seu caso de uso. Não reutilize uma response apenas para agrupar respostas de telas ou operações diferentes.
 - Mappers são responsáveis pelas conversões entre request, entidade, projection e response. Use MapStruct quando aplicável e explicite os campos sensíveis ou não triviais.
 - Controllers cuidam somente da camada HTTP: binding, validação, autenticação/autorização de entrada, status HTTP e delegação ao service.
+- Classes de exceção e classes `@ControllerAdvice`/`@RestControllerAdvice` ficam diretamente em `feature/exception` ou `shared/exception`, sem subpacotes. Exceções permanecem independentes de HTTP/Servlet; handlers podem converter falhas em respostas HTTP.
 - Services concentram regras de negócio, transações e orquestração. Podem receber requests e devolver responses por meio dos mappers, seguindo o padrão adotado no Rep_Max.
 - Repositories cuidam somente de persistência e consultas. Projections e row mappers permanecem internos à camada de persistência; não montam contratos HTTP.
 - Entities não dependem de controllers, services, repositories ou DTOs.

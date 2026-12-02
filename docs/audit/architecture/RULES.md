@@ -5,15 +5,14 @@ Fonte de verdade para a auditoria desta branch. Mantém MVC e monólito modular 
 | Origem | Dependências internas permitidas |
 |---|---|
 | config | Componentes necessários à composição de infraestrutura e beans |
-| entity | Entity e exceções de domínio |
+| entity | Entidades e tipos de valor de domínio |
 | dto/request | DTOs de entrada e tipos de valor |
 | dto/response | DTOs de saída e tipos de valor |
 | dto/mapper | Entity, request, response e mapper |
 | repository | Entity, repository e projection de persistência |
 | service | Entity, repository, DTO, mapper, domínio e contratos explícitos |
 | controller | Services, request/response e identidade autenticada |
-| exception/domain | Exceções de domínio independentes de HTTP |
-| exception/handler | Exceções, DTO de erro e infraestrutura HTTP |
+| exception | Classes de exceção e handlers `@ControllerAdvice`/`@RestControllerAdvice`; exceções independem de HTTP, handlers convertem falhas em respostas HTTP |
 | security/authentication | Contratos de identidade, autenticação e sessão |
 | security/authorization | Contratos, políticas e provedores autorizados |
 | security/filter | Infraestrutura e contratos necessários aos filtros |
@@ -24,7 +23,8 @@ Fonte de verdade para a auditoria desta branch. Mantém MVC e monólito modular 
 - Services não dependem de controllers nem manipulam tipos HTTP; autorização contextual fica na fronteira do caso de uso.
 - Repositories não dependem de services/controllers. Row/projection de persistência fica interno à feature.
 - Entities e DTOs não dependem de camadas externas; mappers não consultam persistência nem aplicam regra de negócio.
-- Exceções de domínio não dependem de HTTP.
+- Classes de exceção e handlers ficam diretamente no pacote `exception`, sem subpacotes. Exceções não dependem de HTTP/Servlet; handlers podem usar infraestrutura HTTP/Servlet para preservar os contratos de erro.
+- Services, repositories, entities e DTOs não dependem de handlers de exceção.
 - Features não importam implementações internas de outra feature. Integrações necessárias usam contratos públicos e justificativa registrada.
 - `shared` fornece mecanismo/contrato transversal e não importa classes concretas de features.
 - Configuração global não contém regras de negócio. Componentes de segurança específicos seguem no módulo que fornece dados/políticas.

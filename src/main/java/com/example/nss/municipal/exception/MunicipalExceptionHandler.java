@@ -1,4 +1,4 @@
-package com.example.nss.municipal.controller;
+package com.example.nss.municipal.exception;
 
 import com.example.nss.municipal.dto.response.DuplicateUploadErrorResponse;
 import com.example.nss.municipal.exception.DuplicateUploadException;

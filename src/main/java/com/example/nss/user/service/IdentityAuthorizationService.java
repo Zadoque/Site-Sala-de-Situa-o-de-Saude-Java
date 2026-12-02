@@ -19,6 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class IdentityAuthorizationService {
   private final IdentityAuthorizationRepository repository;
+  private final UserService users;
+
+  @Transactional
+  public UserAuthorizationSummary assignRole(
+      long target, String actorEmail, String role, String reason, String idempotencyKey) {
+    return assignRole(target, users.entityByEmail(actorEmail).getId(), role, reason, idempotencyKey);
+  }
 
   @Transactional
   public UserAuthorizationSummary assignRole(
@@ -54,6 +61,12 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
+  public UserAuthorizationSummary revokeRole(
+      long target, String actorEmail, String role, String reason, String idempotencyKey) {
+    return revokeRole(target, users.entityByEmail(actorEmail).getId(), role, reason, idempotencyKey);
+  }
+
+  @Transactional
   public UserAuthorizationSummary assignGrant(
       long target,
       long actor,
@@ -83,9 +96,33 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
+  public UserAuthorizationSummary assignGrant(
+      long target,
+      String actorEmail,
+      String permission,
+      String reason,
+      UUID clinicId,
+      String idempotencyKey) {
+    return assignGrant(
+        target, users.entityByEmail(actorEmail).getId(), permission, reason, clinicId, idempotencyKey);
+  }
+
+  @Transactional
   public UserAuthorizationSummary revokeGrant(
       long target, long actor, String permission, String reason, String idempotencyKey) {
     return revokeGrant(target, actor, permission, reason, null, idempotencyKey);
+  }
+
+  @Transactional
+  public UserAuthorizationSummary revokeGrant(
+      long target,
+      String actorEmail,
+      String permission,
+      String reason,
+      UUID clinicId,
+      String idempotencyKey) {
+    return revokeGrant(
+        target, users.entityByEmail(actorEmail).getId(), permission, reason, clinicId, idempotencyKey);
   }
 
   @Transactional

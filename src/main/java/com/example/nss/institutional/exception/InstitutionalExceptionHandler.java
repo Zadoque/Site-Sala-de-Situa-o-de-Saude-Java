@@ -1,8 +1,8 @@
-package com.example.nss.institutional.controller;
+package com.example.nss.institutional.exception;
 
 import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
 import com.example.nss.institutional.exception.InstitutionalNotFoundException;
-import com.example.nss.shared.controller.ErrorResponseFactory;
+import com.example.nss.shared.exception.ErrorResponseFactory;
 import com.example.nss.shared.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;

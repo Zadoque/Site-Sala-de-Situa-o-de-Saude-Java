@@ -31,6 +31,7 @@ class IdentityAuthorizationServiceTest {
   private static final long ACTOR = 3L;
 
   @Mock private IdentityAuthorizationRepository repository;
+  @Mock private UserService users;
   @InjectMocks private IdentityAuthorizationService service;
 
   @Test

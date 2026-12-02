@@ -1,6 +1,6 @@
-package com.example.nss.veterinary.controller;
+package com.example.nss.veterinary.exception;
 
-import com.example.nss.shared.controller.ErrorResponseFactory;
+import com.example.nss.shared.exception.ErrorResponseFactory;
 import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.veterinary.exception.ClinicVersionConflictException;
 import jakarta.servlet.http.HttpServletRequest;

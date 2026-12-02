@@ -1,4 +1,4 @@
-package com.example.nss.shared.controller;
+package com.example.nss.shared.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;

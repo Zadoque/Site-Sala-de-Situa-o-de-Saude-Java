@@ -1,10 +1,6 @@
-package com.example.nss.shared.controller;
+package com.example.nss.shared.exception;
 
 import com.example.nss.shared.dto.response.ErrorResponse;
-import com.example.nss.shared.exception.IdempotencyConflictException;
-import com.example.nss.shared.exception.MailDeliveryException;
-import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
-import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.security.filter.RequestIdFilter;
 import com.example.nss.shared.security.AuthorizationDeniedRecorder;

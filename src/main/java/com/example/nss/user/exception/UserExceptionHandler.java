@@ -1,6 +1,6 @@
-package com.example.nss.user.controller;
+package com.example.nss.user.exception;
 
-import com.example.nss.shared.controller.ErrorResponseFactory;
+import com.example.nss.shared.exception.ErrorResponseFactory;
 import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.shared.exception.AuthStoreUnavailableException;
 import com.example.nss.shared.exception.RateLimitExceededException;

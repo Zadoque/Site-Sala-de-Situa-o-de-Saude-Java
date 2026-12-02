@@ -6,7 +6,6 @@ import com.example.nss.user.dto.request.RoleChangeRequest;
 import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.user.service.IdentityAuthorizationService;
 import com.example.nss.user.service.StepUpProofService;
-import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class IdentityAuthorizationController {
   private final IdentityAuthorizationService service;
-  private final UserService users;
   private final StepUpProofService stepUpProofs;
   private final UserMapper mapper;
 
@@ -33,7 +31,7 @@ public class IdentityAuthorizationController {
     return mapper.toUserSummaryResponse(
         service.assignRole(
             userId,
-            users.entityByEmail(authentication.getName()).getId(),
+            authentication.getName(),
             input.role(),
             input.reason(),
             key));
@@ -48,10 +46,9 @@ public class IdentityAuthorizationController {
       @RequestHeader("X-Step-Up-Proof") String proof,
       @RequestParam(defaultValue = "revogação administrativa") String reason,
       Authentication authentication) {
-    var actor = users.entityByEmail(authentication.getName());
-    stepUpProofs.requireValid(proof, actor);
+    stepUpProofs.requireValid(proof, authentication.getName());
     return mapper.toUserSummaryResponse(
-        service.revokeRole(userId, actor.getId(), role, reason, key));
+        service.revokeRole(userId, authentication.getName(), role, reason, key));
   }
 
   @PostMapping("/grants")
@@ -64,7 +61,7 @@ public class IdentityAuthorizationController {
     return mapper.toUserSummaryResponse(
         service.assignGrant(
             userId,
-            users.entityByEmail(authentication.getName()).getId(),
+            authentication.getName(),
             input.permission(),
             input.reason(),
             input.clinicId(),
@@ -80,13 +77,11 @@ public class IdentityAuthorizationController {
       @RequestParam(defaultValue = "revogação administrativa") String reason,
       @RequestParam(required = false) java.util.UUID clinicId,
       Authentication authentication) {
-    var actor = users.entityByEmail(authentication.getName());
     return mapper.toUserSummaryResponse(
-        service.revokeGrant(userId, actor.getId(), permission, reason, clinicId, key));
+        service.revokeGrant(userId, authentication.getName(), permission, reason, clinicId, key));
   }
 
   private void verifyStepUp(String proof, Authentication authentication) {
-    var actor = users.entityByEmail(authentication.getName());
-    stepUpProofs.requireValid(proof, actor);
+    stepUpProofs.requireValid(proof, authentication.getName());
   }
 }
