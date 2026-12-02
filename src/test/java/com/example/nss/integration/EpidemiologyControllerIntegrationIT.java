@@ -2,34 +2,34 @@ package com.example.nss.integration;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.analytics.entity.Geography;
+import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
+import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.repository.DiseaseRow;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
-import com.example.nss.analytics.service.EpidemiologyService;
-import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
+import com.example.nss.analytics.service.EpidemiologyService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -156,6 +156,21 @@ class EpidemiologyControllerIntegrationIT {
     org.junit.jupiter.api.Assertions.assertThrows(
         AccessDeniedException.class,
         () -> service.query("MUNICIPALITY", new EpidemiologyFilterRequest("DENG", 2026, null, null, null, null, null, null, null)));
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  @WithMockUser(roles = "USER")
+  void deniesExportServiceInvocationBeforeRepositoryAccess() {
+    org.junit.jupiter.api.Assertions.assertThrows(
+        AccessDeniedException.class,
+        () -> service.export(new EpidemiologyExportRequest("DENG", 2026, 1, "MUNICIPALITY")));
+
+    verify(grantScope)
+        .isAllowed(
+            any(Authentication.class),
+            eq(Geography.MUNICIPALITY),
+            any(EpidemiologyFilterRequest.class));
     verifyNoInteractions(repository);
   }
 }

@@ -159,3 +159,21 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 - `SecurityConfig` agora exige autenticação sob `/api/v1/**` e nega demais rotas sem matcher; REST controllers declaram política de classe, e ArchUnit fiscaliza política restritiva. ITs de autenticação, solicitações públicas, administração e analytics verificam as exceções de acesso.
 - O primeiro lote de ITs encontrou falhas relacionadas à omissão de CSRF no escopo method-security; após incluir a anotação, os testes foram repetidos (resultado em VALIDATION.md). Nenhuma mudança de rota ou DTO.
 - Próxima etapa: M2 e M3 em sequência; inventário M4 permanece sem revisão semântica integral. Não reabrir achados concluídos.
+
+### Checkpoint CP-007 — M2 residual concluído e plano atualizado (2026-12-02)
+
+- Hora: 01:01 BRT; total desde 23:39:09 = 1h22m; restante até o limite conservador 06:57:09 = 5h56m. O commit/push de G-017 é `2cf9cdc`.
+- Fechada a única lacuna registrada em M2/S-003: teste via proxy Spring confirma que export humano sem grant é negado antes de qualquer acesso ao repository. `EpidemiologyControllerIntegrationIT` passou 7/7; as 95 unitárias e 8 ITs anteriores de filtros/cache/território continuam como evidência do restante de S-003. M2 concluído sem reexecutar essas suítes.
+- Contagem determinística atual: 295 linhas no inventário, 235 com revisão semântica iniciada como pendente (53 alto, 69 médio, 113 baixo), incluindo pendências prefixadas de arquivos adicionados. M4 segue com 100 candidatos profundos e 135 para revisão conjunta por responsabilidade/dependência. Esta contagem não quer dizer que os 235 sejam trabalho homogêneo.
+- A faixa antiga de 18–28h continua sem duração por arquivo ou marco que a sustente. Desde CP-005, ArchUnit 32/32 levou 32,4s e IT M1 31/31 levou 62s; são tempos de comando, não taxa de revisão semântica. Resta medir M3/M4 e PIT; confiança da projeção continua baixa.
+
+| Marco restante | Trabalho objetivo pendente | Ritmo observado | Projeção atual | Gargalo | Estratégia alternativa e tempo após otimização |
+|---|---|---|---:|---|---|
+| M3 | 4 mudanças listadas: portas audit/bulletin, orquestração PublicSearch, encoder CSV | nenhum tempo por mudança registrado | 40m | fronteiras e callers cruzados | `rg` callers + `git mv` quando necessário, testes existentes em lote; **25m** |
+| M4 | 100 revisões profundas + 135 em grupos; 235 registros semanticamente pendentes | 0 arquivo/minuto medido; revisão é heterogênea | 240m | leitura semântica de serviços/security/SQL | usar Graphify/RTK para navegação, padrões de responsabilidade, profundidade proporcional ao risco; **120m**, hipótese não medida |
+| M5 | 13 categorias normativas G-014 | ArchUnit 32/32 em 32,4s; análise dos falsos positivos sem taxa registrada | 40m | cobertura entre features e exceções legítimas | regras descobertas automaticamente e verificação por package/type; **30m** |
+| M6 | 5 grupos: Verify/integrações, cobertura JaCoCo, PIT, contratos/OpenAPI/cache, Graphify final | Verify antigo 3m54 agregado; PIT final e Graphify final sem duração | 100m | PIT/Verify podem compilar e disputar serviços/cache | serializar Maven, reutilizar Redis/caches e gerar cada artefato uma vez; **110m** |
+| M7 | 1 reconciliação final, diff, commit e push | sem tempo de checkpoint registrado | 20m | dependência dos gates anteriores | atualização atômica do ledger e publicação; **20m** |
+
+- Projeção restante: 440m sem otimização versus 305m com a estratégia; margem teórica de 51m ante 356m disponíveis. A previsão depende especialmente da hipótese não medida de 120m para M4 e da duração PIT; se não couber, manter qualidade/gates e declarar o que não coube.
+- Próxima ação: iniciar M3 pela menor mudança com fronteira clara e verificar callers/testes afetados; seguir para M4 em grupos, sem reabrir S-003/G-013/G-017.
