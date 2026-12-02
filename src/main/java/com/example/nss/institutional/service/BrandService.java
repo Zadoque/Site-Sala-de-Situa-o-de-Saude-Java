@@ -4,6 +4,7 @@ import com.example.nss.institutional.dto.mapper.InstitutionalMapper;
 import com.example.nss.institutional.dto.response.BrandAssetResponse;
 import com.example.nss.institutional.dto.response.BrandResponse;
 import com.example.nss.institutional.repository.BrandRepository;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -12,9 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -36,18 +35,16 @@ public class BrandService {
     try {
       objectKey = repository.approvedObjectKey(id);
     } catch (org.springframework.dao.EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(
-          HttpStatus.NOT_FOUND, "ativo institucional não encontrado", e);
+      throw new InstitutionalNotFoundException("ativo institucional não encontrado", e);
     }
     Path root = Path.of(assetRoot).toAbsolutePath().normalize();
     Path file = root.resolve(objectKey == null ? "" : objectKey).normalize();
     if (!file.startsWith(root) || !Files.isRegularFile(file))
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "ativo institucional não encontrado");
+      throw new InstitutionalNotFoundException("ativo institucional não encontrado");
     try {
       return new Asset(new FileSystemResource(file), Files.probeContentType(file));
     } catch (java.io.IOException e) {
-      throw new ResponseStatusException(
-          HttpStatus.NOT_FOUND, "ativo institucional não encontrado", e);
+      throw new InstitutionalNotFoundException("ativo institucional não encontrado", e);
     }
   }
 

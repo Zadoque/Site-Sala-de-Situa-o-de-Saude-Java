@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.municipal.dto.mapper.MunicipalUploadMapper;
+import com.example.nss.municipal.dto.request.UploadContent;
 import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.municipal.repository.MunicipalUploadRepository;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
@@ -23,7 +24,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
-import org.springframework.mock.web.MockMultipartFile;
+import java.io.ByteArrayInputStream;
 
 class MunicipalUploadServiceTest {
   private final MunicipalUploadRepository repository = mock(MunicipalUploadRepository.class);
@@ -298,9 +299,10 @@ class MunicipalUploadServiceTest {
         .thenReturn(new MunicipalUploadRepository.DownloadRow("../outside.csv", "VALID"));
     var error =
         assertThrows(
-            org.springframework.web.server.ResponseStatusException.class,
+            com.example.nss.shared.exception.ServiceFailure.class,
             () -> service().download(id));
-    assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, error.getStatusCode());
+    assertEquals(
+        com.example.nss.shared.exception.ServiceFailure.Kind.MISSING_RESOURCE, error.kind());
   }
 
   private void prepareReceive(UUID key, long limit) {
@@ -318,8 +320,9 @@ class MunicipalUploadServiceTest {
     return new MunicipalUploadService(repository, tempDir.toString(), new MunicipalUploadMapper());
   }
 
-  private MockMultipartFile csv(String filename, String text) {
-    return new MockMultipartFile("file", filename, "text/csv", text.getBytes());
+  private UploadContent csv(String filename, String text) {
+    byte[] bytes = text.getBytes();
+    return new UploadContent(filename, "text/csv", bytes.length, () -> new ByteArrayInputStream(bytes));
   }
 
   private MunicipalUploadRow row() {

@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
-import com.example.nss.institutional.exception.InstitutionalContentNotFoundException;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.institutional.repository.AboutRevisionRow;
 import com.example.nss.institutional.repository.InstitutionalAboutRepository;
 import com.example.nss.shared.service.CacheEpochService;
@@ -40,7 +40,7 @@ class AboutServiceTest {
 
     var error =
         assertThrows(
-            InstitutionalContentNotFoundException.class,
+            InstitutionalNotFoundException.class,
             () -> service(repository, mock(CacheEpochService.class)).published());
 
     assertEquals("página Sobre não publicada", error.getMessage());

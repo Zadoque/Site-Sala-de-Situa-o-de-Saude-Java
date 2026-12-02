@@ -5,9 +5,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.cms.repository.CmsAssetReferenceRepository;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 
 class CmsAssetReferenceServiceTest {
   @Test
@@ -18,7 +18,7 @@ class CmsAssetReferenceServiceTest {
         .thenReturn(new CmsAssetReferenceRepository.Revision(7L, "PUBLISHED"));
 
     assertThrows(
-        ResponseStatusException.class,
+        ServiceFailure.class,
         () ->
             new CmsAssetReferenceService(repository)
                 .attach(

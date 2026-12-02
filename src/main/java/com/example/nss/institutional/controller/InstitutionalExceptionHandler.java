@@ -1,7 +1,7 @@
 package com.example.nss.institutional.controller;
 
 import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
-import com.example.nss.institutional.exception.InstitutionalContentNotFoundException;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.shared.controller.ErrorResponseFactory;
 import com.example.nss.shared.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,10 +12,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(basePackages = "com.example.nss.institutional")
 public class InstitutionalExceptionHandler {
-  @ExceptionHandler(InstitutionalContentNotFoundException.class)
-  public ResponseEntity<ErrorResponse> contentNotFound(HttpServletRequest request) {
+  @ExceptionHandler(InstitutionalNotFoundException.class)
+  public ResponseEntity<ErrorResponse> contentNotFound(
+      InstitutionalNotFoundException exception, HttpServletRequest request) {
     return ErrorResponseFactory.response(
-        HttpStatus.NOT_FOUND, "NOT_FOUND", "página Sobre não publicada", request);
+        HttpStatus.NOT_FOUND, "NOT_FOUND", exception.getMessage(), request);
   }
 
   @ExceptionHandler(InstitutionalVersionConflictException.class)

@@ -1,5 +1,7 @@
 package com.example.nss.municipal.service;
 
+import com.example.nss.municipal.dto.request.UploadContent;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -19,7 +21,7 @@ class MunicipalUploadSafetyTest {
     var file =
         new MockMultipartFile(
             "file", "dados.csv", "text/csv", "municipio,=HYPERLINK(\"x\")".getBytes());
-    assertEquals("fórmula de planilha detectada", MunicipalUploadSafety.quarantineReason(file));
+    assertEquals("fórmula de planilha detectada", quarantineReason(file));
   }
 
   @Test
@@ -42,7 +44,7 @@ class MunicipalUploadSafetyTest {
             "dados.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             output.toByteArray());
-    assertEquals("fórmula de planilha detectada", MunicipalUploadSafety.quarantineReason(file));
+    assertEquals("fórmula de planilha detectada", quarantineReason(file));
   }
 
   @Test
@@ -57,7 +59,7 @@ class MunicipalUploadSafetyTest {
 
     assertEquals(
         "fórmula de planilha detectada",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "namespaced.xlsx",
@@ -68,7 +70,7 @@ class MunicipalUploadSafetyTest {
   @Test
   void acceptsFormulaFreeCsvAndInspectsLegacyXls() throws Exception {
     assertNull(
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "dados.csv", "text/csv", "municipio,casos\n3301009,2".getBytes())));
     var output = new java.io.ByteArrayOutputStream();
@@ -77,7 +79,7 @@ class MunicipalUploadSafetyTest {
       workbook.write(output);
     }
     assertNull(
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "dados.xls", "application/vnd.ms-excel", output.toByteArray())));
   }
@@ -86,7 +88,7 @@ class MunicipalUploadSafetyTest {
   void quarantinesAllowedExtensionWithIncompatibleMime() {
     assertEquals(
         "MIME declarado incompatível",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "dados.csv", "application/pdf", "municipio,casos\n3301009,2".getBytes())));
   }
@@ -94,7 +96,7 @@ class MunicipalUploadSafetyTest {
   @Test
   void acceptsMimeParametersAndNormalizesCase() {
     assertNull(
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.csv",
@@ -113,7 +115,7 @@ class MunicipalUploadSafetyTest {
             "application/vnd.ms-excel",
             "application/octet-stream")) {
       assertNull(
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile("file", "dados.csv", mime, csv)));
     }
 
@@ -124,7 +126,7 @@ class MunicipalUploadSafetyTest {
     }
     for (String mime : List.of("application/vnd.ms-excel", "application/octet-stream")) {
       assertNull(
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile("file", "dados.xls", mime, xls.toByteArray())));
     }
 
@@ -139,7 +141,7 @@ class MunicipalUploadSafetyTest {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/octet-stream")) {
       assertNull(
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile("file", "dados.xlsx", mime, xlsx)));
     }
   }
@@ -159,7 +161,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "link externo não permitido",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "dados.xls", "application/vnd.ms-excel", output.toByteArray())));
   }
@@ -178,7 +180,7 @@ class MunicipalUploadSafetyTest {
       workbook.write(output);
     }
     assertNull(
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "dados.xls", "application/vnd.ms-excel", output.toByteArray())));
   }
@@ -191,7 +193,7 @@ class MunicipalUploadSafetyTest {
             "dados.xlsm",
             "application/vnd.ms-excel.sheet.macroEnabled.12",
             new byte[] {1, 2, 3});
-    assertEquals("extensão de arquivo não permitida", MunicipalUploadSafety.quarantineReason(file));
+    assertEquals("extensão de arquivo não permitida", quarantineReason(file));
   }
 
   @Test
@@ -209,7 +211,7 @@ class MunicipalUploadSafetyTest {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             output.toByteArray());
     assertEquals(
-        "não foi possível inspecionar o conteúdo", MunicipalUploadSafety.quarantineReason(file));
+        "não foi possível inspecionar o conteúdo", quarantineReason(file));
   }
 
   @Test
@@ -222,7 +224,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "macro ou conteúdo incorporado não permitido",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.xlsx",
@@ -230,7 +232,7 @@ class MunicipalUploadSafetyTest {
                 output.toByteArray())));
     assertEquals(
         "assinatura XLSX inválida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.xlsx",
@@ -259,7 +261,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "link externo não permitido",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.xlsx",
@@ -277,7 +279,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "estrutura XLSX inválida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.xlsx",
@@ -295,7 +297,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "estrutura XLSX inválida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.xlsx",
@@ -316,7 +318,7 @@ class MunicipalUploadSafetyTest {
 
     assertEquals(
         "estrutura XLSX inválida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "blank-entry.xlsx",
@@ -328,16 +330,16 @@ class MunicipalUploadSafetyTest {
   void quarantinesInvalidNamesAndMissingOrBlankMimeTypes() {
     assertEquals(
         "extensão de arquivo não permitida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile("file", null, "text/csv", "a,b".getBytes())));
     assertEquals(
         "extensão de arquivo não permitida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile("file", "dados.xlsm", "text/csv", "a,b".getBytes())));
     for (String mime : new String[] {null, "  ", "application/pdf"}) {
       assertEquals(
           "MIME declarado incompatível",
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile("file", "dados.csv", mime, "a,b".getBytes())));
     }
   }
@@ -347,14 +349,14 @@ class MunicipalUploadSafetyTest {
     for (String formula : new String[] {"=SUM(A1)", "+1+1", "@SUM(A1)", "-cmd|x"}) {
       assertEquals(
           "fórmula de planilha detectada",
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile(
                   "file", "data.csv", "text/csv", ("safe," + formula).getBytes())));
     }
     for (byte[] invalid : new byte[][] {{(byte) 0xc3, (byte) 0x28}, {65, 0, 66}}) {
       assertEquals(
           "não foi possível inspecionar o conteúdo",
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile("file", "data.csv", "text/csv", invalid)));
     }
   }
@@ -371,7 +373,7 @@ class MunicipalUploadSafetyTest {
                     "<Relationships><Relationship TargetMode='Internal' Target='../worksheets/sheet2.xml'/></Relationships>"));
 
     assertNull(
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "valid.xlsx",
@@ -388,7 +390,7 @@ class MunicipalUploadSafetyTest {
             Map.of("[Content_Types].xml", "<Types/>", "xl/workbook.xml", "<workbook/>"))) {
       assertEquals(
           "estrutura XLSX inválida",
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile(
                   "file",
                   "missing.xlsx",
@@ -408,7 +410,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "não foi possível inspecionar o conteúdo",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "many.xlsx",
@@ -416,7 +418,7 @@ class MunicipalUploadSafetyTest {
                 output.toByteArray())));
     assertEquals(
         "estrutura XLSX inválida",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "broken.xlsx",
@@ -433,7 +435,7 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "fórmula de planilha detectada",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "formula.xls", "application/vnd.ms-excel", output.toByteArray())));
   }
@@ -451,7 +453,7 @@ class MunicipalUploadSafetyTest {
 
     assertEquals(
         "macro ou conteúdo incorporado não permitido",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "macro.xls", "application/vnd.ms-excel", output.toByteArray())));
   }
@@ -461,12 +463,12 @@ class MunicipalUploadSafetyTest {
     for (String marker : List.of("VBA", "_VBA_PROJECT_CUR", "PROJECTWM")) {
       assertEquals(
           "macro ou conteúdo incorporado não permitido",
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile(
                   "file", "macro.xls", "application/vnd.ms-excel", xlsWithNestedStream(marker))));
     }
     assertNull(
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file", "safe.xls", "application/vnd.ms-excel", xlsWithNestedStream("metadata"))));
   }
@@ -492,7 +494,7 @@ class MunicipalUploadSafetyTest {
               : "link externo não permitido";
       assertEquals(
           expected,
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile(
                   "file",
                   "embedded.xlsx",
@@ -515,7 +517,7 @@ class MunicipalUploadSafetyTest {
       }
       assertEquals(
           "estrutura XLSX inválida",
-          MunicipalUploadSafety.quarantineReason(
+          quarantineReason(
               new MockMultipartFile(
                   "file",
                   "traversal.xlsx",
@@ -542,12 +544,18 @@ class MunicipalUploadSafetyTest {
     }
     assertEquals(
         "não foi possível inspecionar o conteúdo",
-        MunicipalUploadSafety.quarantineReason(
+        quarantineReason(
             new MockMultipartFile(
                 "file",
                 "dados.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 output.toByteArray())));
+  }
+
+  private String quarantineReason(MockMultipartFile file) {
+    return MunicipalUploadSafety.quarantineReason(
+        new UploadContent(
+            file.getOriginalFilename(), file.getContentType(), file.getSize(), file::getInputStream));
   }
 
   private byte[] xlsx(Map<String, String> entries) throws Exception {

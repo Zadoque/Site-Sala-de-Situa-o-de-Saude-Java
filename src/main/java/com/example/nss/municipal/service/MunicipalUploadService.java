@@ -1,12 +1,14 @@
 package com.example.nss.municipal.service;
 
 import com.example.nss.municipal.dto.mapper.MunicipalUploadMapper;
+import com.example.nss.municipal.dto.request.UploadContent;
 import com.example.nss.municipal.dto.response.MunicipalUploadPageResponse;
 import com.example.nss.municipal.dto.response.MunicipalUploadResponse;
 import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.municipal.repository.MunicipalUploadRepository;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
 import com.example.nss.shared.exception.IdempotencyConflictException;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +20,6 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class MunicipalUploadService {
@@ -40,11 +41,11 @@ public class MunicipalUploadService {
       String municipality,
       String disease,
       String competence,
-      MultipartFile file,
+      UploadContent file,
       UUID supersedes,
       String idempotencyKey,
       String principal) {
-    if (file.isEmpty()
+    if (file.size() == 0
         || !municipality.matches("[0-9]{7}")
         || !competence.matches("\\d{4}-(0[1-9]|1[0-2])"))
       throw new IllegalArgumentException("Metadados do upload inválidos");
@@ -53,7 +54,7 @@ public class MunicipalUploadService {
       throw new org.springframework.security.access.AccessDeniedException(
           "Vínculo municipal ativo necessário");
     long limit = repository.maxUploadSize();
-    if (file.getSize() > limit)
+    if (file.size() > limit)
       throw new IllegalArgumentException("Arquivo excede a quota configurada");
     String hash = hash(file);
     long actorId = actor;
@@ -75,7 +76,7 @@ public class MunicipalUploadService {
     UUID id = UUID.randomUUID();
     String safetyReason = MunicipalUploadSafety.quarantineReason(file);
     String status =
-        safeExtension(file.getOriginalFilename()) && safetyReason == null
+            safeExtension(file.filename()) && safetyReason == null
             ? "VALIDATING"
             : "QUARANTINED";
     String objectKey = "municipal/" + id;
@@ -87,7 +88,9 @@ public class MunicipalUploadService {
       throw new IllegalArgumentException("Caminho temporário inválido");
     try {
       Files.createDirectories(stored.getParent());
-      file.transferTo(temporary);
+      try (InputStream input = file.openStream()) {
+        Files.copy(input, temporary);
+      }
       try {
         Files.move(temporary, stored, StandardCopyOption.ATOMIC_MOVE);
       } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
@@ -99,10 +102,10 @@ public class MunicipalUploadService {
           actor,
           disease,
           competence,
-          file.getOriginalFilename(),
+          file.filename(),
           objectKey,
-          file.getContentType(),
-          file.getSize(),
+          file.contentType(),
+          file.size(),
           limit,
           hash,
           status,
@@ -172,13 +175,12 @@ public class MunicipalUploadService {
       throw new IllegalArgumentException("Upload não está disponível para download");
     Path path = uploadRoot.resolve(row.objectKey()).normalize();
     if (!path.startsWith(uploadRoot) || !Files.isRegularFile(path))
-      throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.NOT_FOUND);
+      throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "Recurso não encontrado");
     return new org.springframework.core.io.FileSystemResource(path);
   }
 
-  private String hash(MultipartFile file) {
-    try (InputStream input = file.getInputStream()) {
+  private String hash(UploadContent file) {
+    try (InputStream input = file.openStream()) {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");
       byte[] buffer = new byte[8192];
       while (true) {

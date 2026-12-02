@@ -240,8 +240,9 @@ class BulletinPublicationPostgresIT {
     try {
       bulletinAdmin.decision(issue, "APPROVE", 0, email);
       return true;
-    } catch (org.springframework.web.server.ResponseStatusException conflict) {
-      assertEquals(409, conflict.getStatusCode().value());
+    } catch (com.example.nss.shared.exception.ServiceFailure conflict) {
+      assertEquals(
+          com.example.nss.shared.exception.ServiceFailure.Kind.STATE_CONFLICT, conflict.kind());
       return false;
     }
   }

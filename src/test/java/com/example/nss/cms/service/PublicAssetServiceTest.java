@@ -5,13 +5,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.cms.repository.PublicAssetRepository;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 class PublicAssetServiceTest {
   @TempDir Path root;
@@ -24,7 +24,7 @@ class PublicAssetServiceTest {
     var service = new PublicAssetService(repository);
     ReflectionTestUtils.setField(service, "assetRoot", root.toString());
 
-    assertThrows(ResponseStatusException.class, () -> service.resource(UUID.randomUUID()));
+    assertThrows(ServiceFailure.class, () -> service.resource(UUID.randomUUID()));
   }
 
   @Test

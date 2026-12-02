@@ -1,6 +1,7 @@
 package com.example.nss.cms.service;
 
 import com.example.nss.cms.repository.CmsAssetReferenceRepository;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,11 +27,9 @@ public class CmsAssetReferenceService {
             || "IN_REVIEW".equals(revision.state())
             || "CHANGES_REQUESTED".equals(revision.state()))
         || (!chief && revision.createdBy() != actor))
-      throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.CONFLICT, "revisão não editável");
+      throw new ServiceFailure(ServiceFailure.Kind.STATE_CONFLICT, "revisão não editável");
     if (!repository.assetExists(assetId)) {
-      throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.NOT_FOUND, "mídia não encontrada");
+      throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "mídia não encontrada");
     }
     repository.attach(assetId, revisionId, clean(credit), clean(caption), clean(altText));
   }

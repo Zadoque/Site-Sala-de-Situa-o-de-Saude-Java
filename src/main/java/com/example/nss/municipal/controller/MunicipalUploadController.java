@@ -1,6 +1,7 @@
 package com.example.nss.municipal.controller;
 
 import com.example.nss.municipal.dto.request.UploadValidationRequest;
+import com.example.nss.municipal.dto.request.UploadContent;
 import com.example.nss.municipal.dto.response.MunicipalUploadPageResponse;
 import com.example.nss.municipal.dto.response.MunicipalUploadResponse;
 import com.example.nss.municipal.service.MunicipalUploadService;
@@ -36,7 +37,8 @@ public class MunicipalUploadController {
         municipalityIbge,
         disease,
         competence,
-        file,
+        new UploadContent(
+            file.getOriginalFilename(), file.getContentType(), file.getSize(), file::getInputStream),
         supersedesUploadId,
         idempotencyKey,
         auth.getName());

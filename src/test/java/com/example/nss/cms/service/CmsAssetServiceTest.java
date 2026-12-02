@@ -7,13 +7,13 @@ import static org.mockito.Mockito.when;
 
 import com.example.nss.cms.dto.mapper.AssetMapper;
 import com.example.nss.cms.repository.CmsAssetRepository;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 class CmsAssetServiceTest {
   @Test
@@ -29,7 +29,7 @@ class CmsAssetServiceTest {
 
     var result =
         service.upload(
-            new MockMultipartFile("file", "x.png", "text/plain", bytes),
+            bytes,
             "logo",
             null,
             null,
@@ -47,8 +47,8 @@ class CmsAssetServiceTest {
     var file = new MockMultipartFile("file", "x.jpg", "image/jpeg", "not-an-image".getBytes());
 
     assertThrows(
-        ResponseStatusException.class,
-        () -> service.upload(file, null, null, null, "writer@example.com"));
+        ServiceFailure.class,
+        () -> service.upload(file.getBytes(), null, null, null, "writer@example.com"));
   }
 
   private byte[] png() throws Exception {

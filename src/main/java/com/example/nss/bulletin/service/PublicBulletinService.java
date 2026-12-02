@@ -5,6 +5,7 @@ import com.example.nss.bulletin.dto.mapper.PublicBulletinMapper;
 import com.example.nss.bulletin.dto.response.PublicBulletinPageResponse;
 import com.example.nss.bulletin.dto.response.PublicBulletinResponse;
 import com.example.nss.bulletin.repository.PublicBulletinRepository;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.io.ByteArrayOutputStream;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -14,9 +15,7 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -27,7 +26,7 @@ public class PublicBulletinService implements PublicBulletinQuery {
   @Override
   public PublicBulletinPageResponse page(int page, int size) {
     if (page < 0 || size < 1 || size > 20)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page/size inválidos");
+      throw new ServiceFailure(ServiceFailure.Kind.INPUT_REJECTED, "page/size inválidos");
     long total = repository.count();
     int pages = (int) Math.ceil(total / (double) size);
     return new PublicBulletinPageResponse(
@@ -43,7 +42,7 @@ public class PublicBulletinService implements PublicBulletinQuery {
     try {
       return mapper.toResponse(repository.byId(id));
     } catch (EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "boletim não encontrado", e);
+      throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "boletim não encontrado", e);
     }
   }
 
@@ -69,7 +68,7 @@ public class PublicBulletinService implements PublicBulletinQuery {
           + escape(data.snapshot())
           + "</pre></main></body></html>";
     } catch (EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "boletim não encontrado", e);
+      throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "boletim não encontrado", e);
     }
   }
 
@@ -112,7 +111,7 @@ public class PublicBulletinService implements PublicBulletinQuery {
         return output.toByteArray();
       }
     } catch (EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "boletim não encontrado", e);
+      throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "boletim não encontrado", e);
     } catch (java.io.IOException e) {
       throw new IllegalStateException("não foi possível gerar PDF", e);
     }

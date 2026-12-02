@@ -1,5 +1,7 @@
 package com.example.nss.municipal.service;
 
+import com.example.nss.municipal.dto.request.UploadContent;
+
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -15,7 +17,6 @@ import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.poi.ss.usermodel.CellType;
-import org.springframework.web.multipart.MultipartFile;
 
 final class MunicipalUploadSafety {
   private static final int MAX_ZIP_ENTRIES = 1_000;
@@ -24,14 +25,14 @@ final class MunicipalUploadSafety {
 
   private MunicipalUploadSafety() {}
 
-  static String quarantineReason(MultipartFile file) {
+  static String quarantineReason(UploadContent file) {
     String name =
-        file.getOriginalFilename() == null
+        file.filename() == null
             ? ""
-            : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+            : file.filename().toLowerCase(Locale.ROOT);
     try {
       if (!isAllowedExtension(name)) return "extensão de arquivo não permitida";
-      if (!isCompatibleMime(name, file.getContentType())) return "MIME declarado incompatível";
+      if (!isCompatibleMime(name, file.contentType())) return "MIME declarado incompatível";
       if (name.endsWith(".xls")) return xlsReason(file);
       if (name.endsWith(".xlsx")) return xlsxReason(file);
       if (name.endsWith(".csv"))
@@ -63,11 +64,11 @@ final class MunicipalUploadSafety {
         || mime.equals("application/octet-stream");
   }
 
-  private static String xlsReason(MultipartFile file) throws Exception {
-    try (var poifs = new POIFSFileSystem(file.getInputStream())) {
+  private static String xlsReason(UploadContent file) throws Exception {
+    try (var poifs = new POIFSFileSystem(file.openStream())) {
       if (hasVbaStream(poifs.getRoot())) return "macro ou conteúdo incorporado não permitido";
     }
-    try (var workbook = new HSSFWorkbook(file.getInputStream())) {
+    try (var workbook = new HSSFWorkbook(file.openStream())) {
       if (!workbook.getAllEmbeddedObjects().isEmpty())
         return "macro ou conteúdo incorporado não permitido";
       if (workbook.getInternalWorkbook().getHyperlinks().stream()
@@ -102,14 +103,14 @@ final class MunicipalUploadSafety {
     return false;
   }
 
-  private static String xlsxReason(MultipartFile file) throws Exception {
+  private static String xlsxReason(UploadContent file) throws Exception {
     byte[] signature;
-    try (InputStream input = file.getInputStream()) {
+    try (InputStream input = file.openStream()) {
       signature = input.readNBytes(4);
     }
     if (signature.length < 4 || signature[0] != 'P' || signature[1] != 'K')
       return "assinatura XLSX inválida";
-    try (ZipInputStream zip = new ZipInputStream(file.getInputStream())) {
+    try (ZipInputStream zip = new ZipInputStream(file.openStream())) {
       ZipEntry entry;
       byte[] buffer = new byte[8192];
       int entries = 0;
@@ -140,7 +141,7 @@ final class MunicipalUploadSafety {
           if (read == -1) break;
           expanded += read;
           if (expanded > MAX_XLSX_UNCOMPRESSED_BYTES
-              || expanded > Math.max(1L, file.getSize()) * MAX_XLSX_COMPRESSION_RATIO)
+              || expanded > Math.max(1L, file.size()) * MAX_XLSX_COMPRESSION_RATIO)
             throw new IllegalArgumentException("planilha compactada excede o limite de expansão");
           if (xml != null) xml.write(buffer, 0, read);
         }
@@ -194,13 +195,13 @@ final class MunicipalUploadSafety {
     return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
   }
 
-  private static boolean hasCsvFormula(MultipartFile file) throws Exception {
+  private static boolean hasCsvFormula(UploadContent file) throws Exception {
     var decoder =
         StandardCharsets.UTF_8
             .newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
-    try (InputStream input = file.getInputStream();
+    try (InputStream input = file.openStream();
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, decoder))) {
       while (true) {
         String line = reader.readLine();

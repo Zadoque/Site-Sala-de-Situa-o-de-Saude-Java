@@ -5,6 +5,9 @@ import com.example.nss.cms.dto.request.PostReviewRequest;
 import com.example.nss.cms.dto.request.PostSubmissionRequest;
 import com.example.nss.cms.dto.response.PostResponse;
 import com.example.nss.cms.service.CmsPostService;
+import com.example.nss.shared.audit.RequestAuditContext;
+import com.example.nss.shared.security.filter.RequestIdFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,15 +25,19 @@ public class CmsPostController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
-  public PostResponse create(@Valid @RequestBody PostRequest input, Authentication auth) {
-    return service.create(input, auth.getName());
+  public PostResponse create(
+      @Valid @RequestBody PostRequest input, Authentication auth, HttpServletRequest request) {
+    return service.create(input, auth.getName(), auditContext(request));
   }
 
   @PostMapping("/{postId}/submit")
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
   public PostResponse submit(
-      @PathVariable UUID postId, @RequestBody PostSubmissionRequest input, Authentication auth) {
-    return service.submit(postId, input.version(), auth.getName());
+      @PathVariable UUID postId,
+      @RequestBody PostSubmissionRequest input,
+      Authentication auth,
+      HttpServletRequest request) {
+    return service.submit(postId, input.version(), auth.getName(), auditContext(request));
   }
 
   @PatchMapping("/{postId}")
@@ -39,26 +46,49 @@ public class CmsPostController {
       @PathVariable UUID postId,
       @RequestHeader("If-Match") String etag,
       @Valid @RequestBody PostRequest input,
-      Authentication auth) {
+      Authentication auth,
+      HttpServletRequest request) {
     long version = Long.parseLong(etag.replace("\"", ""));
     boolean chief =
         auth.getAuthorities().stream()
             .anyMatch(a -> a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
-    return service.edit(postId, version, input, auth.getName(), chief);
+    return service.edit(postId, version, input, auth.getName(), chief, auditContext(request));
   }
 
   @PostMapping("/{postId}/review")
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR_CHEFE')")
   public PostResponse review(
-      @PathVariable UUID postId, @RequestBody PostReviewRequest input, Authentication auth) {
+      @PathVariable UUID postId,
+      @RequestBody PostReviewRequest input,
+      Authentication auth,
+      HttpServletRequest request) {
     return service.review(
-        postId, input.version(), input.decision(), input.reason(), auth.getName());
+        postId,
+        input.version(),
+        input.decision(),
+        input.reason(),
+        auth.getName(),
+        auditContext(request));
   }
 
   @PostMapping("/{postId}/unpublish")
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR_CHEFE')")
   public PostResponse unpublish(
-      @PathVariable UUID postId, @RequestBody PostSubmissionRequest input, Authentication auth) {
-    return service.unpublish(postId, input.version(), "despublicação solicitada", auth.getName());
+      @PathVariable UUID postId,
+      @RequestBody PostSubmissionRequest input,
+      Authentication auth,
+      HttpServletRequest request) {
+    return service.unpublish(
+        postId,
+        input.version(),
+        "despublicação solicitada",
+        auth.getName(),
+        auditContext(request));
+  }
+
+  private RequestAuditContext auditContext(HttpServletRequest request) {
+    Object requestId = request.getAttribute(RequestIdFilter.ATTRIBUTE);
+    return new RequestAuditContext(
+        requestId == null ? null : requestId.toString(), request.getHeader("Origin"), request.getRequestURI());
   }
 }

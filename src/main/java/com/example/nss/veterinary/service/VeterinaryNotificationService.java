@@ -6,6 +6,7 @@ import com.example.nss.veterinary.dto.request.VetNotificationRequest;
 import com.example.nss.veterinary.dto.response.VetNotificationPageResponse;
 import com.example.nss.veterinary.dto.response.VetNotificationResponse;
 import com.example.nss.veterinary.repository.ExistingVetNotification;
+import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.veterinary.repository.VetNotificationRow;
 import com.example.nss.veterinary.repository.VeterinaryNotificationRepository;
 import java.nio.charset.StandardCharsets;
@@ -36,8 +37,8 @@ public class VeterinaryNotificationService {
     ExistingVetNotification value = repository.findBySourceEvent(sourceEvent);
     if (value != null) {
       if (!matches(value, input))
-        throw new org.springframework.web.server.ResponseStatusException(
-            org.springframework.http.HttpStatus.CONFLICT,
+        throw new ServiceFailure(
+            ServiceFailure.Kind.STATE_CONFLICT,
             "Idempotency-Key reutilizado com conteúdo diferente");
       return mapper.toResponse(value.row());
     }

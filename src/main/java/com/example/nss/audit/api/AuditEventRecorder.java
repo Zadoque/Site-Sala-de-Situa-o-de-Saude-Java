@@ -1,9 +1,11 @@
 package com.example.nss.audit.api;
 
+import com.example.nss.shared.audit.RequestAuditContext;
 import java.util.UUID;
 
 public interface AuditEventRecorder {
-  void recordDenied(long actor, String event, UUID resourceId, String reason);
+  void recordDenied(
+      long actor, String event, UUID resourceId, String reason, RequestAuditContext context);
 
   void recordCmsSuccess(
       long actor,
@@ -12,5 +14,6 @@ public interface AuditEventRecorder {
       String state,
       String checksum,
       String reason,
-      String previousChecksum);
+      String previousChecksum,
+      RequestAuditContext context);
 }

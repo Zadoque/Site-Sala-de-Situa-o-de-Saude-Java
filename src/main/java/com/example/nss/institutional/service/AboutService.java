@@ -1,7 +1,7 @@
 package com.example.nss.institutional.service;
 
 import com.example.nss.institutional.repository.InstitutionalAboutRepository;
-import com.example.nss.institutional.exception.InstitutionalContentNotFoundException;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
@@ -24,7 +24,7 @@ public class AboutService {
       var revision = repository.published();
       return withRevision(parse(revision.contentJson()), revision.revisionNumber());
     } catch (EmptyResultDataAccessException e) {
-      throw new InstitutionalContentNotFoundException(e);
+      throw new InstitutionalNotFoundException("página Sobre não publicada", e);
     } catch (Exception e) {
       throw new IllegalStateException("conteúdo institucional inválido", e);
     }

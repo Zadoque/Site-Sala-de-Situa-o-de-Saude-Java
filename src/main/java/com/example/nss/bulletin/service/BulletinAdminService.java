@@ -5,6 +5,7 @@ import com.example.nss.bulletin.dto.response.PublicBulletinPageResponse;
 import com.example.nss.bulletin.dto.response.PublicBulletinResponse;
 import com.example.nss.bulletin.repository.BulletinAdminRepository;
 import com.example.nss.shared.service.CacheEpochService;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -38,8 +39,8 @@ public class BulletinAdminService {
     try {
       repository.lockIssue(id, expectedVersion);
     } catch (org.springframework.dao.EmptyResultDataAccessException exception) {
-      throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.CONFLICT, "versão do boletim conflitante", exception);
+      throw new ServiceFailure(
+          ServiceFailure.Kind.STATE_CONFLICT, "versão do boletim conflitante", exception);
     }
     if (!repository.canApprove(actor, id))
       throw new org.springframework.security.access.AccessDeniedException(

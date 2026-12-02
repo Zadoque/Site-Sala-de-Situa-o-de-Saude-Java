@@ -1,6 +1,7 @@
 package com.example.nss.veterinary.service;
 
 import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
+import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.veterinary.dto.mapper.PostalCodeMapper;
 import com.example.nss.veterinary.dto.response.PostalCodeResponse;
 import com.example.nss.veterinary.repository.PostalCodeRepository;
@@ -43,8 +44,7 @@ public class PostalCodeService {
       if (response.statusCode() != 200) throw new IllegalStateException();
       JsonNode n = objectMapper.readTree(response.body());
       if (n.path("erro").asBoolean(false))
-        throw new org.springframework.web.server.ResponseStatusException(
-            org.springframework.http.HttpStatus.NOT_FOUND, "CEP não encontrado");
+        throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "CEP não encontrado");
       PostalCodeResponse result =
           dtoMapper.toResponse(
               cep,
@@ -62,13 +62,11 @@ public class PostalCodeService {
               result.state(),
               result.source()));
       return result;
-    } catch (org.springframework.web.server.ResponseStatusException e) {
+    } catch (ServiceFailure e) {
       throw e;
     } catch (Exception e) {
-      throw new org.springframework.web.server.ResponseStatusException(
-          org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-          "provedor de CEP indisponível",
-          e);
+      throw new ServiceFailure(
+          ServiceFailure.Kind.DEPENDENCY_UNAVAILABLE, "provedor de CEP indisponível", e);
     }
   }
 

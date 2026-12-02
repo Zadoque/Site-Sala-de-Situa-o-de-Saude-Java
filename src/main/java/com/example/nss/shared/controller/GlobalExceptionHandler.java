@@ -4,6 +4,8 @@ import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.shared.exception.MailDeliveryException;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.exception.ServiceFailure;
+import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.security.filter.RequestIdFilter;
 import com.example.nss.shared.security.AuthorizationDeniedRecorder;
 import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
@@ -51,6 +53,26 @@ public class GlobalExceptionHandler {
         HttpStatus.SERVICE_UNAVAILABLE, "METADATA_UNAVAILABLE", exception.getMessage(), request);
   }
 
+  @ExceptionHandler(ServiceFailure.class)
+  public ResponseEntity<ErrorResponse> handleServiceFailure(
+      ServiceFailure exception, HttpServletRequest request) {
+    HttpStatus status =
+        switch (exception.kind()) {
+          case INPUT_REJECTED -> HttpStatus.BAD_REQUEST;
+          case MISSING_RESOURCE -> HttpStatus.NOT_FOUND;
+          case STATE_CONFLICT -> HttpStatus.CONFLICT;
+          case PAYLOAD_TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+          case CONTENT_INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
+          case STORAGE_FAILURE -> HttpStatus.INTERNAL_SERVER_ERROR;
+          case DEPENDENCY_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+    String code =
+        status == HttpStatus.NOT_FOUND
+            ? "NOT_FOUND"
+            : status == HttpStatus.BAD_REQUEST ? "INVALID_REQUEST" : "HTTP_ERROR";
+    return error(status, code, exception.getMessage(), request);
+  }
+
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorResponse> handleValidation(
       MethodArgumentNotValidException exception, HttpServletRequest request) {
@@ -94,11 +116,20 @@ public class GlobalExceptionHandler {
                     && authentication.getPrincipal() instanceof AuthenticatedPrincipal principal
                 ? principal.accountId()
                 : null,
-            request.getRequestURI());
+            request.getRequestURI(),
+            requestAuditContext(request));
       }
     } catch (RuntimeException ignored) {
       // A falha do registro não pode alterar o 403 já determinado pela autorização.
     }
+  }
+
+  private RequestAuditContext requestAuditContext(HttpServletRequest request) {
+    Object requestId = request.getAttribute(RequestIdFilter.ATTRIBUTE);
+    return new RequestAuditContext(
+        requestId == null ? null : requestId.toString(),
+        request.getHeader("Origin"),
+        request.getRequestURI());
   }
 
   @ExceptionHandler(ResponseStatusException.class)

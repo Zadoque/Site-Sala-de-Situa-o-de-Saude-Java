@@ -2,9 +2,8 @@ package com.example.nss.audit.service;
 
 import com.example.nss.audit.repository.AuditRepository;
 import com.example.nss.audit.api.AuditEventRecorder;
+import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.security.AuthorizationDeniedRecorder;
-import com.example.nss.shared.security.filter.RequestIdFilter;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -12,8 +11,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 @RequiredArgsConstructor
@@ -22,12 +19,12 @@ public class AuditWriteService implements AuthorizationDeniedRecorder, AuditEven
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   @Override
-  public void recordDenied(long actor, String event, UUID resourceId, String reason) {
-    HttpServletRequest request = currentRequest();
-    Object rawRequestId = request == null ? null : request.getAttribute(RequestIdFilter.ATTRIBUTE);
+  public void recordDenied(
+      long actor, String event, UUID resourceId, String reason, RequestAuditContext context) {
+    String rawRequestId = context == null ? null : context.requestId();
     UUID requestId = parseUuid(rawRequestId);
     String requestIdValue = rawRequestId == null ? null : rawRequestId.toString();
-    String origin = request == null ? null : request.getHeader("Origin");
+    String origin = context == null ? null : context.origin();
     repository.recordDenied(
         actor,
         event,
@@ -41,16 +38,16 @@ public class AuditWriteService implements AuthorizationDeniedRecorder, AuditEven
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   @Override
-  public void recordAuthorizationDenied(Long actorId, String reason) {
-    HttpServletRequest request = currentRequest();
-    Object rawRequestId = request == null ? null : request.getAttribute(RequestIdFilter.ATTRIBUTE);
+  public void recordAuthorizationDenied(
+      Long actorId, String reason, RequestAuditContext context) {
+    String rawRequestId = context == null ? null : context.requestId();
     UUID requestId = parseUuid(rawRequestId);
     String requestIdValue = rawRequestId == null ? null : rawRequestId.toString();
-    String origin = request == null ? null : request.getHeader("Origin");
+    String origin = context == null ? null : context.origin();
     repository.recordAuthorizationDenied(
         actorId,
         effectiveRoleSnapshot(),
-        request == null ? null : request.getRequestURI(),
+        context == null ? null : context.path(),
         requestId,
         reason,
         origin,
@@ -66,12 +63,12 @@ public class AuditWriteService implements AuthorizationDeniedRecorder, AuditEven
       String state,
       String checksum,
       String reason,
-      String previousChecksum) {
-    HttpServletRequest request = currentRequest();
-    Object rawRequestId = request == null ? null : request.getAttribute(RequestIdFilter.ATTRIBUTE);
+      String previousChecksum,
+      RequestAuditContext context) {
+    String rawRequestId = context == null ? null : context.requestId();
     UUID requestId = parseUuid(rawRequestId);
     String requestIdValue = rawRequestId == null ? null : rawRequestId.toString();
-    String origin = request == null ? null : request.getHeader("Origin");
+    String origin = context == null ? null : context.origin();
     repository.recordCmsSuccess(
         actor,
         event,
@@ -98,11 +95,6 @@ public class AuditWriteService implements AuthorizationDeniedRecorder, AuditEven
 
   private String roleSnapshot(long actor) {
     return repository.roleSnapshot(actor);
-  }
-
-  private HttpServletRequest currentRequest() {
-    var attributes = RequestContextHolder.getRequestAttributes();
-    return attributes instanceof ServletRequestAttributes servlet ? servlet.getRequest() : null;
   }
 
   private UUID parseUuid(Object value) {

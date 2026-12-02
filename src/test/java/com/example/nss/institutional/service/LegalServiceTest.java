@@ -9,11 +9,11 @@ import static org.mockito.Mockito.when;
 import com.example.nss.institutional.dto.mapper.InstitutionalMapper;
 import com.example.nss.institutional.repository.InstitutionalLegalRepository;
 import com.example.nss.institutional.repository.LegalRevisionRow;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.shared.service.CacheEpochService;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.web.server.ResponseStatusException;
 
 class LegalServiceTest {
   @Test
@@ -43,13 +43,13 @@ class LegalServiceTest {
 
     var error =
         assertThrows(
-            ResponseStatusException.class,
+            InstitutionalNotFoundException.class,
             () ->
                 new LegalService(
                         repository, mock(CacheEpochService.class), new InstitutionalMapper())
                     .get("privacy-policy"));
 
-    assertEquals(404, error.getStatusCode().value());
+    assertEquals("documento não encontrado", error.getMessage());
   }
 
   @Test

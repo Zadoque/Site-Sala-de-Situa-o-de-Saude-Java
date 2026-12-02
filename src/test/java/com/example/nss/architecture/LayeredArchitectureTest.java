@@ -47,14 +47,14 @@ class LayeredArchitectureTest {
         .should()
         .dependOnClassesThat()
         .resideInAnyPackage(
-            "..analytics..",
-            "..audit..",
-            "..bulletin..",
-            "..cms..",
-            "..institutional..",
-            "..municipal..",
-            "..user..",
-            "..veterinary..")
+            "com.example.nss.analytics..",
+            "com.example.nss.audit..",
+            "com.example.nss.bulletin..",
+            "com.example.nss.cms..",
+            "com.example.nss.institutional..",
+            "com.example.nss.municipal..",
+            "com.example.nss.user..",
+            "com.example.nss.veterinary..")
         .check(classes);
   }
 

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.veterinary.dto.mapper.VetNotificationMapper;
+import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.veterinary.dto.request.VetCorrectionRequest;
 import com.example.nss.veterinary.dto.request.VetNotificationRequest;
 import com.example.nss.veterinary.repository.ExistingVetNotification;
@@ -93,7 +94,7 @@ class VeterinaryNotificationServiceTest {
     when(repository.findBySourceEvent(event)).thenReturn(existing(request));
 
     assertThrows(
-        org.springframework.web.server.ResponseStatusException.class,
+        ServiceFailure.class,
         () ->
             service.submit(
                 request(clinic, BigDecimal.TEN, "YEARS", "3301009"),

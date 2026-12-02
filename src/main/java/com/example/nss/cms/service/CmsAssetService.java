@@ -3,6 +3,7 @@ package com.example.nss.cms.service;
 import com.example.nss.cms.dto.mapper.AssetMapper;
 import com.example.nss.cms.dto.response.AssetResponse;
 import com.example.nss.cms.repository.CmsAssetRepository;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -14,10 +15,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -30,23 +28,18 @@ public class CmsAssetService {
   private String assetRoot;
 
   public AssetResponse upload(
-      MultipartFile file, String altText, String license, String credit, String principal) {
-    if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES)
-      throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "imagem excede 10 MiB");
-    byte[] bytes;
-    try {
-      bytes = file.getBytes();
-    } catch (IOException e) {
-      throw new ResponseStatusException(
-          HttpStatus.UNPROCESSABLE_ENTITY, "não foi possível ler a imagem", e);
-    }
+      byte[] bytes, String altText, String license, String credit, String principal) {
+    if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES)
+      throw new ServiceFailure(ServiceFailure.Kind.PAYLOAD_TOO_LARGE, "imagem excede 10 MiB");
     String mime = sniff(bytes);
     BufferedImage image;
     try {
       image = ImageIO.read(new ByteArrayInputStream(bytes));
     } catch (IOException e) {
-      throw new ResponseStatusException(
-          HttpStatus.UNPROCESSABLE_ENTITY, "apenas JPEG/PNG decodificáveis são aceitos", e);
+      throw new ServiceFailure(
+          ServiceFailure.Kind.CONTENT_INVALID,
+          "apenas JPEG/PNG decodificáveis são aceitos",
+          e);
     }
     if (image == null) throw invalid();
     String hash = sha256(bytes);
@@ -55,7 +48,7 @@ public class CmsAssetService {
     Path root = Path.of(assetRoot).toAbsolutePath().normalize();
     Path target = root.resolve(id + extension).normalize();
     if (!target.startsWith(root))
-      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "armazenamento inválido");
+      throw new ServiceFailure(ServiceFailure.Kind.STORAGE_FAILURE, "armazenamento inválido");
     try {
       Files.createDirectories(root);
       Files.write(target, bytes);
@@ -73,7 +66,7 @@ public class CmsAssetService {
           clean(license),
           clean(credit));
       return mapper.toResponse(id, hash, mime, bytes.length, image.getWidth(), image.getHeight());
-    } catch (ResponseStatusException e) {
+    } catch (ServiceFailure e) {
       try {
         Files.deleteIfExists(target);
       } catch (IOException ignored) {
@@ -84,8 +77,8 @@ public class CmsAssetService {
         Files.deleteIfExists(target);
       } catch (IOException ignored) {
       }
-      throw new ResponseStatusException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "não foi possível persistir a mídia", e);
+      throw new ServiceFailure(
+          ServiceFailure.Kind.STORAGE_FAILURE, "não foi possível persistir a mídia", e);
     }
   }
 
@@ -97,9 +90,9 @@ public class CmsAssetService {
     throw invalid();
   }
 
-  private ResponseStatusException invalid() {
-    return new ResponseStatusException(
-        HttpStatus.UNPROCESSABLE_ENTITY, "apenas JPEG/PNG decodificáveis são aceitos");
+  private ServiceFailure invalid() {
+    return new ServiceFailure(
+        ServiceFailure.Kind.CONTENT_INVALID, "apenas JPEG/PNG decodificáveis são aceitos");
   }
 
   private String clean(String value) {

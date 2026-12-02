@@ -4,14 +4,13 @@ import com.example.nss.institutional.dto.mapper.InstitutionalMapper;
 import com.example.nss.institutional.dto.response.LegalPublishedResponse;
 import com.example.nss.institutional.dto.response.LegalResponse;
 import com.example.nss.institutional.repository.InstitutionalLegalRepository;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -24,7 +23,7 @@ public class LegalService {
     try {
       return mapper.toLegal(repository.published(slug));
     } catch (EmptyResultDataAccessException e) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "documento não encontrado", e);
+      throw new InstitutionalNotFoundException("documento não encontrado", e);
     }
   }
 

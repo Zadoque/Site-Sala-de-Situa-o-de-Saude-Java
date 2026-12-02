@@ -1,6 +1,7 @@
 package com.example.nss.cms.service;
 
 import com.example.nss.audit.api.AuditEventRecorder;
+import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.dto.response.PostResponse;
@@ -31,7 +32,8 @@ public class CmsPostService {
   private final AuditEventRecorder auditWriter;
 
   @Transactional
-  public PostResponse create(PostRequest input, String principal) {
+  public PostResponse create(
+      PostRequest input, String principal, RequestAuditContext auditContext) {
     validateContent(input.content());
     String slug = normalizeSlug(input.slug() == null ? input.title() : input.slug());
     Long actor = repository.actorId(principal);
@@ -43,23 +45,29 @@ public class CmsPostService {
     repository.createDraft(revisionId, postId, input.title().trim(), body, checksum, actor);
     repository.setCurrentDraft(postId, revisionId);
     auditWriter.recordCmsSuccess(
-        actor, "CMS_POST_CREATED", revisionId, "DRAFT", checksum, null, null);
+        actor, "CMS_POST_CREATED", revisionId, "DRAFT", checksum, null, null, auditContext);
     return find(postId);
   }
 
   @Transactional
-  public PostResponse submit(UUID postId, long version, String principal) {
+  public PostResponse submit(
+      UUID postId, long version, String principal, RequestAuditContext auditContext) {
     Long actor = repository.actorId(principal);
     int changed = repository.submitDraft(postId, version, actor);
     if (changed != 1) throw new CmsVersionConflictException();
     repository.incrementVersion(postId, version);
-    auditRevision(actor, "CMS_POST_SUBMITTED", postId, "IN_REVIEW", null);
+    auditRevision(actor, "CMS_POST_SUBMITTED", postId, "IN_REVIEW", null, auditContext);
     return find(postId);
   }
 
   @Transactional
   public PostResponse edit(
-      UUID postId, long version, PostRequest input, String principal, boolean chief) {
+      UUID postId,
+      long version,
+      PostRequest input,
+      String principal,
+      boolean chief,
+      RequestAuditContext auditContext) {
     validateContent(input.content());
     Long actor = repository.actorId(principal);
     String slug = normalizeSlug(input.slug() == null ? input.title() : input.slug());
@@ -71,7 +79,8 @@ public class CmsPostService {
             actor,
             "CMS_POST_CORRECTION_DENIED",
             postId,
-            "apenas Escritor-Chefe corrige publicação");
+            "apenas Escritor-Chefe corrige publicação",
+            auditContext);
         throw new org.springframework.security.access.AccessDeniedException(
             "apenas Escritor-Chefe corrige publicação");
       }
@@ -80,7 +89,8 @@ public class CmsPostService {
             actor,
             "CMS_POST_SLUG_CHANGE_DENIED",
             postId,
-            "slug da publicação não pode ser alterado durante a correção");
+            "slug da publicação não pode ser alterado durante a correção",
+            auditContext);
         throw new IllegalArgumentException(
             "slug da publicação não pode ser alterado durante a correção");
       }
@@ -99,7 +109,8 @@ public class CmsPostService {
           "DRAFT",
           checksum,
           null,
-          published.getFirst().checksum());
+          published.getFirst().checksum(),
+          auditContext);
       return find(postId);
     }
     int changed =
@@ -107,13 +118,18 @@ public class CmsPostService {
             postId, version, input.title().trim(), body, sha256(body), chief, actor);
     if (changed != 1) throw new CmsVersionConflictException();
     repository.updatePostMetadata(postId, version, input.title().trim(), slug);
-    auditRevision(actor, "CMS_POST_EDITED", postId, "DRAFT", null);
+    auditRevision(actor, "CMS_POST_EDITED", postId, "DRAFT", null, auditContext);
     return find(postId);
   }
 
-  private void recordDeniedSafely(long actor, String event, UUID resourceId, String reason) {
+  private void recordDeniedSafely(
+      long actor,
+      String event,
+      UUID resourceId,
+      String reason,
+      RequestAuditContext auditContext) {
     try {
-      auditWriter.recordDenied(actor, event, resourceId, reason);
+      auditWriter.recordDenied(actor, event, resourceId, reason, auditContext);
     } catch (RuntimeException ignored) {
       // A auditoria não pode alterar a resposta de autorização do recurso protegido.
     }
@@ -121,7 +137,12 @@ public class CmsPostService {
 
   @Transactional
   public PostResponse review(
-      UUID postId, long version, String decision, String reason, String principal) {
+      UUID postId,
+      long version,
+      String decision,
+      String reason,
+      String principal,
+      RequestAuditContext auditContext) {
     Long actor = repository.actorId(principal);
     String normalized = decision == null ? "" : decision.trim().toUpperCase(Locale.ROOT);
     if (!java.util.Set.of("REQUEST_CHANGES", "REJECT", "PUBLISH").contains(normalized)) {
@@ -151,12 +172,20 @@ public class CmsPostService {
     }
     String currentChecksum = repository.revisionChecksum(revision);
     auditWriter.recordCmsSuccess(
-        actor, "CMS_POST_REVIEWED", revision, state, currentChecksum, reason, previousChecksum);
+        actor,
+        "CMS_POST_REVIEWED",
+        revision,
+        state,
+        currentChecksum,
+        reason,
+        previousChecksum,
+        auditContext);
     return find(postId);
   }
 
   @Transactional
-  public PostResponse unpublish(UUID postId, long version, String reason, String principal) {
+  public PostResponse unpublish(
+      UUID postId, long version, String reason, String principal, RequestAuditContext auditContext) {
     Long actor = repository.actorId(principal);
     UUID revision = repository.currentPublishedRevision(postId, version);
     int changed = repository.unpublishRevision(postId, revision, version, actor, reason);
@@ -164,13 +193,20 @@ public class CmsPostService {
     if (repository.clearPublished(postId, version) != 1) throw new CmsVersionConflictException();
     cacheEpochs.bump("posts");
     auditWriter.recordCmsSuccess(
-        actor, "CMS_POST_UNPUBLISHED", revision, "UNPUBLISHED", null, reason, null);
+        actor, "CMS_POST_UNPUBLISHED", revision, "UNPUBLISHED", null, reason, null, auditContext);
     return find(postId);
   }
 
-  private void auditRevision(long actor, String event, UUID postId, String state, String reason) {
+  private void auditRevision(
+      long actor,
+      String event,
+      UUID postId,
+      String state,
+      String reason,
+      RequestAuditContext auditContext) {
     var row = repository.currentDraftAudit(postId);
-    auditWriter.recordCmsSuccess(actor, event, row.id(), state, row.checksum(), reason, null);
+    auditWriter.recordCmsSuccess(
+        actor, event, row.id(), state, row.checksum(), reason, null, auditContext);
   }
 
   private PostResponse find(UUID id) {
