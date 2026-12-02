@@ -11,6 +11,8 @@
 
 ## Reconciliação final CP-044 (2026-12-02)
 
+> Registro histórico: os apontamentos abaixo descrevem o estado CP-044 e foram superados pela evidência CP-045 no início deste arquivo. No Verify final, G-002 teve despacho MVC validado para Analytics, CMS, Institutional e Municipal; não houve mudança de precedência. O teste OpenAPI/Springdoc também gerou `/v3/api-docs` em runtime e comparou rotas, schemas, campos obrigatórios e parâmetros com o contrato v1.7.
+
 - S-001…S-004 permanecem corrigidos conforme os testes e revisões registrados; nenhuma vulnerabilidade confirmada nova foi aberta nesta rodada.
 - G-011 inclui agora `AccessRequestService.pending()`: a autorização é derivada do `SecurityContext`, com os mesmos papéis administrativos do controller; `AccessRequestServiceTest` comprova negação de agente antes do acesso ao repository. O Verify final passou no código `719e404`.
 - G-022 restringe a resposta de distrito e avança o namespace de cache Redis de v2 para v3, impedindo que entradas anteriores à correção sejam reutilizadas. Teste unitário 5/5 e integração Redis final 1/1 aprovados.
