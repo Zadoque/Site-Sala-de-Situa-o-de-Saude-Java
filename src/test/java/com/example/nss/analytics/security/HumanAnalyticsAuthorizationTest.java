@@ -83,6 +83,37 @@ class HumanAnalyticsAuthorizationTest {
   }
 
   @Test
+  void derivesEveryBrazilianRegionFromUfAndDeniesUnknownUf() {
+    var auth = authentication();
+    for (var region :
+        List.of(
+            new String[] {"11", "N"},
+            new String[] {"21", "NE"},
+            new String[] {"31", "SE"},
+            new String[] {"41", "S"},
+            new String[] {"50", "CO"})) {
+      when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:" + region[1]));
+      assertDoesNotThrow(
+          () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, region[0], null)));
+    }
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, "99", null)));
+  }
+
+  @Test
+  void canReadRequiresAnActiveGrantUnlessTheUserHasABroadRole() {
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of());
+    assertThrows(AccessDeniedException.class, () -> authorization.canRead(auth));
+
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
+    assertDoesNotThrow(() -> authorization.canRead(auth));
+    assertDoesNotThrow(() -> authorization.canRead(authenticationWithRole("ROLE_ANALISTA_DADOS")));
+  }
+
+  @Test
   void emptyScopeTypeIsGlobalAndUnknownScopeIsDenied() {
     var auth = authentication();
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of(":"));

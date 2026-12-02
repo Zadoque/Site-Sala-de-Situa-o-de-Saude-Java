@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.veterinary.dto.mapper.AnimalEpidemiologyMapper;
 import com.example.nss.veterinary.repository.AnimalEpidemiologyRepository;
+import com.example.nss.veterinary.repository.AnimalHistoricalAggregate;
 import com.example.nss.veterinary.repository.AnimalHistoricalRepository;
 import com.example.nss.veterinary.repository.AnimalMapAggregate;
 import com.example.nss.veterinary.repository.AnimalMetadataRepository;
@@ -147,6 +148,49 @@ class AnimalEpidemiologyServiceTest {
     assertEquals(
         "Catálogo de metadata animal histórica ausente ou não publicado", error.getMessage());
     verifyNoInteractions(repository);
+  }
+
+  @Test
+  void historicalExportIncludesPublicationCoverageAndEscapesFormulaFields() {
+    var historical = mock(AnimalHistoricalRepository.class);
+    when(historical.summary("2020", null))
+        .thenReturn(List.of(new AnimalHistoricalAggregate("=1+1", 2)));
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("ESPORO_HISTORICAL_GABRIEL")).thenReturn(Optional.of(snapshot(2, 2)));
+
+    var csv =
+        new String(
+            new AnimalEpidemiologyService(
+                    mock(AnimalEpidemiologyRepository.class),
+                    new AnimalEpidemiologyMapper(),
+                    metadata,
+                    historical)
+                .export("ESPORO_HISTORICAL_GABRIEL", "2020"),
+            StandardCharsets.UTF_8);
+
+    assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
+    assertTrue(csv.contains(",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,"));
+  }
+
+  @Test
+  void clinicalExportUsesPublishedFingerprintAndEscapesSpreadsheetFormulas() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    when(repository.clinicalExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_NOTIFICATION_CLINICAL"))
+        .thenReturn(Optional.of(new AnimalMetadataSnapshot(
+            "VET_NOTIFICATION_CLINICAL", "=fingerprint", "MUNICIPALITY", "NOTIFICATION_MUNICIPALITY",
+            2, 2, 0, 0, List.of(), List.of(), OffsetDateTime.parse("2026-11-20T00:00:00Z"))));
+
+    var csv =
+        new String(
+            new AnimalEpidemiologyService(
+                    repository, new AnimalEpidemiologyMapper(), metadata, mock(AnimalHistoricalRepository.class))
+                .export("VET_NOTIFICATION_CLINICAL", null),
+            StandardCharsets.UTF_8);
+
+    assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
+    assertTrue(csv.contains("VET_NOTIFICATION_CLINICAL,'=fingerprint,'=1+1,2,"));
   }
 
   private AnimalMetadataSnapshot snapshot() {
