@@ -198,14 +198,15 @@ public class AccessRequestRepository {
   }
 
   public boolean claimDecision(String principal, String route, UUID key, String requestHash) {
-    int inserted =
-        jdbc.update(
-            "INSERT INTO operational.idempotency_records(principal_key, route_key, idempotency_key, request_sha256, status, expires_at) VALUES (?, ?, ?, ?, 'PROCESSING', now() + interval '24 hours') ON CONFLICT DO NOTHING",
+    var claimed =
+        jdbc.query(
+            "INSERT INTO operational.idempotency_records(principal_key, route_key, idempotency_key, request_sha256, status, expires_at) VALUES (?, ?, ?, ?, 'PROCESSING', now() + interval '24 hours') ON CONFLICT (principal_key, route_key, idempotency_key) DO UPDATE SET request_sha256=EXCLUDED.request_sha256, status='PROCESSING', http_status=NULL, completed_at=NULL, expires_at=EXCLUDED.expires_at WHERE operational.idempotency_records.expires_at <= now() RETURNING 1",
+            (rs, row) -> rs.getInt(1),
             principal,
             route,
             key,
             requestHash);
-    if (inserted == 1) return true;
+    if (!claimed.isEmpty()) return true;
     var existing =
         jdbc
             .query(

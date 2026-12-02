@@ -3,6 +3,7 @@ package com.example.nss.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -350,6 +351,44 @@ class PublicAccessRequestPostgresIT {
             "SELECT count(*) FROM messaging.outbox WHERE dedupe_key=?",
             Integer.class,
             "access-request:" + requestId + ":ACCESS_DENIED"));
+  }
+
+  @Test
+  void reclaimsAnIdempotencyKeyAfterItsTwentyFourHourRetentionExpires() {
+    String principal = "reviewer@nss.test";
+    String route = "POST:/api/v1/access-requests/expired/decision";
+    UUID key = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO operational.idempotency_records(principal_key,route_key,idempotency_key,request_sha256,status,expires_at,http_status,completed_at) VALUES (?, ?, ?, repeat('a',64), 'COMPLETED', now()-interval '1 second', 200, now()-interval '1 day')",
+        principal,
+        route,
+        key);
+
+    assertTrue(repository.claimDecision(principal, route, key, "b".repeat(64)));
+    assertEquals(
+        "PROCESSING",
+        jdbc.queryForObject(
+            "SELECT status FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=?",
+            String.class,
+            principal,
+            route,
+            key));
+    assertEquals(
+        "b".repeat(64),
+        jdbc.queryForObject(
+            "SELECT request_sha256 FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=?",
+            String.class,
+            principal,
+            route,
+            key));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=? AND expires_at > now()+interval '23 hours' AND completed_at IS NULL",
+            Integer.class,
+            principal,
+            route,
+            key));
   }
 
   @Test
