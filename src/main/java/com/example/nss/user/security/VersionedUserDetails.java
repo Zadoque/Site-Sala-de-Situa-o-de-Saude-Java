@@ -71,14 +71,17 @@ public final class VersionedUserDetails extends org.springframework.security.cor
     return user.getAccountVersion();
   }
 
+  @Override
   public long accountId() {
     return userId;
   }
 
+  @Override
   public long accountRevision() {
     return revisionValue;
   }
 
+  @Override
   public long accountVersion() {
     return accountVersionValue;
   }

@@ -1,7 +1,5 @@
 package com.example.nss.user.service;
 
-import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
-import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,18 +8,19 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.dto.request.AccessRequestRequest;
+import com.example.nss.shared.exception.RateLimitExceededException;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
+import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
 import com.example.nss.user.dto.request.AccessDecisionRequest;
+import com.example.nss.user.dto.request.AccessRequestRequest;
 import com.example.nss.user.entity.AccessRequestStatus;
 import com.example.nss.user.entity.User;
+import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.user.exception.StepUpRequiredException;
-import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.user.repository.AccessRequestRepository;
-import com.example.nss.user.repository.AccessRequestRepository.VerificationRecipient;
-import com.example.nss.user.repository.AccessRequestRepository.PendingVerification;
 import com.example.nss.user.repository.AccessRequestRepository.TrackingRow;
-import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
+import com.example.nss.user.repository.AccessRequestRepository.VerificationRecipient;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,10 +29,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AccessRequestServiceTest {
@@ -93,8 +92,7 @@ class AccessRequestServiceTest {
         .registerAccessRequestResend("NSS-123456789012");
 
     assertThrows(
-        RateLimitExceededException.class,
-        () -> service().resendVerification("NSS-123456789012"));
+        RateLimitExceededException.class, () -> service().resendVerification("NSS-123456789012"));
 
     org.mockito.Mockito.verifyNoInteractions(repository);
   }
@@ -117,14 +115,11 @@ class AccessRequestServiceTest {
   void directDecisionRequiresStepUpBeforeRepositoryAccess() {
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken(
-                "reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
     User actor = new User();
     actor.setId(1L);
     when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
-    doThrow(new StepUpRequiredException())
-        .when(stepUpProofs)
-        .requireValid("proof", actor);
+    doThrow(new StepUpRequiredException()).when(stepUpProofs).requireValid("proof", actor);
 
     assertThrows(
         StepUpRequiredException.class,
@@ -145,8 +140,7 @@ class AccessRequestServiceTest {
     String reason = "linha 1\r\n\t\u0001fim";
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken(
-                "reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
     User actor = new User();
     actor.setId(1L);
     when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
@@ -192,16 +186,25 @@ class AccessRequestServiceTest {
     var service = service();
     when(repository.rejectionRetrySeconds("rejected@example.test")).thenReturn(120L);
     assertThrows(
-        RateLimitExceededException.class,
-        () -> service.submit(request("rejected@example.test")));
+        RateLimitExceededException.class, () -> service.submit(request("rejected@example.test")));
     when(repository.rejectionRetrySeconds("frequent@example.test")).thenReturn(null);
     when(repository.recentVerifiedRequestCount("frequent@example.test")).thenReturn(3L);
     assertThrows(
-        RateLimitExceededException.class,
-        () -> service.submit(request("frequent@example.test")));
+        RateLimitExceededException.class, () -> service.submit(request("frequent@example.test")));
 
     org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
-        .saveSubmission(any(), anyString(), anyString(), anyString(), anyString(), anyString(), any(), anyString(), any(), anyString(), anyString());
+        .saveSubmission(
+            any(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            any(),
+            anyString(),
+            any(),
+            anyString(),
+            anyString());
   }
 
   @Test
@@ -218,8 +221,7 @@ class AccessRequestServiceTest {
     Instant submittedAt = Instant.parse("2026-11-20T10:00:00Z");
     Instant verifiedAt = Instant.parse("2026-11-20T10:05:00Z");
     when(repository.findTracking(anyString(), eq("NSS-123456789012")))
-        .thenReturn(
-            Optional.of(new TrackingRow(requestId, "PENDING", submittedAt, verifiedAt)));
+        .thenReturn(Optional.of(new TrackingRow(requestId, "PENDING", submittedAt, verifiedAt)));
 
     var tracking = service().tracking(" NSS-123456789012 ", "secret");
 
@@ -231,8 +233,7 @@ class AccessRequestServiceTest {
 
   @Test
   void resendOfNonPendingRequestDoesNotCreateVerificationWork() {
-    when(repository.lockPendingVerification("NSS-123456789012"))
-        .thenReturn(Optional.empty());
+    when(repository.lockPendingVerification("NSS-123456789012")).thenReturn(Optional.empty());
 
     service().resendVerification(" NSS-123456789012 ");
 
@@ -247,7 +248,8 @@ class AccessRequestServiceTest {
   @Test
   void successfulVerificationConsumesTokenAndQueuesReview() {
     UUID requestId = UUID.randomUUID();
-    when(repository.lockVerificationSubject(anyString())).thenReturn(Optional.of(requestId.toString()));
+    when(repository.lockVerificationSubject(anyString()))
+        .thenReturn(Optional.of(requestId.toString()));
     when(repository.markVerified(requestId)).thenReturn(1);
     when(repository.verificationRecipient(requestId))
         .thenReturn(new VerificationRecipient("applicant@nss.test", "NSS-123456789012"));
@@ -262,14 +264,19 @@ class AccessRequestServiceTest {
   @Test
   void alreadyVerifiedRequestDoesNotConsumeTokenOrQueueReviewAgain() {
     UUID requestId = UUID.randomUUID();
-    when(repository.lockVerificationSubject(anyString())).thenReturn(Optional.of(requestId.toString()));
+    when(repository.lockVerificationSubject(anyString()))
+        .thenReturn(Optional.of(requestId.toString()));
     when(repository.markVerified(requestId)).thenReturn(0);
 
-    assertThrows(AccessVerificationExpiredException.class, () -> service().verify("replayed-token"));
+    assertThrows(
+        AccessVerificationExpiredException.class, () -> service().verify("replayed-token"));
 
-    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).consumeVerificationToken(anyString());
-    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).verificationRecipient(requestId);
-    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).enqueueReview(any(), anyString(), anyString());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .consumeVerificationToken(anyString());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .verificationRecipient(requestId);
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .enqueueReview(any(), anyString(), anyString());
   }
 
   @Test
@@ -278,16 +285,16 @@ class AccessRequestServiceTest {
       UUID requestId = UUID.randomUUID();
       SecurityContextHolder.getContext()
           .setAuthentication(
-              new TestingAuthenticationToken(
-                  "reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+              new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
       User actor = new User();
       actor.setId(1L);
       when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
-      when(identityAuthorization.normalizeRole("ROLE_ADMIN" )).thenReturn("ROLE_ADMIN");
+      when(identityAuthorization.normalizeRole("ROLE_ADMIN")).thenReturn("ROLE_ADMIN");
       doThrow(new AccessDeniedException("role mutation denied"))
           .when(identityAuthorization)
           .authorizeRoleMutation(1L, "ROLE_ADMIN");
-      if (!explicit) when(repository.desiredRoles(requestId)).thenReturn(java.util.List.of("ROLE_ADMIN"));
+      if (!explicit)
+        when(repository.desiredRoles(requestId)).thenReturn(java.util.List.of("ROLE_ADMIN"));
 
       var roles = explicit ? java.util.List.of("ROLE_ADMIN") : null;
       assertThrows(
@@ -301,10 +308,14 @@ class AccessRequestServiceTest {
                       "proof"));
 
       org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findRecipient(requestId);
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).claimDecision(anyString(), anyString(), any(), anyString());
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).updateDecision(any(), anyString(), anyString(), anyString());
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).assignRole(any(), anyString(), anyString());
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).enqueueDecision(any(), anyString(), anyString(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+          .claimDecision(anyString(), anyString(), any(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+          .updateDecision(any(), anyString(), anyString(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+          .assignRole(any(), anyString(), anyString());
+      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+          .enqueueDecision(any(), anyString(), anyString(), anyString());
       org.mockito.Mockito.clearInvocations(repository, users, identityAuthorization);
     }
   }

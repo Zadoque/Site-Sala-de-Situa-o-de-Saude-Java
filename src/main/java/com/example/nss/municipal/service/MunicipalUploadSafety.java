@@ -1,7 +1,6 @@
 package com.example.nss.municipal.service;
 
 import com.example.nss.municipal.dto.request.UploadContent;
-
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -26,10 +25,7 @@ final class MunicipalUploadSafety {
   private MunicipalUploadSafety() {}
 
   static String quarantineReason(UploadContent file) {
-    String name =
-        file.filename() == null
-            ? ""
-            : file.filename().toLowerCase(Locale.ROOT);
+    String name = file.filename() == null ? "" : file.filename().toLowerCase(Locale.ROOT);
     try {
       if (!isAllowedExtension(name)) return "extensão de arquivo não permitida";
       if (!isCompatibleMime(name, file.contentType())) return "MIME declarado incompatível";
@@ -209,12 +205,16 @@ final class MunicipalUploadSafety {
         if (line.indexOf('\u0000') >= 0) throw new IllegalArgumentException("CSV binário");
         int cellStart = 0;
         boolean quoted = false;
-        for (int index = 0; index < line.length(); index++) {
+        int index = 0;
+        while (index < line.length()) {
           char current = line.charAt(index);
           if (quoted) {
             if (current == '"') {
-              if (index + 1 < line.length() && line.charAt(index + 1) == '"') index++;
-              else quoted = false;
+              if (index + 1 < line.length() && line.charAt(index + 1) == '"') {
+                index += 2;
+                continue;
+              }
+              quoted = false;
             }
           } else if (current == '"' && isCsvFieldPrefix(line, cellStart, index)) {
             quoted = true;
@@ -222,6 +222,7 @@ final class MunicipalUploadSafety {
             if (hasFormulaPrefix(line, cellStart, index)) return true;
             cellStart = index + 1;
           }
+          index++;
         }
         if (hasFormulaPrefix(line, cellStart, line.length())) return true;
       }

@@ -5,10 +5,11 @@ import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.exception.InvalidFilterException;
 import com.example.nss.shared.repository.GrantScopeRepository;
 import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import java.util.List;
 import java.util.Locale;
-import jakarta.validation.Validator;
-import jakarta.validation.ConstraintViolation;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -27,7 +28,16 @@ public class HumanAnalyticsAuthorization {
           "ROLE_AGENTE_EPIDEMIOLOGICO",
           "ROLE_ESCRITOR_CHEFE");
   private static final List<String> FILTER_FIELD_ORDER =
-      List.of("year", "month", "sex", "ageBand", "disease", "municipalityCode", "districtCode", "ufCode", "regionCode");
+      List.of(
+          "year",
+          "month",
+          "sex",
+          "ageBand",
+          "disease",
+          "municipalityCode",
+          "districtCode",
+          "ufCode",
+          "regionCode");
 
   private final GrantScopeRepository repository;
   private final Validator validator;
@@ -67,20 +77,20 @@ public class HumanAnalyticsAuthorization {
       return (geography == Geography.MUNICIPALITY
               || geography == Geography.DISTRICT
               || geography == Geography.NEIGHBORHOOD)
-          && id.equals(filter.municipalityCode());
+          && Objects.equals(id, filter.municipalityCode());
     if ("DISTRICT".equals(type))
       return (geography == Geography.DISTRICT || geography == Geography.NEIGHBORHOOD)
-          && id.equals(filter.districtCode());
+          && Objects.equals(id, filter.districtCode());
     if ("UF".equals(type)) {
       String requestedUf = requestedUf(filter);
-      return requestedUf != null && id.equals(requestedUf);
+      return requestedUf != null && Objects.equals(id, requestedUf);
     }
     if ("REGION".equals(type)) {
       String requestedRegion =
           filter.regionCode() != null
               ? filter.regionCode()
               : regionFor(filter.ufCode(), filter.municipalityCode());
-      return requestedRegion != null && id.equals(requestedRegion);
+      return requestedRegion != null && Objects.equals(id, requestedRegion);
     }
     return false;
   }
@@ -97,7 +107,10 @@ public class HumanAnalyticsAuthorization {
             java.util.Comparator.comparingInt(
                 violation -> FILTER_FIELD_ORDER.indexOf(violation.getPropertyPath().toString())))
         .map(ConstraintViolation::getMessage)
-        .ifPresent(message -> { throw new InvalidFilterException(message); });
+        .ifPresent(
+            message -> {
+              throw new InvalidFilterException(message);
+            });
   }
 
   private String regionFor(String uf, String municipality) {

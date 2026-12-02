@@ -13,19 +13,19 @@ public class ServiceFailure extends RuntimeException {
     DEPENDENCY_UNAVAILABLE
   }
 
-  private final Kind kind;
+  private final Kind failureKind;
 
   public ServiceFailure(Kind kind, String message) {
     super(message);
-    this.kind = kind;
+    this.failureKind = kind;
   }
 
   public ServiceFailure(Kind kind, String message, Throwable cause) {
     super(message, cause);
-    this.kind = kind;
+    this.failureKind = kind;
   }
 
   public Kind kind() {
-    return kind;
+    return failureKind;
   }
 }

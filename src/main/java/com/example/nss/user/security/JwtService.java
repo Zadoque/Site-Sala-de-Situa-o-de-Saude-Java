@@ -66,6 +66,7 @@ public class JwtService implements AccessTokenVerifier {
         .compact();
   }
 
+  @Override
   public long extractUserId(String token) {
     return Long.parseLong(extractClaim(token, Claims::getSubject));
   }
@@ -100,6 +101,7 @@ public class JwtService implements AccessTokenVerifier {
     return tokenVersion != null && tokenVersion == accountVersion;
   }
 
+  @Override
   public String extractSessionGeneration(String token) {
     return extractClaim(token, claims -> claims.get("sessionGeneration", String.class));
   }
