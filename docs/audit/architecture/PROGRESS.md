@@ -270,3 +270,20 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Total restante: 395m na projeção conservadora e 275m otimizada, ante ~295m disponíveis (reserva teórica otimizada de 20m). A meta cabe apenas sob a hipótese M4; manter todos os gates/qualidade e explicitar qualquer pendência se a evidência não sustentar o prazo.
 - Commits/pushes já publicados durante esta retomada: `f0e9082` (S-003), `97bff15` (G-011/IND-012), `2b35e5b` (S-004), `29ac516` (IND-004). O grupo Bulletin e este checkpoint serão publicados atomicamente antes de prosseguir M4.
+
+### Checkpoint CP-014 — revisão agrupada da outbox (2026-12-02)
+
+- Hora: 02:05 BRT; cerca de 292m até 06:57:09. O grupo Bulletin/checkpoint foi publicado como `13f5883`. Desde então, cinco arquivos do fluxo de notificação foram revisados juntos: `OutboxWorker`, `OutboxRepository`, `MailService`, `OutboxPayloadCrypto` e `MailDeliveryException`, guiados pelo grafo Graphify e conferidos em código atual, SQL e enqueues localizados com `rg`.
+- O worker usa lote máximo de 10 com `FOR UPDATE SKIP LOCKED`, backoff configurado (1/5/15/60/240/720m), limite de seis tentativas e classificação de falha SMTP permanente; tokens cifrados saem do payload ao sucesso ou terminalidade. Os testes direcionados existentes (`OutboxWorkerPostgresIT` 7/7 e testes unitários de worker/classificação, registrados em VALIDATION.md) foram consultados como evidência e não repetidos.
+- Limite operacional documentado: SMTP e atualização PostgreSQL não formam transação atômica. Se o servidor aceitar a mensagem e a confirmação no banco falhar, a semântica é at-least-once e pode haver duplicata. Não foi reproduzida falha e não foi feita mudança para leasing/migração, que alteraria protocolo operacional e schema.
+- Fila M4: 95 revisões profundas + 127 agrupáveis. Quatro dos arquivos saíram do grupo agrupável e o worker profundo foi revisado; os cinco foram contabilizados por responsabilidade, sem extrapolar a taxa desta amostra.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Tempo projetado | Gargalo | Estratégia alternativa e tempo após otimização |
+|---|---|---|---:|---|---|
+| M4 | 95 profundas + 127 agrupáveis | grupo de 5 arquivos revisado em ~3m; evidência funcional preexistente, sem execução nova | 230m | fluxo de alto risco e achados possíveis; grupos heterogêneos não têm taxa comum | Graphify + `rg`/Git, lotes por dependência e testes determinísticos já existentes quando aplicáveis: **110m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | exceções legítimas/falsos positivos | regras por package/type e execução por lote: **30m** |
+| M6 | 5 grupos de gates | Verify 3m54 agregado; PIT final sem medida | 100m | PIT e execução integral | builds seriais, reutilizar serviços/caches: **110m** |
+| M7 | 1 reconciliação, diff, commit e push | grupo documental atual não mede o fechamento | 20m | depende da conclusão dos gates | reconciliação determinística e publicação atômica: **20m** |
+
+- Total restante: 390m conservador e 270m otimizado, ante 292m disponíveis (22m de reserva hipotética). A meta de 8h ainda é alcançável apenas se a hipótese M4 se sustentar; nenhum critério/gate foi retirado. A faixa não quantificada de 18–28h continua sem suporte de medições homogêneas.
+- Próximo passo: seguir M4 em outra feature de alto risco, sem retestar as suítes já concluídas e sem reabrir M3 ou achados encerrados.
