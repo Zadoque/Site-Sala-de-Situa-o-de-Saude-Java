@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.nss.municipal.service.MunicipalUploadService;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
@@ -17,6 +18,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,6 +49,7 @@ class MunicipalUploadPostgresIT {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired UserRepository users;
+  @Autowired MunicipalUploadService municipalUploads;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -98,6 +104,11 @@ class MunicipalUploadPostgresIT {
                 });
       }
     }
+  }
+
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
   }
 
   @Test
@@ -287,6 +298,74 @@ class MunicipalUploadPostgresIT {
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .with(user(actor.getEmail()).roles("REPRESENTANTE_MUNICIPAL")))
         .andExpect(status().isBadRequest());
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1, jdbc.queryForObject("SELECT count(*) FROM municipal.uploads", Integer.class));
+  }
+
+  @Test
+  void municipalRepresentativeServiceReadRemainsMembershipScoped() {
+    User actor = persist("unlinked@nss.test", "Unlinked representative");
+    var authentication =
+        new TestingAuthenticationToken(actor.getEmail(), null, "ROLE_REPRESENTANTE_MUNICIPAL");
+    SecurityContextHolder.getContext().setAuthentication(authentication);
+
+    var page = municipalUploads.page(null, 0, 20);
+
+    org.junit.jupiter.api.Assertions.assertEquals(0, page.totalElements());
+  }
+
+  @Test
+  void directServiceValidationAndDownloadRequireReviewerRole() {
+    UUID id = UUID.randomUUID();
+    var representative =
+        new TestingAuthenticationToken("rep@nss.test", null, "ROLE_REPRESENTANTE_MUNICIPAL");
+    SecurityContextHolder.getContext().setAuthentication(representative);
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        AccessDeniedException.class, () -> municipalUploads.validate(id, "ACCEPT", "approved"));
+    org.junit.jupiter.api.Assertions.assertThrows(
+        AccessDeniedException.class, () -> municipalUploads.download(id));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0, jdbc.queryForObject("SELECT count(*) FROM municipal.upload_validations", Integer.class));
+  }
+
+  @Test
+  void revokedMembershipCannotReplayAnEarlierUploadKey() throws Exception {
+    User actor = persist("revoked@nss.test", "Representative");
+    jdbc.update(
+        "INSERT INTO municipal.municipality_memberships(user_id, municipality_ibge, status, assigned_by) VALUES (?, '3304557', 'ACTIVE', ?)",
+        actor.getId(),
+        actor.getId());
+    String key = UUID.randomUUID().toString();
+    var upload = new MockMultipartFile("file", "dados.csv", "text/csv", "a,b\n1,2".getBytes());
+    mockMvc
+        .perform(
+            multipart("/api/v1/municipal/uploads")
+                .file(upload)
+                .param("municipalityIbge", "3304557")
+                .param("disease", "DENG")
+                .param("competence", "2026-11")
+                .param("sourceDeclaration", "true")
+                .header("Idempotency-Key", key)
+                .with(user(actor.getEmail()).roles("REPRESENTANTE_MUNICIPAL")))
+        .andExpect(status().isCreated());
+
+    jdbc.update(
+        "UPDATE municipal.municipality_memberships SET status='REVOKED', revoked_at=now() WHERE user_id=? AND municipality_ibge='3304557'",
+        actor.getId());
+
+    mockMvc
+        .perform(
+            multipart("/api/v1/municipal/uploads")
+                .file(new MockMultipartFile("file", "dados.csv", "text/csv", "a,b\n1,2".getBytes()))
+                .param("municipalityIbge", "3304557")
+                .param("disease", "DENG")
+                .param("competence", "2026-11")
+                .param("sourceDeclaration", "true")
+                .header("Idempotency-Key", key)
+                .with(user(actor.getEmail()).roles("REPRESENTANTE_MUNICIPAL")))
+        .andExpect(status().isForbidden());
+
     org.junit.jupiter.api.Assertions.assertEquals(
         1, jdbc.queryForObject("SELECT count(*) FROM municipal.uploads", Integer.class));
   }

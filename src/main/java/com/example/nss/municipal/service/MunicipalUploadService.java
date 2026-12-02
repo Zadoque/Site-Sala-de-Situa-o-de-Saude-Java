@@ -7,6 +7,7 @@ import com.example.nss.municipal.dto.response.MunicipalUploadResponse;
 import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.municipal.repository.MunicipalUploadRepository;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
+import com.example.nss.municipal.security.MunicipalUploadAuthorization;
 import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.shared.exception.ServiceFailure;
 import java.io.InputStream;
@@ -18,6 +19,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,33 +28,33 @@ public class MunicipalUploadService {
   private final MunicipalUploadRepository repository;
   private final Path uploadRoot;
   private final MunicipalUploadMapper mapper;
+  private final MunicipalUploadAuthorization authorization;
 
   public MunicipalUploadService(
       MunicipalUploadRepository repository,
       @Value("${nss.municipal-upload-root:/data/municipal-uploads}") String uploadRoot,
-      MunicipalUploadMapper mapper) {
+      MunicipalUploadMapper mapper,
+      MunicipalUploadAuthorization authorization) {
     this.repository = repository;
     this.uploadRoot = Path.of(uploadRoot).toAbsolutePath().normalize();
     this.mapper = mapper;
+    this.authorization = authorization;
   }
 
   @Transactional
+  @PreAuthorize("@municipalUploadAuthorization.canUpload(authentication)")
   public MunicipalUploadResponse receive(
       String municipality,
       String disease,
       String competence,
       UploadContent file,
       UUID supersedes,
-      String idempotencyKey,
-      String principal) {
+      String idempotencyKey) {
+    long actor = authorization.requireMunicipalMember(municipality);
     if (file.size() == 0
         || !municipality.matches("[0-9]{7}")
         || !competence.matches("\\d{4}-(0[1-9]|1[0-2])"))
       throw new IllegalArgumentException("Metadados do upload inválidos");
-    Long actor = repository.findUserId(principal);
-    if (!repository.isActiveMember(actor, municipality))
-      throw new org.springframework.security.access.AccessDeniedException(
-          "Vínculo municipal ativo necessário");
     long limit = repository.maxUploadSize();
     if (file.size() > limit)
       throw new IllegalArgumentException("Arquivo excede a quota configurada");
@@ -70,15 +72,13 @@ public class MunicipalUploadService {
                 + "\u0000"
                 + supersedes);
     UUID replay = claim(actorId, idempotencyKey, fingerprint);
-    if (replay != null) return find(replay, principal, false);
+    if (replay != null) return mapper.toResponse(repository.find(replay, actorId, false));
     UUID duplicate = repository.findDuplicate(municipality, disease, competence, hash);
     if (duplicate != null) throw new DuplicateUploadException(duplicate);
     UUID id = UUID.randomUUID();
     String safetyReason = MunicipalUploadSafety.quarantineReason(file);
     String status =
-            safeExtension(file.filename()) && safetyReason == null
-            ? "VALIDATING"
-            : "QUARANTINED";
+        safeExtension(file.filename()) && safetyReason == null ? "VALIDATING" : "QUARANTINED";
     String objectKey = "municipal/" + id;
     Path stored = uploadRoot.resolve(objectKey).normalize();
     Path temporary = uploadRoot.resolve(objectKey + ".part-" + UUID.randomUUID()).normalize();
@@ -113,7 +113,8 @@ public class MunicipalUploadService {
           status.equals("QUARANTINED")
               ? (safetyReason == null ? "extensão de arquivo não permitida" : safetyReason)
               : null);
-      repository.enqueueReceived(id.toString(), municipality, status, principal);
+      repository.enqueueReceived(
+          id.toString(), municipality, status, authorization.principalName());
       repository.completeIdempotency(actorId, id, UUID.fromString(idempotencyKey));
     } catch (Exception exception) {
       try {
@@ -132,29 +133,30 @@ public class MunicipalUploadService {
   }
 
   @Transactional(readOnly = true)
-  public MunicipalUploadPageResponse page(
-      String municipality, int page, int size, String principal, boolean broadScope) {
+  @PreAuthorize("@municipalUploadAuthorization.canRead(authentication)")
+  public MunicipalUploadPageResponse page(String municipality, int page, int size) {
     if (page < 0 || size < 1 || size > 60)
       throw new IllegalArgumentException("page/size inválidos");
-    long actor = repository.findUserId(principal);
-    long total = repository.count(municipality, actor, broadScope);
+    var scope = authorization.requireReadScope();
+    long total = repository.count(municipality, scope.actorId(), scope.broad());
     List<MunicipalUploadResponse> items =
-        repository.page(municipality, actor, broadScope, page, size).stream()
+        repository.page(municipality, scope.actorId(), scope.broad(), page, size).stream()
             .map(mapper::toResponse)
             .toList();
     return new MunicipalUploadPageResponse(items, page, size, total);
   }
 
   @Transactional(readOnly = true)
-  public MunicipalUploadResponse find(UUID id, String principal, boolean broadScope) {
-    long actor = repository.findUserId(principal);
-    return mapper.toResponse(repository.find(id, actor, broadScope));
+  @PreAuthorize("@municipalUploadAuthorization.canRead(authentication)")
+  public MunicipalUploadResponse find(UUID id) {
+    var scope = authorization.requireReadScope();
+    return mapper.toResponse(repository.find(id, scope.actorId(), scope.broad()));
   }
 
   @Transactional
-  public MunicipalUploadResponse validate(
-      UUID id, String decision, String reason, String principal) {
-    long actor = repository.findUserId(principal);
+  @PreAuthorize("@municipalUploadAuthorization.canReview(authentication)")
+  public MunicipalUploadResponse validate(UUID id, String decision, String reason) {
+    long actor = authorization.requireReviewer();
     String status =
         switch (decision) {
           case "ACCEPT" -> "VALID";
@@ -165,11 +167,13 @@ public class MunicipalUploadService {
     if (changed != 1)
       throw new IllegalArgumentException("Upload não está disponível para validação");
     repository.insertValidation(id, status, decision, reason.trim(), actor);
-    return find(id, principal, true);
+    return mapper.toResponse(repository.find(id, actor, true));
   }
 
   @Transactional(readOnly = true)
+  @PreAuthorize("@municipalUploadAuthorization.canReview(authentication)")
   public org.springframework.core.io.Resource download(UUID id) {
+    authorization.requireReviewerAccess();
     var row = repository.findDownload(id);
     if (!"VALID".equals(row.status()))
       throw new IllegalArgumentException("Upload não está disponível para download");

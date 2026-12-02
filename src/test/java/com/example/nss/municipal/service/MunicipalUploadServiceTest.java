@@ -17,23 +17,32 @@ import com.example.nss.municipal.dto.request.UploadContent;
 import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.municipal.repository.MunicipalUploadRepository;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
+import com.example.nss.municipal.security.MunicipalUploadAuthorization;
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
-import java.io.ByteArrayInputStream;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 class MunicipalUploadServiceTest {
   private final MunicipalUploadRepository repository = mock(MunicipalUploadRepository.class);
   @TempDir Path tempDir;
 
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
+
   @Test
   void rejectsInvalidPageBoundsBeforeQueryingRepository() {
-    assertThrows(
-        IllegalArgumentException.class, () -> service().page(null, 0, 61, "agent@test", false));
+    assertThrows(IllegalArgumentException.class, () -> service().page(null, 0, 61));
   }
 
   @Test
@@ -43,7 +52,7 @@ class MunicipalUploadServiceTest {
     when(repository.count("1234567", 17L, true)).thenReturn(1L);
     when(repository.page("1234567", 17L, true, 0, 20)).thenReturn(List.of(row));
 
-    var result = service().page("1234567", 0, 20, "agent@test", true);
+    var result = service(agent("ROLE_ANALISTA_DADOS")).page("1234567", 0, 20);
 
     assertEquals(1, result.totalElements());
     assertEquals(row.id(), result.items().getFirst().id());
@@ -56,7 +65,7 @@ class MunicipalUploadServiceTest {
     when(repository.findUserId("agent@test")).thenReturn(17L);
     when(repository.find(id, 17L, false)).thenReturn(row(id));
 
-    assertEquals(id, service().find(id, "agent@test", false).id());
+    assertEquals(id, service().find(id).id());
   }
 
   @Test
@@ -66,7 +75,7 @@ class MunicipalUploadServiceTest {
     when(repository.validate(id, "VALID", null)).thenReturn(1);
     when(repository.find(id, 29L, true)).thenReturn(row(id));
 
-    service().validate(id, "ACCEPT", " approved ", "reviewer@test");
+    service(reviewer()).validate(id, "ACCEPT", " approved ");
 
     verify(repository).insertValidation(id, "VALID", "ACCEPT", "approved", 29L);
   }
@@ -79,7 +88,7 @@ class MunicipalUploadServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> service().validate(id, "REJECT", " invalid data ", "reviewer@test"));
+        () -> service(reviewer()).validate(id, "REJECT", " invalid data "));
   }
 
   @Test
@@ -89,7 +98,7 @@ class MunicipalUploadServiceTest {
     when(repository.validate(id, "QUARANTINED", "needs review")).thenReturn(1);
     when(repository.find(id, 29L, true)).thenReturn(row(id));
 
-    service().validate(id, "OTHER", " needs review ", "reviewer@test");
+    service(reviewer()).validate(id, "OTHER", " needs review ");
 
     verify(repository).insertValidation(id, "QUARANTINED", "OTHER", "needs review", 29L);
   }
@@ -107,8 +116,7 @@ class MunicipalUploadServiceTest {
                 "2026-10",
                 csv("report.csv", "a,b\n1,2"),
                 null,
-                key.toString(),
-                "agent@test");
+                key.toString());
 
     assertEquals("VALIDATING", response.status());
     assertTrue(Files.isRegularFile(tempDir.resolve("municipal").resolve(response.id().toString())));
@@ -123,13 +131,7 @@ class MunicipalUploadServiceTest {
     var response =
         service()
             .receive(
-                "1234567",
-                "DENGUE",
-                "2026-10",
-                csv("report.csv", "=1+1"),
-                null,
-                key.toString(),
-                "agent@test");
+                "1234567", "DENGUE", "2026-10", csv("report.csv", "=1+1"), null, key.toString());
 
     assertEquals("QUARANTINED", response.status());
   }
@@ -142,13 +144,7 @@ class MunicipalUploadServiceTest {
     var response =
         service()
             .receive(
-                "1234567",
-                "DENGUE",
-                "2026-10",
-                csv("report.pdf", "1,2"),
-                null,
-                key.toString(),
-                "agent@test");
+                "1234567", "DENGUE", "2026-10", csv("report.pdf", "1,2"), null, key.toString());
 
     assertEquals("QUARANTINED", response.status());
   }
@@ -168,8 +164,7 @@ class MunicipalUploadServiceTest {
                     "2026-10",
                     csv("report.csv", "1,2"),
                     null,
-                    key.toString(),
-                    "agent@test"));
+                    key.toString()));
     verify(repository, org.mockito.Mockito.never())
         .insertIdempotency(anyLong(), any(), any(), any());
 
@@ -185,8 +180,7 @@ class MunicipalUploadServiceTest {
                     "2026-10",
                     csv("report.csv", "1,2"),
                     null,
-                    key.toString(),
-                    "agent@test"));
+                    key.toString()));
   }
 
   @Test
@@ -205,21 +199,14 @@ class MunicipalUploadServiceTest {
                     "2026-10",
                     csv("report.csv", "1,2"),
                     null,
-                    key.toString(),
-                    "agent@test"));
+                    key.toString()));
 
     assertThrows(
         IllegalArgumentException.class,
         () ->
             service()
                 .receive(
-                    "1234567",
-                    "DENGUE",
-                    "2026-10",
-                    csv("report.csv", "1,2"),
-                    null,
-                    "invalid-key",
-                    "agent@test"));
+                    "1234567", "DENGUE", "2026-10", csv("report.csv", "1,2"), null, "invalid-key"));
   }
 
   @Test
@@ -228,8 +215,7 @@ class MunicipalUploadServiceTest {
     prepareReceive(key, 1024);
     var file = csv("report.csv", "1,2");
     var service = service();
-    var original =
-        service.receive("1234567", "DENGUE", "2026-10", file, null, key.toString(), "agent@test");
+    var original = service.receive("1234567", "DENGUE", "2026-10", file, null, key.toString());
     var fingerprint = ArgumentCaptor.forClass(String.class);
     verify(repository).insertIdempotency(eq(17L), any(), eq(key), fingerprint.capture());
     when(repository.idempotency(17L, "POST:/api/v1/municipal/uploads", key))
@@ -238,8 +224,7 @@ class MunicipalUploadServiceTest {
                 fingerprint.getValue(), "COMPLETED", original.id().toString()));
     when(repository.find(original.id(), 17L, false)).thenReturn(row(original.id()));
 
-    var replay =
-        service.receive("1234567", "DENGUE", "2026-10", file, null, key.toString(), "agent@test");
+    var replay = service.receive("1234567", "DENGUE", "2026-10", file, null, key.toString());
 
     assertEquals(original.id(), replay.id());
     assertFalse(
@@ -266,8 +251,7 @@ class MunicipalUploadServiceTest {
                     "2026-10",
                     csv("report.csv", "1,2"),
                     null,
-                    key.toString(),
-                    "agent@test"));
+                    key.toString()));
     try (var files = Files.walk(tempDir)) {
       assertFalse(files.anyMatch(Files::isRegularFile));
     }
@@ -282,7 +266,7 @@ class MunicipalUploadServiceTest {
     when(repository.findDownload(id))
         .thenReturn(new MunicipalUploadRepository.DownloadRow("municipal/" + id, "VALID"));
 
-    var resource = service().download(id);
+    var resource = service(reviewer()).download(id);
 
     assertTrue(resource.exists());
     assertEquals("data", Files.readString(resource.getFile().toPath()));
@@ -293,14 +277,14 @@ class MunicipalUploadServiceTest {
     UUID id = UUID.randomUUID();
     when(repository.findDownload(id))
         .thenReturn(new MunicipalUploadRepository.DownloadRow("municipal/file", "VALIDATING"));
-    assertThrows(IllegalArgumentException.class, () -> service().download(id));
+    assertThrows(IllegalArgumentException.class, () -> service(reviewer()).download(id));
 
     when(repository.findDownload(id))
         .thenReturn(new MunicipalUploadRepository.DownloadRow("../outside.csv", "VALID"));
     var error =
         assertThrows(
             com.example.nss.shared.exception.ServiceFailure.class,
-            () -> service().download(id));
+            () -> service(reviewer()).download(id));
     assertEquals(
         com.example.nss.shared.exception.ServiceFailure.Kind.MISSING_RESOURCE, error.kind());
   }
@@ -317,12 +301,34 @@ class MunicipalUploadServiceTest {
   }
 
   private MunicipalUploadService service() {
-    return new MunicipalUploadService(repository, tempDir.toString(), new MunicipalUploadMapper());
+    return service(agent());
+  }
+
+  private MunicipalUploadService service(Authentication authentication) {
+    SecurityContextHolder.getContext().setAuthentication(authentication);
+    return new MunicipalUploadService(
+        repository,
+        tempDir.toString(),
+        new MunicipalUploadMapper(),
+        new MunicipalUploadAuthorization(repository));
+  }
+
+  private Authentication agent() {
+    return agent("ROLE_REPRESENTANTE_MUNICIPAL");
+  }
+
+  private Authentication agent(String role) {
+    return new TestingAuthenticationToken("agent@test", null, role);
+  }
+
+  private Authentication reviewer() {
+    return new TestingAuthenticationToken("reviewer@test", null, "ROLE_ANALISTA_DADOS");
   }
 
   private UploadContent csv(String filename, String text) {
     byte[] bytes = text.getBytes();
-    return new UploadContent(filename, "text/csv", bytes.length, () -> new ByteArrayInputStream(bytes));
+    return new UploadContent(
+        filename, "text/csv", bytes.length, () -> new ByteArrayInputStream(bytes));
   }
 
   private MunicipalUploadRow row() {
