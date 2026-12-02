@@ -108,3 +108,10 @@
 ### M4 — revogação de grant por agente no escopo da clínica
 
 - `./mvnw -Dtest=IdentityAuthorizationServiceTest,IdentityAuthorizationPostgresIT test` — BUILD SUCCESS, 31/31 (1m03s): 26 unitários e 5 testes PostgreSQL. Valida chamada direta de caso de uso do agente e persistência da revogação em clínica compartilhada, mantendo outras restrições de escopo.
+
+
+## Checkpoint CP-018 (2026-12-02 02:53 BRT)
+
+- `CmsPublicationPostgresIT`: **2/2 passou**. Confirma o registro PostgreSQL de `AUTHORIZATION_DENIED` com `actor_user_id`, `role_snapshot` e recurso HTTP, além dos fluxos CMS e concorrência publicados.
+- O fixture de autorização negativa foi alinhado ao principal usado em produção (`VersionedUserDetails`) e ao papel `AccountType.ADMIN`; antes simulava `ROLE_ADMIN` num usuário `USER` genérico, incompatível com o snapshot esperado. Nenhum código de produção foi alterado neste checkpoint.
+- G-004/IND-015 fica validado; M4 segue nas demais features. Não foram repetidos testes unitários/ArchUnit já registrados.

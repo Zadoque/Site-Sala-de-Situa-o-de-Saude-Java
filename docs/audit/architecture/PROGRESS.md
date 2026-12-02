@@ -10,7 +10,7 @@
 
 A varredura Graphify/estrutural cobre os 265 arquivos do baseline e não será repetida. O inventário contém 288 registros: 265 caminhos baseline (inclui dois tipos removidos nesta tarefa) + 23 adições; 286 fontes Java existem atualmente. A reconciliação automatizada passou. Risco baseline: 67 alto, 76 médio, 122 baixo. Há revisão semântica focada com evidência em 16/265 itens baseline e nos 23 adicionados; isso não equivale à auditoria completa por feature. Evidências adicionais de G-001–G-010 serão reconciliadas antes de qualquer releitura. Classes simples serão verificadas em grupos determinísticos; sem ensaios individuais artificiais.
 
-`FINDINGS.csv` contém 20 IDs: G-001–G-017 e S-001–S-003. G-005 é integração válida; G-007 foi corrigido por contrato público. S-001/S-002 foram corrigidos e validados em testes unitários e integrações Redis/PostgreSQL. G-001–G-009 têm correções/classificações anteriores; G-004/G-009 ainda requerem integrações dirigidas. G-010 removeu dependências HTTP/Servlet dos services e passou 82 testes unitários e 25 ArchUnit; IT PostgreSQL de auditoria/publicação pendentes.
+`FINDINGS.csv` contém 20 IDs: G-001–G-017 e S-001–S-003. G-005 é integração válida; G-007 foi corrigido por contrato público. S-001/S-002 foram corrigidos e validados em testes unitários e integrações Redis/PostgreSQL. G-001–G-009 têm correções/classificações anteriores; G-004 foi validado em PostgreSQL; G-009 ainda requer integração dirigida. G-010 removeu dependências HTTP/Servlet dos services e passou 82 testes unitários e 25 ArchUnit; IT PostgreSQL de auditoria/publicação pendentes.
 
 G-012/IND-003 foi implementado localmente e validado: `AuthController` delega a `AuthApplicationService` (HTTP binding/cookies/status permanecem no controller), dois command records redundantes foram removidos. 26 testes unitários e 17 `AuthControllerContractIT` passaram; perfil H2, integração PostgreSQL/Redis ainda pendente. Uma nova classe de produção foi necessária porque nenhum service existente possuía a orquestração completa dos casos de uso de autenticação; o tipo aninhado `AuthenticatedSession` mantém refresh token fora da camada HTTP sem criar DTO/abstração adicional.
 
@@ -337,3 +337,19 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Projeção restante: **360m conservadora / 247m otimizada**, contra 256m disponíveis (~9m de margem apenas na hipótese otimizada). Os 18–28h iniciais não são produtividade medida; a projeção é uma estimativa baseada em blocos e ainda tem baixa confiança. Manter gates e checkpoints; reavaliar após a próxima feature.
 - **Estado:** lote pronto para `diff --check`, commit atômico e push. M4 retomado; não reabriu M3 nem achados encerrados fora de G-011.
+
+### Checkpoint CP-018 — G-004 integração PostgreSQL (2026-12-02 02:53 BRT)
+
+- **M4:** revisado `AuditWriteService` junto a `AuditRepository`, `GlobalExceptionHandler`, `CmsPostService` e callers Graphify. Confirmado o desacoplamento de `UserRepository`; a identidade negada vem de `AuthenticatedPrincipal`, e a escrita é isolada em `REQUIRES_NEW`. Nenhuma mudança de produção necessária.
+- **Validação:** `CmsPublicationPostgresIT` passou 2/2, incluindo evento `AUTHORIZATION_DENIED` com ator/papéis/recurso e trilha CMS. O fixture agora usa `VersionedUserDetails` de uma conta `ADMIN`, refletindo produção. O problema era a combinação fictícia de principal `USER` e autoridade `ADMIN`, que produzia role snapshot `ADMIN,USER`; corrigido somente o fixture. G-004/IND-015 validado.
+- **Progresso observado:** um arquivo de risco alto revisado em ~12 min de parede incluindo bootstrap/IT (~1m25s de execução agregada e análise), sem nova alteração funcional. Restam **83 profundas + 125 agrupáveis** em M4, conforme contagem focal do CP-017.
+- **Projeção atual:** aproximadamente 244 minutos até o limite original, 06:57 BRT. Ajuste de cerca de 12 minutos ao lote já concluído; baixa confiança, gates intactos.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Tempo projetado | Gargalo | Estratégia alternativa e tempo otimizado |
+|---|---|---|---:|---|---|
+| M4 | 83 profundas + 125 agrupáveis | 1 classe profunda / ~12m de parede, com integração | 188m | revisão semântica de fluxos heterogêneos | agrupar por feature/callers e não repetir evidências: **75m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | exceções/falsos positivos | regra por package/type: **30m** |
+| M6 | 5 grupos de gates | Verify agregado 3m54; PIT final sem medição | 100m | execução PIT e suíte completa | serializar builds/reutilizar cache: **110m** |
+| M7 | 1 reconciliação e publicação | não medido | 20m | depende dos gates | reconciliação determinística: **20m** |
+
+- Total provisório: **348m conservadores / 235m otimizados**, frente a 244m disponíveis; 9m de margem somente na hipótese otimizada. A estimativa anterior de 18–28h não decorre de produtividade observada. Reavaliar após a próxima feature; manter todas as verificações obrigatórias.

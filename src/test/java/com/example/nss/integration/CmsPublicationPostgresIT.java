@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
+import com.example.nss.user.security.VersionedUserDetails;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -79,6 +80,8 @@ class CmsPublicationPostgresIT {
     User writer = persist("writer@nss.test", "Writer");
     User reviewer = persist("chief@nss.test", "Chief");
     User admin = persist("cms-admin@nss.test", "CMS admin");
+    admin.setAccountType(AccountType.ADMIN);
+    admin = users.saveAndFlush(admin);
     assignRole(reviewer, "ESCRITOR_CHEFE");
     String body =
         "{\"title\":\"Boletim editorial\",\"slug\":\"boletim-editorial\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Conteúdo público\"}]}]}}";
@@ -168,7 +171,7 @@ class CmsPublicationPostgresIT {
         .perform(
             org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
                     "/api/v1/posts/" + postId)
-                .with(user(admin.getEmail()).roles("ADMIN"))
+                .with(user(new VersionedUserDetails(admin)))
                 .header("If-Match", "" + publishedVersion)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
