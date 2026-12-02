@@ -80,6 +80,21 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       security: []
+  /api/v1/auth/csrf:
+    get:
+      tags:
+      - Autenticação
+      summary: Emitir cookie e token de proteção CSRF
+      operationId: GET_api_v1_auth_csrf
+      responses:
+        '204':
+          description: Token preparado para requisições que exigem CSRF
+          headers:
+            Set-Cookie:
+              description: Cookie XSRF-TOKEN, quando uma nova tokenização for necessária
+              schema:
+                type: string
+      security: []
   /api/v1/auth/logout:
     post:
       tags:
@@ -1631,7 +1646,7 @@ paths:
       x-roles:
       - CHEFE_GERAL
       - AGENTE_EPIDEMIOLOGICO
-  /api/v1/bulletins/{bulletinId}/decision:
+  /api/v1/bulletins/{id}/decision:
     post:
       tags:
       - Boletins
@@ -1663,18 +1678,19 @@ paths:
             schema:
               $ref: '#/components/schemas/BulletinAction'
       parameters:
-      - name: bulletinId
+      - name: id
         in: path
         required: true
         schema:
           type: string
+          format: uuid
       - *id001
       security:
       - BearerJWT: []
       x-roles:
       - CHEFE_GERAL
       - AGENTE_EPIDEMIOLOGICO
-  /api/v1/bulletins/{bulletinId}/unpublish:
+  /api/v1/bulletins/{id}/unpublish:
     post:
       tags:
       - Boletins
@@ -1706,11 +1722,12 @@ paths:
             schema:
               $ref: '#/components/schemas/PublishAction'
       parameters:
-      - name: bulletinId
+      - name: id
         in: path
         required: true
         schema:
           type: string
+          format: uuid
       - *id001
       security:
       - BearerJWT: []
