@@ -1,5 +1,16 @@
 # Validação
 
+## Estado final desta sessão — CP-045 (2026-12-02 10:43 BRT)
+
+- Código validado e publicado: `159d1d9d5fb4649c91912b4ef3c3781a26509a3a`. `./mvnw -B clean verify -Dnss.database.root=../NSS-database` passou em 5m15s; Surefire 372 e Failsafe 142, zero falhas/erros/skips. Log `/tmp/nss-verify-final-159d1d9.log`.
+- JaCoCo: linhas 4.453/4.935 = **90,233%**; branches 1.518/2.004 = **75,749%**; métodos 1.102/1.204 = **91,528%**. Todos os thresholds passaram. `AnalyticsResponseCacheRedisIT` opt-in 1/1; `LayeredArchitectureTest` 38/38; Checkstyle 0; PMD e Spotless global passaram.
+- Testes-alvo da rodada: `BulletinPublicationPostgresIT` 11/11; `PublicAccessRequestPostgresIT` 11/11; `PublicSearchPostgresIT` 2/2; `CmsPublicationPostgresIT` 2/2; `InstitutionalAboutPostgresIT` 4/4; `MunicipalUploadPostgresIT` 5/5; `OpenApiGenerationIT` 2/2.
+- OpenAPI: P-19 exige `reason` + `version` nas duas rotas de retirada; teste compara schemas gerados pelo Springdoc com o contrato v1.7 e verifica os headers `Idempotency-Key` de decisão/retirada de boletins. Sem plugin de geração OpenAPI no POM; não foi alegada geração de artefato versionado.
+- PIT: não repetido. Escopo oficial `analytics.service.*` e testes-alvo não foram tocados; último PIT aprovado segue documentado em CP-044.
+- Graphify incremental somente no backend, versão 0.9.114, no mesmo hash: 3.326 nós, 11.129 relações, 146 comunidades, 84% extraídas/16% inferidas/0% ambíguas. 26 arquivos de código reextraídos, 378 reutilizados, 0 removidos.
+- Um primeiro Verify desta rodada foi interrompido por stub antigo em `PublicPostServiceTest`; o stub foi atualizado e o Verify limpo acima passou no hash publicado posterior. Nenhum gate foi flexibilizado.
+- Inventário: 284 arquivos M4 continuam fechados; uma DTO `PostUnpublishRequest` criada após M4 foi revisada e adicionada, total atual de 285 arquivos Java e 301 linhas de inventário incluindo históricos.
+
 ## Estado final desta sessão — CP-044 (2026-12-02 08:34 BRT)
 
 - Código validado: `719e404`; docs posteriores em `9d8515d` não alteram código. Verify completo em 5m28s: Surefire 365, Failsafe 132, zero falhas/erros/skips. `AnalyticsResponseCacheRedisIT` opt-in passou 1/1 com DB14 isolado e vazio ao término. Log: `/tmp/nss-verify-final-719e.log`.

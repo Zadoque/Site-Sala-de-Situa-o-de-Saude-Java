@@ -1,5 +1,14 @@
 # Política de segurança e decisões
 
+## Reconciliação final CP-045 (2026-12-02)
+
+- IND-021: endpoints de decisão e retirada de boletim validam permissão antes do replay; chave/payload repetidos não repetem efeitos; payload diferente conflita. Lock, auditoria, idempotência e cache epoch estão na mesma transação.
+- IND-022: despacho foi validado via MockMvc para Analytics, CMS, Institutional e Municipal; User/Veterinary e suas precedências existentes foram preservados, sem alterações de ordenação.
+- IND-023: decisão é terminal e os campos retornados no replay (`id`, `status`, criação e confirmação de email) permanecem iguais. A chave expira/reutiliza após 24 h por upsert condicional. Não foi encontrado job oficial para apagar todas as linhas expiradas; sem reuso, registros antigos podem permanecer armazenados.
+- IND-025/026: `cache_epochs` usa `JdbcTemplate` do datasource primário sob a transação do boletim; estado/versão/cache permanecem inalterados sem revisão PENDING_REVIEW.
+- P-19: retirada CMS e bulletin exige justificativa não vazia, versão, autenticação/autorização e auditoria.
+- Verify final em `159d1d9`: zero falhas/erros/skips, Redis IT 1/1, JaCoCo 90,233% linhas e 75,749% branches, Checkstyle 0, PMD/Spotless/ArchUnit aprovados.
+
 ## Reconciliação final CP-044 (2026-12-02)
 
 - S-001…S-004 permanecem corrigidos conforme os testes e revisões registrados; nenhuma vulnerabilidade confirmada nova foi aberta nesta rodada.
