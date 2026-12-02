@@ -169,6 +169,9 @@ class AccessRequestServiceTest {
   @Test
   void pendingRejectsInvalidBoundsBeforeRepositoryAccessAndMapsValidPage() {
     var service = service();
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
     for (int[] bounds : new int[][] {{-1, 1}, {0, 0}, {0, 21}}) {
       assertThrows(IllegalArgumentException.class, () -> service.pending(bounds[0], bounds[1]));
     }
@@ -179,6 +182,17 @@ class AccessRequestServiceTest {
     var page = service.pending(0, 20);
     assertEquals(0L, page.totalElements());
     assertEquals(0, page.totalPages());
+  }
+
+  @Test
+  void pendingRejectsNonAdministrativeActorBeforeRepositoryAccess() {
+    var service = service();
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("agent@nss.test", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
+
+    assertThrows(AccessDeniedException.class, () -> service.pending(0, 20));
+    org.mockito.Mockito.verifyNoInteractions(repository);
   }
 
   @Test

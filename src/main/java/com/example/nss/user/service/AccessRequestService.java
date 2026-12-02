@@ -128,6 +128,7 @@ public class AccessRequestService {
 
   @Transactional(readOnly = true)
   public AccessRequestPageResponse pending(int page, int size) {
+    requireAdministrativeUser();
     if (page < 0 || size < 1 || size > 20) {
       throw new IllegalArgumentException("page deve ser >= 0 e size deve estar entre 1 e 20");
     }
@@ -139,17 +140,7 @@ public class AccessRequestService {
   @Transactional
   public AccessRequestStatusResponse decide(
       UUID requestId, AccessDecisionRequest input, String idempotencyKey, String stepUpProof) {
-    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication == null
-        || !authentication.isAuthenticated()
-        || authentication instanceof AnonymousAuthenticationToken
-        || authentication.getAuthorities().stream()
-            .noneMatch(
-                authority ->
-                    java.util.Set.of("ROLE_ADMIN", "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL")
-                        .contains(authority.getAuthority()))) {
-      throw new AccessDeniedException("Papel administrativo obrigatório");
-    }
+    Authentication authentication = requireAdministrativeUser();
     String principal = authentication.getName();
     User actor = users.entityByEmail(principal);
     stepUpProofs.requireValid(stepUpProof, actor);
@@ -200,6 +191,21 @@ public class AccessRequestService {
     repository.completeDecision(principal, route, key);
     repository.auditDecision(requestId, decision);
     return mapper.toStatusResponse(repository.findStatus(requestId));
+  }
+
+  private Authentication requireAdministrativeUser() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken
+        || authentication.getAuthorities().stream()
+            .noneMatch(
+                authority ->
+                    java.util.Set.of("ROLE_ADMIN", "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL")
+                        .contains(authority.getAuthority()))) {
+      throw new AccessDeniedException("Papel administrativo obrigatório");
+    }
+    return authentication;
   }
 
   private String sha256(String value) {
