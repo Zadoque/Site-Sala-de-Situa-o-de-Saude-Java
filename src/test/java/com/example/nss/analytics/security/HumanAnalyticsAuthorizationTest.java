@@ -2,6 +2,7 @@ package com.example.nss.analytics.security;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -117,6 +118,70 @@ class HumanAnalyticsAuthorizationTest {
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
     assertDoesNotThrow(() -> authorization.canRead(auth));
     assertDoesNotThrow(() -> authorization.canRead(authenticationWithRole("ROLE_ANALISTA_DADOS")));
+  }
+
+  @Test
+  void appliesMunicipalityDistrictAndUfScopesAtTheirAuthorizedGeographies() {
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.human.view"))
+        .thenReturn(List.of("MUNICIPALITY:3301009"));
+    for (Geography geography :
+        List.of(Geography.MUNICIPALITY, Geography.DISTRICT, Geography.NEIGHBORHOOD)) {
+      assertDoesNotThrow(
+          () -> authorization.requireHuman(auth, geography, filter("3301009", null, null, null)));
+    }
+
+    when(repository.activeScopes(7L, "map.human.view"))
+        .thenReturn(List.of("DISTRICT:CG_DIST_SEDE"));
+    assertDoesNotThrow(
+        () ->
+            authorization.requireHuman(
+                auth, Geography.NEIGHBORHOOD, filter(null, "CG_DIST_SEDE", null, null)));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, Geography.MUNICIPALITY, filter("3301009", null, null, null)));
+
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("uf:33"));
+    assertDoesNotThrow(
+        () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, "33", null)));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, null, null)));
+  }
+
+  @Test
+  void rejectsMissingFiltersAndUnknownDerivedRegionsBeforeReturningAllowed() {
+    var auth = authentication();
+    assertThrows(
+        InvalidFilterException.class,
+        () -> authorization.requireHuman(auth, Geography.REGION, null));
+    verifyNoInteractions(repository);
+
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, null, null)));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, "99", null)));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, null, "NE")));
+  }
+
+  @Test
+  void isAllowedReturnsTrueForBroadAndMatchingGrantAccess() {
+    assertTrue(
+        authorization.isAllowed(
+            authenticationWithRole("ROLE_ADMIN"),
+            Geography.REGION,
+            filter(null, null, null, null)));
+
+    var auth = authentication();
+    when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
+    assertTrue(
+        authorization.isAllowed(
+            auth, Geography.REGION, filter(null, null, "33", null)));
   }
 
   @Test

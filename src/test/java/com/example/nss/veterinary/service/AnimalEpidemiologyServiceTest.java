@@ -98,6 +98,85 @@ class AnimalEpidemiologyServiceTest {
   }
 
   @Test
+  void liveSummaryReportsAvailableWhenAllEligibleRecordsMap() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    when(repository.liveSummary(null, null))
+        .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
+    when(repository.liveTotal(null, null)).thenReturn(2L);
+
+    var response =
+        new AnimalEpidemiologyService(
+                repository,
+                new AnimalEpidemiologyMapper(),
+                mock(AnimalMetadataRepository.class),
+                mock(AnimalHistoricalRepository.class))
+            .summary("VET_WEB_VERIFIED", null, null);
+
+    assertEquals("AVAILABLE", response.coverage().status());
+    assertEquals(0, response.coverage().unknownTerritoryRecords());
+  }
+
+  @Test
+  void metadataDistinguishesUnavailablePartialAndAvailablePublications() {
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_NOTIFICATION_CLINICAL"))
+        .thenReturn(Optional.of(snapshot(0, 0)), Optional.of(snapshot(5, 5)));
+    when(metadata.current("ESPORO_HISTORICAL_GABRIEL"))
+        .thenReturn(Optional.of(snapshot(0, 0)), Optional.of(snapshot(4, 3)), Optional.of(snapshot(4, 4)));
+    var service =
+        new AnimalEpidemiologyService(
+            mock(AnimalEpidemiologyRepository.class),
+            new AnimalEpidemiologyMapper(),
+            metadata,
+            mock(AnimalHistoricalRepository.class));
+
+    assertEquals("UNAVAILABLE", service.metadata("VET_NOTIFICATION_CLINICAL").coverage().status());
+    assertEquals("AVAILABLE", service.metadata("VET_NOTIFICATION_CLINICAL").coverage().status());
+    assertEquals("NO_DATA", service.metadata("ESPORO_HISTORICAL_GABRIEL").coverage().status());
+    assertEquals("PARTIAL", service.metadata("ESPORO_HISTORICAL_GABRIEL").coverage().status());
+    assertEquals("AVAILABLE", service.metadata("ESPORO_HISTORICAL_GABRIEL").coverage().status());
+  }
+
+  @Test
+  void historicalSummaryDistinguishesAvailableFromPartialTerritorialCoverage() {
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("ESPORO_HISTORICAL_GABRIEL")).thenReturn(Optional.of(snapshot(2, 1)));
+    var historical = mock(AnimalHistoricalRepository.class);
+    when(historical.summary(null, null))
+        .thenReturn(List.of(new AnimalHistoricalAggregate("1234567", 1)));
+    when(historical.total(null, null)).thenReturn(1L, 2L);
+    var service =
+        new AnimalEpidemiologyService(
+            mock(AnimalEpidemiologyRepository.class),
+            new AnimalEpidemiologyMapper(),
+            metadata,
+            historical);
+
+    assertEquals("AVAILABLE", service.summary("ESPORO_HISTORICAL_GABRIEL", null, null).coverage().status());
+    assertEquals("PARTIAL", service.summary("ESPORO_HISTORICAL_GABRIEL", null, null).coverage().status());
+  }
+
+  @Test
+  void clinicalSummaryReportsPartialCoverageWhenEligibleRowsAreUnmapped() {
+    var repository = mock(AnimalEpidemiologyRepository.class);
+    when(repository.clinicalSummary(null, null))
+        .thenReturn(List.of(new AnimalMapAggregate("1234567", 1)));
+    when(repository.clinicalTotal(null, null)).thenReturn(2L);
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.of(snapshot(2, 2)));
+
+    var response =
+        new AnimalEpidemiologyService(
+                repository,
+                new AnimalEpidemiologyMapper(),
+                metadata,
+                mock(AnimalHistoricalRepository.class))
+            .summary("VET_NOTIFICATION_CLINICAL", null, null);
+
+    assertEquals("PARTIAL", response.coverage().status());
+  }
+
+  @Test
   void invalidSourceIsRejectedByEveryPublicOperation() {
     var service =
         new AnimalEpidemiologyService(
