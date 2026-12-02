@@ -128,7 +128,7 @@ public class IdentityAuthorizationService {
     return summary(target);
   }
 
-  private void authorizeRoleMutation(long actor, String role) {
+  void authorizeRoleMutation(long actor, String role) {
     if (!repository.mayMutateRoles(actor))
       throw new AccessDeniedException("Sem permissão para alterar papéis");
     if (List.of("CHEFE_GERAL", "ADMINISTRADOR").contains(normalizeRole(role))
@@ -192,7 +192,7 @@ public class IdentityAuthorizationService {
     return repository.summary(id);
   }
 
-  private String normalizeRole(String role) {
+  String normalizeRole(String role) {
     return role.trim().toUpperCase(Locale.ROOT);
   }
 

@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,18 +28,20 @@ public class BulletinAdminService {
   public PublicBulletinPageResponse page(String disease, String competence, int page, int size) {
     if (page < 0 || size < 1 || size > 20)
       throw new IllegalArgumentException("page/size inválidos");
+    Authentication reviewer = reviewer();
+    long actor = repository.userId(reviewer.getName());
     String d = disease == null || disease.isBlank() ? null : disease.trim();
     String c = competence == null || competence.isBlank() ? null : competence.trim();
-    long total = repository.count(d, c);
+    long total = repository.count(d, c, actor);
     List<PublicBulletinResponse> items =
-        repository.page(d, c, size, page * size).stream().map(mapper::toResponse).toList();
+        repository.page(d, c, size, page * size, actor).stream().map(mapper::toResponse).toList();
     int pages = (int) Math.ceil(total / (double) size);
     return new PublicBulletinPageResponse(items, page, size, total, pages, page + 1 < pages);
   }
 
   @Transactional
   public PublicBulletinResponse decision(UUID id, String decision, long expectedVersion) {
-    Long actor = repository.userId(authenticated().getName());
+    Long actor = repository.userId(reviewer().getName());
     try {
       repository.lockIssue(id, expectedVersion);
     } catch (org.springframework.dao.EmptyResultDataAccessException exception) {
@@ -84,6 +87,16 @@ public class BulletinAdminService {
         || !authentication.isAuthenticated()
         || authentication instanceof AnonymousAuthenticationToken)
       throw new AccessDeniedException("Usuário autenticado obrigatório");
+    return authentication;
+  }
+
+  private Authentication reviewer() {
+    Authentication authentication = authenticated();
+    if (authentication.getAuthorities().stream()
+        .map(GrantedAuthority::getAuthority)
+        .noneMatch(authority ->
+            authority.equals("ROLE_CHEFE_GERAL") || authority.equals("ROLE_AGENTE_EPIDEMIOLOGICO")))
+      throw new AccessDeniedException("Aprovador de boletim obrigatório");
     return authentication;
   }
 }

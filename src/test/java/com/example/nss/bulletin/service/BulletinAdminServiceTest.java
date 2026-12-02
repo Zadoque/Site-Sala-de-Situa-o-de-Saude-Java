@@ -41,6 +41,36 @@ class BulletinAdminServiceTest {
   }
 
   @Test
+  void pageRequiresReviewerRoleBeforeRepositoryAccess() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
+    BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
+
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            new BulletinAdminService(
+                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
+                .page(null, null, 0, 20));
+    org.mockito.Mockito.verifyNoInteractions(repository);
+  }
+
+  @Test
+  void decisionRejectsAdminRoleOutsideBulletinRfcBeforeRepositoryAccess() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
+    BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
+
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            new BulletinAdminService(
+                    repository, mock(CacheEpochService.class), new PublicBulletinMapper())
+                .decision(UUID.randomUUID(), "APPROVE", 0));
+    org.mockito.Mockito.verifyNoInteractions(repository);
+  }
+
+  @Test
   void unpublishRejectsDirectServiceCallWithoutChiefRoleBeforeRepositoryAccess() {
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
     SecurityContextHolder.getContext()

@@ -17,21 +17,26 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.service.AccessRequestService;
 import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
+import com.example.nss.user.service.StepUpProofService;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -54,6 +59,7 @@ class PublicAccessRequestPostgresIT {
   @Autowired UserRepository users;
   @MockitoBean AuthRateLimiter rateLimiter;
   @MockitoBean MailService mailService;
+  @MockitoBean StepUpProofService stepUpProofs;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -120,6 +126,11 @@ class PublicAccessRequestPostgresIT {
     jdbc.update("DELETE FROM identity.roles");
     jdbc.update("DELETE FROM audit.user_activity_events");
     jdbc.update("DELETE FROM operational.idempotency_records");
+  }
+
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
   }
 
   @Test
@@ -272,7 +283,7 @@ class PublicAccessRequestPostgresIT {
     String key = UUID.randomUUID().toString();
     var decision = new AccessDecisionCommand("REJECT", "Documentação incompleta", null);
 
-    var status = accessRequests.decide(requestId, decision, key, "reviewer@nss.test");
+    var status = decideAsAdmin(requestId, decision, key, "reviewer@nss.test");
 
     assertEquals("REJECTED", status.status());
     assertEquals(
@@ -297,7 +308,7 @@ class PublicAccessRequestPostgresIT {
             requestId.toString()));
     assertThrows(
         DataIntegrityViolationException.class,
-        () -> accessRequests.decide(requestId, decision, key, "reviewer@nss.test"));
+        () -> decideAsAdmin(requestId, decision, key, "reviewer@nss.test"));
   }
 
   @Test
@@ -318,7 +329,7 @@ class PublicAccessRequestPostgresIT {
     String key = UUID.randomUUID().toString();
 
     var result =
-        accessRequests.decide(
+        decideAsAdmin(
             requestId,
             new AccessDecisionCommand("APPROVE", "Aprovado", List.of("USUARIO_COMUM")),
             key,
@@ -357,6 +368,82 @@ class PublicAccessRequestPostgresIT {
             UUID.fromString(key)));
   }
 
+  @Test
+  void approvalCannotGrantAdministrativeRolesThroughExplicitOrDesiredRoles() {
+    String reviewerEmail = "non-chief-admin@nss.test";
+    persist(reviewerEmail, "Non-chief admin", AccountType.ADMIN);
+    UUID explicitRequest = UUID.randomUUID();
+    UUID desiredRequest = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,status) VALUES(?,?,?,?,?,?,?)",
+        explicitRequest,
+        "NSS-EXPLICIT-" + explicitRequest.toString().substring(0, 8),
+        "explicit@nss.test",
+        "Explicit",
+        "Explicit privileged role",
+        "USUARIO_COMUM",
+        "PENDING_REVIEW");
+    jdbc.update(
+        "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,status) VALUES(?,?,?,?,?,?,?)",
+        desiredRequest,
+        "NSS-DESIRED-" + desiredRequest.toString().substring(0, 8),
+        "desired@nss.test",
+        "Desired",
+        "Desired privileged role",
+        "ADMINISTRADOR",
+        "PENDING_REVIEW");
+    String explicitKey = UUID.randomUUID().toString();
+    String desiredKey = UUID.randomUUID().toString();
+
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            decideAsAdmin(
+                explicitRequest,
+                new AccessDecisionCommand("APPROVE", "approved", List.of("CHEFE_GERAL")),
+                explicitKey,
+                reviewerEmail));
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            decideAsAdmin(
+                desiredRequest,
+                new AccessDecisionCommand("APPROVE", "approved", null),
+                desiredKey,
+                reviewerEmail));
+
+    for (UUID requestId : List.of(explicitRequest, desiredRequest)) {
+      assertEquals(
+          "PENDING_REVIEW",
+          jdbc.queryForObject(
+              "SELECT status FROM identity.access_requests WHERE id=?", String.class, requestId));
+      assertEquals(
+          0,
+          jdbc.queryForObject(
+              "SELECT count(*) FROM identity.access_requests WHERE id=? AND user_id IS NOT NULL",
+              Integer.class,
+              requestId));
+      assertEquals(
+          0,
+          jdbc.queryForObject(
+              "SELECT count(*) FROM operational.idempotency_records WHERE route_key LIKE ?",
+              Integer.class,
+              "%" + requestId + "%"));
+      assertEquals(
+          0,
+          jdbc.queryForObject(
+              "SELECT count(*) FROM messaging.outbox WHERE dedupe_key LIKE ?",
+              Integer.class,
+              "access-request:" + requestId + ":%"));
+      assertEquals(
+          0,
+          jdbc.queryForObject(
+              "SELECT count(*) FROM audit.user_activity_events WHERE resource_id=?",
+              Integer.class,
+              requestId.toString()));
+    }
+  }
+
   private User persist(String email, String name, AccountType accountType) {
     User user = new User();
     user.setEmail(email);
@@ -364,6 +451,19 @@ class PublicAccessRequestPostgresIT {
     user.setAccountType(accountType);
     user.setAtivo(true);
     return users.saveAndFlush(user);
+  }
+
+  private com.example.nss.user.entity.AccessRequestStatus decideAsAdmin(
+      UUID requestId, AccessDecisionCommand command, String key, String email) {
+    if (users.findByEmailIgnoreCase(email).isEmpty())
+      persist(email, "Access reviewer", AccountType.ADMIN);
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken(email, "n/a", "ROLE_ADMIN"));
+    try {
+      return accessRequests.decide(requestId, command, key, "test-step-up-proof");
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
   }
 
   private void insertExpiredToken(String purpose, String subject, String rawToken) {

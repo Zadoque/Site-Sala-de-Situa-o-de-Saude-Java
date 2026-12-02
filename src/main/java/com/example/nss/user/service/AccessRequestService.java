@@ -1,12 +1,14 @@
 package com.example.nss.user.service;
 
 import com.example.nss.shared.security.token.TokenGenerator;
+import com.fasterxml.jackson.core.io.JsonStringEncoder;
 import com.example.nss.user.entity.AccessDecisionCommand;
 import com.example.nss.user.entity.AccessRequestCommand;
 import com.example.nss.user.entity.AccessRequestPage;
 import com.example.nss.user.entity.AccessRequestStatus;
 import com.example.nss.user.entity.AccessRequestSubmission;
 import com.example.nss.user.entity.AccessRequestTracking;
+import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.shared.exception.RateLimitExceededException;
@@ -22,12 +24,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 @RequiredArgsConstructor
 public class AccessRequestService {
   private final AccessRequestRepository repository;
   private final TokenGenerator tokenGenerator;
+  private final StepUpProofService stepUpProofs;
+  private final UserService users;
+  private final IdentityAuthorizationService identityAuthorization;
 
   @Value("${nss.outbox.payload-secret}")
   private String outboxPayloadSecret;
@@ -123,7 +132,36 @@ public class AccessRequestService {
 
   @Transactional
   public AccessRequestStatus decide(
-      UUID requestId, AccessDecisionCommand input, String idempotencyKey, String principal) {
+      UUID requestId, AccessDecisionCommand input, String idempotencyKey, String stepUpProof) {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken
+        || authentication.getAuthorities().stream()
+            .noneMatch(
+                authority ->
+                    java.util.Set.of("ROLE_ADMIN", "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL")
+                        .contains(authority.getAuthority()))) {
+      throw new AccessDeniedException("Papel administrativo obrigatório");
+    }
+    String principal = authentication.getName();
+    User actor = users.entityByEmail(principal);
+    stepUpProofs.requireValid(stepUpProof, actor);
+    String decision = input.decision().trim().toUpperCase(java.util.Locale.ROOT);
+    if (!decision.equals("APPROVE") && !decision.equals("REJECT")) {
+      throw new IllegalArgumentException("decision deve ser APPROVE ou REJECT");
+    }
+    List<String> effectiveRoles =
+        decision.equals("APPROVE")
+            ? (input.targetRoles() == null || input.targetRoles().isEmpty()
+                    ? repository.desiredRoles(requestId)
+                    : input.targetRoles())
+                .stream()
+                .map(identityAuthorization::normalizeRole)
+                .toList()
+            : List.of();
+    effectiveRoles.forEach(
+        role -> identityAuthorization.authorizeRoleMutation(actor.getId(), role));
     UUID key;
     try {
       key = UUID.fromString(idempotencyKey);
@@ -137,12 +175,7 @@ public class AccessRequestService {
         route,
         key,
         sha256(input.decision() + "\u0000" + input.reason() + "\u0000" + input.targetRoles()));
-    String decision = input.decision().trim().toUpperCase(java.util.Locale.ROOT);
-    if (!decision.equals("APPROVE") && !decision.equals("REJECT")) {
-      throw new IllegalArgumentException("decision deve ser APPROVE ou REJECT");
-    }
     String status = decision.equals("APPROVE") ? "APPROVED" : "REJECTED";
-    List<String> effectiveRoles = List.of();
     int changed = repository.updateDecision(requestId, status, decision, input.reason());
     if (changed != 1)
       throw new org.springframework.dao.DataIntegrityViolationException(
@@ -150,10 +183,6 @@ public class AccessRequestService {
     repository.extendTrackingTokens(requestId);
     if (decision.equals("APPROVE")) {
       repository.linkExistingUser(requestId);
-      effectiveRoles =
-          input.targetRoles() == null || input.targetRoles().isEmpty()
-              ? repository.desiredRoles(requestId)
-              : input.targetRoles();
       effectiveRoles.forEach(role -> repository.assignRole(requestId, role, principal));
     }
     String templateKey = decision.equals("APPROVE") ? "ACCESS_APPROVED" : "ACCESS_DENIED";
@@ -180,9 +209,6 @@ public class AccessRequestService {
   }
 
   private String jsonValue(String value) {
-    return (value == null ? "" : value)
-        .replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("\n", "\\n");
+    return new String(JsonStringEncoder.getInstance().quoteAsString(value == null ? "" : value));
   }
 }

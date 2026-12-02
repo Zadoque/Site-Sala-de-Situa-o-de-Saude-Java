@@ -1,14 +1,17 @@
 package com.example.nss.user.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.nss.user.dto.request.AccessDecisionRequest;
+import com.example.nss.user.entity.AccessDecisionCommand;
 import com.example.nss.user.entity.AccessRequestPage;
 import com.example.nss.user.entity.AccessRequestStatus;
-import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AccessRequestService;
-import com.example.nss.user.service.UserService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -26,8 +29,27 @@ class AccessRequestAdminControllerTest {
                 0,
                 20,
                 1));
-    var controller =
-        new AccessRequestAdminController(service, mock(UserService.class), mock(StepUpProofService.class));
+    var controller = new AccessRequestAdminController(service);
     assertEquals(1, controller.list(0, 20).items().size());
+  }
+
+  @Test
+  void forwardsTheExistingStepUpHeaderAndDecisionBodyToTheUseCase() {
+    AccessRequestService service = mock(AccessRequestService.class);
+    UUID id = UUID.randomUUID();
+    var result = new AccessRequestStatus(id, "REJECTED", java.time.Instant.now(), null);
+    when(service.decide(eq(id), any(), eq("key"), eq("proof"))).thenReturn(result);
+
+    var response =
+        new AccessRequestAdminController(service)
+            .decide(
+                id,
+                "key",
+                "proof",
+                new AccessDecisionRequest("REJECT", "reason", null));
+
+    assertEquals(200, response.getStatusCode().value());
+    verify(service)
+        .decide(id, new AccessDecisionCommand("REJECT", "reason", null), "key", "proof");
   }
 }

@@ -6,8 +6,6 @@ import com.example.nss.user.dto.response.AccessRequestStatusResponse;
 import com.example.nss.user.entity.AccessDecisionCommand;
 import com.example.nss.user.entity.AccessRequestPage;
 import com.example.nss.user.service.AccessRequestService;
-import com.example.nss.user.service.StepUpProofService;
-import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +19,6 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL')")
 public class AccessRequestAdminController {
   private final AccessRequestService service;
-  private final UserService userService;
-  private final StepUpProofService stepUpProofs;
 
   @GetMapping
   public AccessRequestPageResponse list(
@@ -50,16 +46,13 @@ public class AccessRequestAdminController {
       @PathVariable UUID requestId,
       @RequestHeader("Idempotency-Key") String idempotencyKey,
       @RequestHeader("X-Step-Up-Proof") String stepUpProof,
-      @Valid @RequestBody AccessDecisionRequest input,
-      org.springframework.security.core.Authentication authentication) {
-    var actor = userService.entityByEmail(authentication.getName());
-    stepUpProofs.requireValid(stepUpProof, actor);
+      @Valid @RequestBody AccessDecisionRequest input) {
     var result =
         service.decide(
             requestId,
             new AccessDecisionCommand(input.decision(), input.reason(), input.targetRoles()),
             idempotencyKey,
-            authentication.getName());
+            stepUpProof);
     return ResponseEntity.ok(
         new com.example.nss.user.dto.response.AccessRequestStatusResponse(
             result.id(), result.status(), result.createdAt(), result.emailVerifiedAt()));
