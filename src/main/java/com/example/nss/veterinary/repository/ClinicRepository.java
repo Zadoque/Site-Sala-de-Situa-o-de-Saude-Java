@@ -41,23 +41,31 @@ public class ClinicRepository {
         actor);
   }
 
-  public long count() {
-    return jdbc.queryForObject("SELECT count(*) FROM veterinary.clinics", Long.class);
+  public long count(long actor, boolean broad) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM veterinary.clinics c WHERE ? OR EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id=c.id AND m.user_id=? AND m.status='ACTIVE')",
+        Long.class,
+        broad,
+        actor);
   }
 
-  public List<ClinicView> page(int size, int offset) {
+  public List<ClinicView> page(long actor, boolean broad, int size, int offset) {
     return jdbc.query(
-        "SELECT id, coalesce(public_name, legal_name) name, city_ibge, status, concat_ws(', ', street, street_number, neighborhood_text) address, version FROM veterinary.clinics ORDER BY created_at DESC LIMIT ? OFFSET ?",
+        "SELECT c.id, coalesce(c.public_name, c.legal_name) name, c.city_ibge, c.status, concat_ws(', ', c.street, c.street_number, c.neighborhood_text) address, c.version FROM veterinary.clinics c WHERE ? OR EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id=c.id AND m.user_id=? AND m.status='ACTIVE') ORDER BY c.created_at DESC LIMIT ? OFFSET ?",
         this::map,
+        broad,
+        actor,
         size,
         offset);
   }
 
-  public ClinicView find(UUID id) {
+  public ClinicView find(UUID id, long actor, boolean broad) {
     return jdbc.queryForObject(
-        "SELECT id, coalesce(public_name, legal_name) name, city_ibge, status, concat_ws(', ', street, street_number, neighborhood_text) address, version FROM veterinary.clinics WHERE id = ?",
+        "SELECT c.id, coalesce(c.public_name, c.legal_name) name, c.city_ibge, c.status, concat_ws(', ', c.street, c.street_number, c.neighborhood_text) address, c.version FROM veterinary.clinics c WHERE c.id = ? AND (? OR EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id=c.id AND m.user_id=? AND m.status='ACTIVE'))",
         this::map,
-        id);
+        id,
+        broad,
+        actor);
   }
 
   public int changeStatus(UUID id, String status, String reason, long version) {

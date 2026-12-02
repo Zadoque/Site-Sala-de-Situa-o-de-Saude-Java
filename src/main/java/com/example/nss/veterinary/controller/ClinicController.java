@@ -18,7 +18,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("denyAll()")
@@ -31,8 +30,7 @@ public class ClinicController {
 
   @PostMapping
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
-  public ResponseEntity<ClinicResponse> create(
-      @Valid @RequestBody ClinicCreateRequest input, Authentication auth) {
+  public ResponseEntity<ClinicResponse> create(@Valid @RequestBody ClinicCreateRequest input) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(
             mapper.toResponse(
@@ -43,17 +41,14 @@ public class ClinicController {
                         input.postalCode(),
                         input.address(),
                         input.cnpj(),
-                        input.source()),
-                    auth.getName())));
+                        input.source()))));
   }
 
   @GetMapping
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
   public ClinicPageResponse page(
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size,
-      Authentication auth) {
-    ClinicPage result = service.page(page, size, auth.getName());
+      @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+    ClinicPage result = service.page(page, size);
     return mapper.toPageResponse(result);
   }
 
@@ -76,10 +71,8 @@ public class ClinicController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
   public void assignAgent(
-      @PathVariable UUID clinicId,
-      @Valid @RequestBody ClinicAgentAssignRequest input,
-      Authentication auth) {
-    service.assignAgent(clinicId, input.userId(), input.reason(), auth.getName());
+      @PathVariable UUID clinicId, @Valid @RequestBody ClinicAgentAssignRequest input) {
+    service.assignAgent(clinicId, input.userId(), input.reason());
   }
 
   @DeleteMapping("/{clinicId}/agents/{userId}")
@@ -92,24 +85,15 @@ public class ClinicController {
   @DeleteMapping("/{clinicId}/members/{userId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
-  public void revokeMember(
-      @PathVariable UUID clinicId, @PathVariable long userId, Authentication auth) {
-    boolean broad =
-        auth.getAuthorities().stream()
-            .anyMatch(
-                a ->
-                    a.getAuthority().equals("ROLE_ADMIN")
-                        || a.getAuthority().equals("ROLE_CHEFE_GERAL"));
-    service.revokeMember(clinicId, userId, auth.getName(), broad);
+  public void revokeMember(@PathVariable UUID clinicId, @PathVariable long userId) {
+    service.revokeMember(clinicId, userId);
   }
 
   @PostMapping("/{clinicId}/invitations")
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public ResponseEntity<InvitationQueuedResponse> invite(
-      @PathVariable UUID clinicId,
-      @Valid @RequestBody ClinicInvitationRequest input,
-      Authentication auth) {
-    service.invite(clinicId, input.email(), input.reason(), auth.getName());
+      @PathVariable UUID clinicId, @Valid @RequestBody ClinicInvitationRequest input) {
+    service.invite(clinicId, input.email(), input.reason());
     return ResponseEntity.accepted()
         .body(
             new InvitationQueuedResponse(
@@ -118,8 +102,7 @@ public class ClinicController {
 
   @PostMapping("/invitations/accept")
   @PreAuthorize("isAuthenticated()")
-  public ClinicResponse accept(
-      @Valid @RequestBody InvitationAcceptRequest input, Authentication auth) {
-    return mapper.toResponse(service.acceptInvitation(input.token(), auth.getName()));
+  public ClinicResponse accept(@Valid @RequestBody InvitationAcceptRequest input) {
+    return mapper.toResponse(service.acceptInvitation(input.token()));
   }
 }

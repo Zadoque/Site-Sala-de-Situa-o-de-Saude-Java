@@ -122,3 +122,10 @@
 - `VeterinaryNotificationServiceTest` **12/12** e `VeterinaryNotificationPostgresIT` **4/4** passaram juntos (**16/16**). A integração confirma 403 sem replay de correção concluída depois da revogação do vínculo clínico.
 - O principal agora vem do `SecurityContext` no caso de uso; a role administrativa/delegada governa o acesso amplo, e controller não fornece flag de escopo. Endpoints/headers permanecem iguais.
 - Dois testes diretos de epidemiologia animal receberam autenticação de teste explícita exigida pela política `AnimalAnalyticsAuthorization`; essa falha de fixture foi encontrada ao rodar a integração completa e todos os casos da classe passaram na execução final.
+
+## Checkpoint CP-020 (2026-12-02 03:22 BRT)
+
+- `ClinicInvitationPostgresIT` **7/7** passou em PostgreSQL Testcontainers: representante lista apenas clínica com vínculo ativo e não lê clínica alheia; uma chamada direta ao caso de uso sem role administrativa é negada antes de atribuir membership; convites, aceite e status permanecem aprovados.
+- Após a última edição pequena de escopo amplo para `AGENTE_EPIDEMIOLOGICO`, `./mvnw -q -DskipTests compile` passou. A integração foi executada antes dessa alteração somente no ramo de leitura de representantes; a política do agente segue o padrão já existente de `VeterinaryNotificationService` e foi compilada, mas não teve caso PostgreSQL separado neste checkpoint.
+- `git diff --check` passou. `spotless:apply` formatou os arquivos do lote; `spotless:check` global falhou por violações em 94 arquivos fora do diff original. Esses arquivos não foram retocados para evitar alterações de formatação não relacionadas.
+- **Não repetidos:** AccessRequest (5 unitários + 8 PostgreSQL), Bulletin (4 unitários + 6 PostgreSQL), serviços veterinários (12 unitários + 4 PostgreSQL) e gates anteriormente concluídos, conforme checkpoints anteriores.

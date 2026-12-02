@@ -1,7 +1,7 @@
 package com.example.nss.veterinary.service;
 
-import com.example.nss.shared.service.OutboxPayloadCrypto;
 import com.example.nss.shared.security.token.TokenGenerator;
+import com.example.nss.shared.service.OutboxPayloadCrypto;
 import com.example.nss.veterinary.entity.ClinicCommand;
 import com.example.nss.veterinary.entity.ClinicPage;
 import com.example.nss.veterinary.entity.ClinicView;
@@ -12,9 +12,13 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,9 +32,11 @@ public class ClinicService {
   private String outboxPayloadSecret;
 
   @Transactional
-  public ClinicView create(ClinicCommand command, String principal) {
+  public ClinicView create(ClinicCommand command) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     UUID id = UUID.randomUUID();
-    Long actor = repository.userId(principal);
+    Long actor = repository.userId(authentication.getName());
     repository.create(
         id,
         command.name().trim(),
@@ -40,25 +46,55 @@ public class ClinicService {
         command.municipalityIbge(),
         command.source().trim(),
         actor);
-    return find(id);
+    return repository.find(id, actor, true);
   }
 
   @Transactional(readOnly = true)
-  public ClinicPage page(int page, int size, String principal) {
+  public ClinicPage page(int page, int size) {
     if (page < 0 || size < 1 || size > 60)
       throw new IllegalArgumentException("page/size inválidos");
-    long total = repository.count();
-    List<ClinicView> items = repository.page(size, page * size);
+    Authentication authentication =
+        requireRole(
+            "ROLE_ADMIN",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_AGENTE_EPIDEMIOLOGICO",
+            "ROLE_REPRESENTANTE_CLINICA");
+    Long actor = repository.userId(authentication.getName());
+    boolean broad =
+        hasRole(
+            authentication,
+            "ROLE_ADMIN",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_AGENTE_EPIDEMIOLOGICO");
+    long total = repository.count(actor, broad);
+    List<ClinicView> items = repository.page(actor, broad, size, page * size);
     return new ClinicPage(items, page, size, total);
   }
 
   @Transactional(readOnly = true)
   public ClinicView find(UUID id) {
-    return repository.find(id);
+    Authentication authentication =
+        requireRole(
+            "ROLE_ADMIN",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_AGENTE_EPIDEMIOLOGICO",
+            "ROLE_REPRESENTANTE_CLINICA");
+    long actor = repository.userId(authentication.getName());
+    boolean broad =
+        hasRole(
+            authentication,
+            "ROLE_ADMIN",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_AGENTE_EPIDEMIOLOGICO");
+    if (!broad && !repository.isActiveMember(id, actor))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Clínica fora do escopo do usuário");
+    return repository.find(id, actor, broad);
   }
 
   @Transactional
   public ClinicView changeStatus(UUID id, String status, String reason, String etag) {
+    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
     long version;
     try {
       version = Long.parseLong(etag.replace("\"", ""));
@@ -70,36 +106,45 @@ public class ClinicService {
     if ("INACTIVE".equals(status)) {
       repository.revokeClinicMembers(id);
     }
-    return find(id);
+    long actor = repository.userId(authentication.getName());
+    return repository.find(id, actor, true);
   }
 
   @Transactional
-  public void assignAgent(UUID clinicId, long userId, String reason, String principal) {
-    Long actor = repository.userId(principal);
+  public void assignAgent(UUID clinicId, long userId, String reason) {
+    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
+    Long actor = repository.userId(authentication.getName());
     int inserted = repository.assignAgent(clinicId, userId, actor);
     if (inserted != 1) throw new ClinicVersionConflictException();
   }
 
   @Transactional
   public void revokeAgent(UUID clinicId, long userId) {
+    requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
     int changed = repository.revokeAgent(clinicId, userId);
     if (changed != 1) throw new ClinicVersionConflictException();
   }
 
   @Transactional
-  public void revokeMember(UUID clinicId, long userId, String principal, boolean broad) {
+  public void revokeMember(UUID clinicId, long userId) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+    boolean broad = hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL");
     if (!broad) {
-      Long actor = repository.userId(principal);
+      Long actor = repository.userId(authentication.getName());
       if (!repository.isActiveMember(clinicId, actor))
         throw new org.springframework.security.access.AccessDeniedException(
             "clínica fora do escopo do gestor");
     }
-    revokeAgent(clinicId, userId);
+    int changed = repository.revokeAgent(clinicId, userId);
+    if (changed != 1) throw new ClinicVersionConflictException();
   }
 
   @Transactional
-  public void invite(UUID clinicId, String email, String reason, String principal) {
-    Long actor = repository.userId(principal);
+  public void invite(UUID clinicId, String email, String reason) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+    Long actor = repository.userId(authentication.getName());
     boolean broad = repository.isBroadManager(actor);
     boolean member = repository.isActiveMember(clinicId, actor);
     if (!broad && !member)
@@ -122,7 +167,9 @@ public class ClinicService {
   }
 
   @Transactional
-  public ClinicView acceptInvitation(String token, String principal) {
+  public ClinicView acceptInvitation(String token) {
+    Authentication authentication = requireAuthenticated();
+    String principal = authentication.getName();
     String hash = sha256(token);
     var invitation = repository.lockInvitation(hash, principal);
     if (invitation == null)
@@ -130,7 +177,31 @@ public class ClinicService {
           "Convite inválido ou expirado");
     Long user = repository.userId(principal);
     repository.acceptInvitation(invitation, user);
-    return find(invitation.clinicId());
+    return repository.find(invitation.clinicId(), user, false);
+  }
+
+  private Authentication requireRole(String... roles) {
+    Authentication authentication = requireAuthenticated();
+    if (!hasRole(authentication, roles))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Papel veterinário obrigatório");
+    return authentication;
+  }
+
+  private Authentication requireAuthenticated() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken)
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Autenticação obrigatória");
+    return authentication;
+  }
+
+  private boolean hasRole(Authentication authentication, String... roles) {
+    Set<String> required = Set.of(roles);
+    return authentication.getAuthorities().stream()
+        .anyMatch(a -> required.contains(a.getAuthority()));
   }
 
   private String sha256(String value) {

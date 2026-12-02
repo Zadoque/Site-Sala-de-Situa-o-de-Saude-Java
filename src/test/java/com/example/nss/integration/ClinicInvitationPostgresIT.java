@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,9 +16,11 @@ import com.example.nss.shared.service.OutboxPayloadCrypto;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
+import com.example.nss.veterinary.service.ClinicService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +29,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -50,6 +57,7 @@ class ClinicInvitationPostgresIT {
   @Autowired JdbcTemplate jdbc;
   @MockitoBean MailService mailService;
   @Autowired UserRepository users;
+  @Autowired ClinicService clinics;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -184,6 +192,68 @@ class ClinicInvitationPostgresIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + expired + "\"}"))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void clinicReadsAreLimitedToActiveMembershipForRepresentatives() throws Exception {
+    User representative = persist("clinic-scope-rep@nss.test", "Clinic scope representative");
+    UUID allowed = UUID.randomUUID();
+    UUID denied = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO veterinary.clinics(id, legal_name, public_name, city_ibge, created_by) VALUES (?, 'Permitida', 'Permitida', '3304557', ?), (?, 'Privada', 'Privada', '3304557', ?)",
+        allowed,
+        representative.getId(),
+        denied,
+        representative.getId());
+    jdbc.update(
+        "INSERT INTO veterinary.clinic_memberships(user_id, clinic_id, status, invited_by, accepted_at) VALUES (?, ?, 'ACTIVE', ?, now())",
+        representative.getId(),
+        allowed,
+        representative.getId());
+
+    mockMvc
+        .perform(
+            get("/api/v1/clinics")
+                .with(user(representative.getEmail()).roles("REPRESENTANTE_CLINICA")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(allowed.toString()));
+    mockMvc
+        .perform(
+            get("/api/v1/clinics/" + denied)
+                .with(user(representative.getEmail()).roles("REPRESENTANTE_CLINICA")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void directCaseUseCannotAssignClinicMembershipWithoutAnAdministrativeRole() {
+    User representative = persist("clinic-direct-rep@nss.test", "Clinic direct representative");
+    User target = persist("clinic-direct-target@nss.test", "Clinic direct target");
+    UUID clinic = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO veterinary.clinics(id, legal_name, public_name, city_ibge, created_by) VALUES (?, 'Clínica direta', 'Clínica direta', '3304557', ?)",
+        clinic,
+        representative.getId());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                representative.getEmail(),
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_REPRESENTANTE_CLINICA"))));
+    try {
+      org.junit.jupiter.api.Assertions.assertThrows(
+          AccessDeniedException.class,
+          () -> clinics.assignAgent(clinic, target.getId(), "sem autoridade"));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM veterinary.clinic_memberships WHERE clinic_id=? AND user_id=?",
+            Integer.class,
+            clinic,
+            target.getId()));
   }
 
   @Test
