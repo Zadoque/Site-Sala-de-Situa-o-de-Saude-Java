@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,21 @@ class MunicipalUploadSafetyTest {
         new MockMultipartFile(
             "file", "dados.csv", "text/csv", "municipio,=HYPERLINK(\"x\")".getBytes());
     assertEquals("fórmula de planilha detectada", quarantineReason(file));
+  }
+
+  @Test
+  void quarantinesFormulaInQuotedAndSemicolonDelimitedCsvCells() {
+    for (String content :
+        List.of(
+            "municipio,casos\n3301009,\"=HYPERLINK(\"\"x\"\")\"",
+            "municipio;casos\n3301009;=1+1",
+            "\uFEFFmunicipio,casos\n3301009,  \"=2+2\"")) {
+      assertEquals(
+          "fórmula de planilha detectada",
+          quarantineReason(
+              new MockMultipartFile(
+                  "file", "dados.csv", "text/csv", content.getBytes(StandardCharsets.UTF_8))));
+    }
   }
 
   @Test

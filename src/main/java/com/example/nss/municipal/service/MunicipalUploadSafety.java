@@ -207,12 +207,50 @@ final class MunicipalUploadSafety {
         String line = reader.readLine();
         if (line == null) break;
         if (line.indexOf('\u0000') >= 0) throw new IllegalArgumentException("CSV binário");
-        for (String cell : line.split(",", -1)) {
-          String value = cell.trim();
-          if (value.matches("^[=+@].*") || value.matches("^-[A-Za-z_].*")) return true;
+        int cellStart = 0;
+        boolean quoted = false;
+        for (int index = 0; index < line.length(); index++) {
+          char current = line.charAt(index);
+          if (quoted) {
+            if (current == '"') {
+              if (index + 1 < line.length() && line.charAt(index + 1) == '"') index++;
+              else quoted = false;
+            }
+          } else if (current == '"' && isCsvFieldPrefix(line, cellStart, index)) {
+            quoted = true;
+          } else if (current == ',' || current == ';') {
+            if (hasFormulaPrefix(line, cellStart, index)) return true;
+            cellStart = index + 1;
+          }
         }
+        if (hasFormulaPrefix(line, cellStart, line.length())) return true;
       }
     }
     return false;
+  }
+
+  private static boolean isCsvFieldPrefix(String line, int start, int end) {
+    for (int index = start; index < end; index++) {
+      char current = line.charAt(index);
+      if (current != '\uFEFF' && !Character.isWhitespace(current)) return false;
+    }
+    return true;
+  }
+
+  private static boolean hasFormulaPrefix(String line, int start, int end) {
+    int index = start;
+    while (index < end
+        && (line.charAt(index) == '\uFEFF' || Character.isWhitespace(line.charAt(index)))) index++;
+    if (index < end && line.charAt(index) == '"') index++;
+    while (index < end
+        && (line.charAt(index) == '\uFEFF' || Character.isWhitespace(line.charAt(index)))) index++;
+    if (index >= end) return false;
+    char first = line.charAt(index);
+    return first == '='
+        || first == '+'
+        || first == '@'
+        || (first == '-'
+            && index + 1 < end
+            && (Character.isLetter(line.charAt(index + 1)) || line.charAt(index + 1) == '_'));
   }
 }
