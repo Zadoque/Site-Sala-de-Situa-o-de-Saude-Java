@@ -18,6 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -71,11 +73,16 @@ class AdminUserEmailUniquenessPostgresIT {
     return executor.submit(
         () -> {
           start.await();
+          SecurityContextHolder.getContext()
+              .setAuthentication(
+                  new TestingAuthenticationToken("admin@nss.test", null, "ROLE_ADMIN"));
           try {
             service.invite(new AccountInvitationCommand(email, AccountType.USER));
             return true;
           } catch (IllegalArgumentException exception) {
             return false;
+          } finally {
+            SecurityContextHolder.clearContext();
           }
         });
   }

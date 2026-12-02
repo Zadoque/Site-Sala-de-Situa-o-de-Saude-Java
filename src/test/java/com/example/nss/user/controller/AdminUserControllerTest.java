@@ -16,9 +16,7 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.InvitationView;
 import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.UserPageView;
-import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AdminUserService;
-import com.example.nss.user.service.UserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,15 +24,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 
 @ExtendWith(MockitoExtension.class)
 class AdminUserControllerTest {
   @Mock AdminUserService service;
-  @Mock Authentication authentication;
   @Mock UserMapper mapper;
-  @Mock UserService users;
-  @Mock StepUpProofService stepUpProofs;
   @InjectMocks AdminUserController controller;
 
   @Test
@@ -92,7 +86,7 @@ class AdminUserControllerTest {
   }
 
   @Test
-  void delegatesActivationWithAuthenticatedActor() {
+  void delegatesActivation() {
     ActivationRequest request = new ActivationRequest(false);
     ManagedUserView view =
         new ManagedUserView(
@@ -118,11 +112,10 @@ class AdminUserControllerTest {
             List.of(),
             List.of(),
             List.of());
-    when(authentication.getName()).thenReturn("admin@example.com");
-    when(service.setActive(1L, false, "admin@example.com")).thenReturn(view);
+    when(service.setActive(1L, false)).thenReturn(view);
     when(mapper.toManagedResponse(view)).thenReturn(response);
 
-    assertEquals(response, controller.activation(1L, request, authentication));
+    assertEquals(response, controller.activation(1L, request));
   }
 
   @Test
@@ -135,17 +128,12 @@ class AdminUserControllerTest {
     when(service.renewInvitation(2L)).thenReturn(view);
     when(mapper.toInvitationResponse(view)).thenReturn(invitation);
 
-    com.example.nss.user.entity.User actor = new com.example.nss.user.entity.User();
-    actor.setId(9L);
-    when(authentication.getName()).thenReturn("admin@example.com");
-    when(users.entityByEmail("admin@example.com")).thenReturn(actor);
-
-    controller.reset(1L, "proof", authentication);
+    controller.reset(1L, "proof");
     controller.cancel(2L);
 
     assertEquals(List.of(invitation), controller.invitations());
     assertEquals(invitation, controller.renew(2L));
-    verify(service).resetPassword(1L);
+    verify(service).resetPassword(1L, "proof");
     verify(service).cancelInvitation(2L);
   }
 }

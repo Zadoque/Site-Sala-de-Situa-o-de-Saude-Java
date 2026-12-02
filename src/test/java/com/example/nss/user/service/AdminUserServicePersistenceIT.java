@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -27,6 +29,18 @@ class AdminUserServicePersistenceIT {
   @Autowired FirstAccessTokenRepository tokens;
 
   @MockitoBean MailService mail;
+  @MockitoBean StepUpProofService stepUpProofs;
+
+  @org.junit.jupiter.api.BeforeEach
+  void authenticateAdmin() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("admin@nss.test", null, "ROLE_ADMIN"));
+  }
+
+  @org.junit.jupiter.api.AfterEach
+  void clearAuthentication() {
+    SecurityContextHolder.clearContext();
+  }
 
   @Test
   void invitesSearchesAndDeactivatesAUserUsingPersistentState() {
@@ -44,7 +58,7 @@ class AdminUserServicePersistenceIT {
     var page = service.search(email, 0, 10);
     assertEquals(1, page.items().stream().filter(item -> email.equals(item.email())).count());
 
-    var deactivated = service.setActive(persisted.getId(), false, "admin@nss.test");
+    var deactivated = service.setActive(persisted.getId(), false);
 
     assertEquals(false, deactivated.active());
     assertEquals(false, users.findById(persisted.getId()).orElseThrow().isAtivo());
@@ -58,7 +72,7 @@ class AdminUserServicePersistenceIT {
     persisted.setPassword("old-password");
     users.save(persisted);
 
-    service.resetPassword(persisted.getId());
+    service.resetPassword(persisted.getId(), "test-proof");
 
     User reset = users.findById(persisted.getId()).orElseThrow();
     FirstAccessToken invitation = tokens.findByUserId(persisted.getId()).orElseThrow();

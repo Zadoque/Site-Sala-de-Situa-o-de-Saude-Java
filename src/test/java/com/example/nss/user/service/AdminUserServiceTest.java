@@ -15,16 +15,33 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 class AdminUserServiceTest {
   private final UserRepository users = mock(UserRepository.class);
   private final FirstAccessService firstAccess = mock(FirstAccessService.class);
   private final RefreshSessionService refreshSessions = mock(RefreshSessionService.class);
+  private final StepUpProofService stepUpProofs = mock(StepUpProofService.class);
   private final AdminUserService service =
-      new AdminUserService(users, firstAccess, refreshSessions);
+      new AdminUserService(users, firstAccess, refreshSessions, stepUpProofs);
+
+  @BeforeEach
+  void authenticateAdmin() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("admin@example.com", null, "ROLE_ADMIN"));
+  }
+
+  @AfterEach
+  void clearAuthentication() {
+    SecurityContextHolder.clearContext();
+  }
 
   @Test
   void searchesWithoutTermUsingCappedPageSize() {
@@ -96,7 +113,7 @@ class AdminUserServiceTest {
     when(users.saveAndFlush(user)).thenReturn(user);
     when(firstAccess.pending(user)).thenReturn(false);
 
-    var response = service.setActive(5L, false, "admin@example.com");
+    var response = service.setActive(5L, false);
 
     assertEquals(false, user.isAtivo());
     assertEquals(false, response.active());
@@ -110,7 +127,7 @@ class AdminUserServiceTest {
     when(users.findById(15L)).thenReturn(Optional.of(user));
     when(users.saveAndFlush(user)).thenReturn(user);
 
-    service.setActive(15L, true, "admin@example.com");
+    service.setActive(15L, true);
 
     assertEquals(true, user.isAtivo());
     verify(refreshSessions).revokeAllForUser(15L);
@@ -122,13 +139,13 @@ class AdminUserServiceTest {
     when(users.findById(6L)).thenReturn(Optional.of(actor));
     when(users.saveAndFlush(actor)).thenReturn(actor);
     assertThrows(
-        IllegalArgumentException.class, () -> service.setActive(6L, false, actor.getEmail()));
-    assertEquals(true, service.setActive(6L, true, actor.getEmail()).active());
+        IllegalArgumentException.class, () -> service.setActive(6L, false));
+    assertEquals(true, service.setActive(6L, true).active());
 
     User otherAdmin = user(7L, "other@example.com", AccountType.ADMIN);
     when(users.findById(7L)).thenReturn(Optional.of(otherAdmin));
     assertThrows(
-        IllegalArgumentException.class, () -> service.setActive(7L, false, "admin@example.com"));
+        IllegalArgumentException.class, () -> service.setActive(7L, false));
   }
 
   @Test
@@ -139,7 +156,7 @@ class AdminUserServiceTest {
     when(users.findById(8L)).thenReturn(Optional.of(user));
     when(users.saveAndFlush(user)).thenReturn(user);
 
-    service.resetPassword(8L);
+    service.resetPassword(8L, "proof");
 
     assertEquals(null, user.getPassword());
     assertEquals(null, user.getPasswordCreatedAt());
@@ -152,8 +169,8 @@ class AdminUserServiceTest {
     when(users.findById(99L)).thenReturn(Optional.empty());
 
     assertThrows(
-        IllegalArgumentException.class, () -> service.setActive(99L, false, "admin@example.com"));
-    assertThrows(IllegalArgumentException.class, () -> service.resetPassword(99L));
+        IllegalArgumentException.class, () -> service.setActive(99L, false));
+    assertThrows(IllegalArgumentException.class, () -> service.resetPassword(99L, "proof"));
   }
 
   @Test
@@ -171,6 +188,30 @@ class AdminUserServiceTest {
     service.cancelInvitation(2L);
 
     verify(firstAccess).cancel(2L);
+  }
+
+  @Test
+  void deniesDirectNonAdminMutationBeforeStepUpOrRepositoryAccess() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("user@example.com", null, "ROLE_USER"));
+
+    assertThrows(AccessDeniedException.class, () -> service.resetPassword(8L, "invalid-proof"));
+
+    org.mockito.Mockito.verifyNoInteractions(stepUpProofs);
+    org.mockito.Mockito.verify(users, org.mockito.Mockito.never()).findById(8L);
+  }
+
+  @Test
+  void requiresStepUpBeforeLoadingPasswordResetTarget() {
+    org.mockito.Mockito.doThrow(new com.example.nss.user.exception.StepUpRequiredException())
+        .when(stepUpProofs)
+        .requireValid("invalid-proof", "admin@example.com");
+
+    assertThrows(
+        com.example.nss.user.exception.StepUpRequiredException.class,
+        () -> service.resetPassword(8L, "invalid-proof"));
+
+    org.mockito.Mockito.verify(users, org.mockito.Mockito.never()).findById(8L);
   }
 
   private static User user(Long id, String email, AccountType type) {

@@ -8,15 +8,12 @@ import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.entity.AccountInvitationCommand;
 import com.example.nss.user.service.AdminUserService;
-import com.example.nss.user.service.StepUpProofService;
-import com.example.nss.user.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("hasRole('ADMIN')")
@@ -26,8 +23,6 @@ import org.springframework.web.bind.annotation.*;
 public class AdminUserController {
   private final AdminUserService service;
   private final UserMapper mapper;
-  private final UserService users;
-  private final StepUpProofService stepUpProofs;
 
   @GetMapping
   public UserPageResponse search(
@@ -52,18 +47,15 @@ public class AdminUserController {
 
   @PatchMapping("/{id}/activation")
   public ManagedUserResponse activation(
-      @PathVariable Long id, @Valid @RequestBody ActivationRequest request, Authentication auth) {
-    return mapper.toManagedResponse(service.setActive(id, request.active(), auth.getName()));
+      @PathVariable Long id, @Valid @RequestBody ActivationRequest request) {
+    return mapper.toManagedResponse(service.setActive(id, request.active()));
   }
 
   @PostMapping("/{id}/password-reset")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void reset(
-      @PathVariable Long id,
-      @RequestHeader("X-Step-Up-Proof") String stepUpProof,
-      Authentication authentication) {
-    stepUpProofs.requireValid(stepUpProof, users.entityByEmail(authentication.getName()));
-    service.resetPassword(id);
+      @PathVariable Long id, @RequestHeader("X-Step-Up-Proof") String stepUpProof) {
+    service.resetPassword(id, stepUpProof);
   }
 
   @GetMapping("/invitations")

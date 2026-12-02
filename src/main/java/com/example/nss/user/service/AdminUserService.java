@@ -11,6 +11,9 @@ import com.example.nss.shared.security.EmailNormalizer;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +23,10 @@ public class AdminUserService {
   private final UserRepository users;
   private final FirstAccessService firstAccess;
   private final RefreshSessionService refreshSessions;
+  private final StepUpProofService stepUpProofs;
 
   public UserPageView search(String search, int page, int size) {
+    requireAdmin();
     int safeSize = Math.min(Math.max(size, 1), 60);
     org.springframework.data.domain.Page<User> result =
         search == null || search.isBlank()
@@ -43,6 +48,7 @@ public class AdminUserService {
 
   @Transactional
   public ManagedUserView invite(AccountInvitationCommand request) {
+    requireAdmin();
     String normalizedEmail = EmailNormalizer.normalize(request.email());
     if (users.findByEmailIgnoreCase(normalizedEmail).isPresent())
       throw new IllegalArgumentException("E-mail já cadastrado");
@@ -63,12 +69,13 @@ public class AdminUserService {
   }
 
   @Transactional
-  public ManagedUserView setActive(Long id, boolean active, String actorEmail) {
+  public ManagedUserView setActive(Long id, boolean active) {
+    Authentication authentication = requireAdmin();
     User user =
         users
             .findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
-    if (user.getEmail().equalsIgnoreCase(actorEmail) && !active)
+    if (user.getEmail().equalsIgnoreCase(authentication.getName()) && !active)
       throw new IllegalArgumentException("Você não pode desativar sua própria conta");
     if (!active && user.getAccountType() == AccountType.ADMIN)
       throw new IllegalArgumentException("Admin não pode desativar outro admin");
@@ -80,7 +87,9 @@ public class AdminUserService {
   }
 
   @Transactional
-  public void resetPassword(Long id) {
+  public void resetPassword(Long id, String proof) {
+    Authentication authentication = requireAdmin();
+    stepUpProofs.requireValid(proof, authentication.getName());
     User user =
         users
             .findById(id)
@@ -93,15 +102,30 @@ public class AdminUserService {
   }
 
   public java.util.List<InvitationView> invitations() {
+    requireAdmin();
     return firstAccess.pendingInvitations();
   }
 
   public InvitationView renewInvitation(Long id) {
+    requireAdmin();
     return firstAccess.renew(id);
   }
 
   public void cancelInvitation(Long id) {
+    requireAdmin();
     firstAccess.cancel(id);
+  }
+
+  private Authentication requireAdmin() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken
+        || authentication.getAuthorities().stream()
+            .noneMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Papel ADMIN obrigatório");
+    return authentication;
   }
 
   private ManagedUserView view(User user) {
