@@ -8,11 +8,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@PreAuthorize("denyAll()")
 @RestController
 @RequiredArgsConstructor
 public class LegalController {
   private final LegalService service;
 
+  @PreAuthorize("permitAll()")
   @GetMapping("/api/public/legal/{documentSlug}")
   public LegalResponse get(@PathVariable String documentSlug) {
     return service.get(documentSlug);

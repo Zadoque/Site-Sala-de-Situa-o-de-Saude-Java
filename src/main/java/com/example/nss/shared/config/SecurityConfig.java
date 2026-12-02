@@ -148,8 +148,10 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMIN")
+                    .requestMatchers("/api/v1/**")
+                    .authenticated()
                     .anyRequest()
-                    .authenticated())
+                    .denyAll())
         .formLogin(form -> form.disable())
         .httpBasic(basic -> basic.disable())
         .exceptionHandling(

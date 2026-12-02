@@ -74,3 +74,10 @@
 - `./mvnw -B -DskipITs -Dtest=HumanAnalyticsAuthorizationTest test`: **9 passed**, cobrindo todos os papéis amplos e um conjunto de múltiplos papéis.
 - `./mvnw -B -Dit.test=EpidemiologyControllerIntegrationIT test-compile failsafe:integration-test failsafe:verify`: **6 passed**, incluindo `ADMINISTRADOR + ESCRITOR`, usuário comum sem grant e consulta com permissão explícita.
 - O impacto foi confirmado: antes da alteração, seis expressões `@PreAuthorize` de `EpidemiologyController` omitiam `ADMINISTRADOR` apesar da concessão automática prevista em P-03 e da política ampla do service. Corrigidas as seis e alinhadas descrições OpenAPI de região/estado. A matriz completa de todas as features/rotas e G-017 permanecem pendentes.
+
+### G-017 — deny-by-default em rotas
+
+- Varredura de fonte: 83 mappings em 28 REST controllers. Todos os handlers têm política de método ou herdam política restritiva de classe; exceções públicas e de sessão estão declaradas explicitamente.
+- `./mvnw -B -DskipITs -Dtest=LayeredArchitectureTest test`: **32 passaram**; incluiu regras de localização, presença de política e política de classe restritiva.
+- `./mvnw -B -Dit.test=AuthControllerContractIT,PublicAccessRequestControllerIT,AdminUserAuthorizationIT,EpidemiologyControllerIntegrationIT test-compile failsafe:integration-test failsafe:verify`: repetição final **31 passaram, 0 falhas**.
+- A primeira execução dos ITs teve 5 falhas relacionadas a `/api/v1/auth/csrf`: o endpoint estava liberado no filtro, mas herdava `denyAll()` da classe. Foi adicionada regra `permitAll()` ao método; a repetição passou.

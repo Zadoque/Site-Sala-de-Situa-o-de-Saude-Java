@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+@PreAuthorize("denyAll()")
 @RestController
 @RequestMapping("/api/v1/media")
 @RequiredArgsConstructor

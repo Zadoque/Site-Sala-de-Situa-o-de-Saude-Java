@@ -10,6 +10,7 @@ import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@PreAuthorize("denyAll()")
 @RestController
 @RequestMapping("/api/public/access-requests")
 @RequiredArgsConstructor
@@ -24,6 +26,7 @@ public class PublicAccessRequestController {
   private final AccessRequestService service;
   private final AuthRateLimiter rateLimiter;
 
+  @PreAuthorize("permitAll()")
   @PostMapping
   public ResponseEntity<AcceptedResponse> submit(@Valid @RequestBody AccessRequestRequest input) {
     var submission =
@@ -38,6 +41,7 @@ public class PublicAccessRequestController {
                 submission.protocol() + ":" + submission.trackingSecret()));
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/verify")
   public ResponseEntity<AcceptedResponse> verify(
       @Valid @RequestBody AccessVerificationRequest input) {
@@ -47,6 +51,7 @@ public class PublicAccessRequestController {
             true, "E-mail confirmado. Solicitação encaminhada para análise.", null));
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/resend")
   public ResponseEntity<AcceptedResponse> resend(@RequestParam String protocol) {
     rateLimiter.registerAccessRequestResend(protocol);
@@ -59,6 +64,7 @@ public class PublicAccessRequestController {
                 null));
   }
 
+  @PreAuthorize("permitAll()")
   @GetMapping("/status")
   public ResponseEntity<AccessRequestTracking> status(
       @RequestParam String protocol, @RequestParam String secret) {

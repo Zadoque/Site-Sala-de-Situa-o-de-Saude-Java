@@ -135,7 +135,7 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 | Marco restante | Pendente objetivo | Produtividade/evidência | Projeção antes | Estratégia e alvo otimizado |
 |---|---|---|---:|---|
-| M1 | 2 frentes: G-013 (papéis/grants) e G-017 (cobertura de ~132 anotações de mapping/segurança; número não equivale a rotas únicas) | ~13m por unidade de fronteira de segurança | 35m | tabela de decisão + varredura determinística e teste deny-by-default; **25m** |
+| M1 | G-013 (papéis/grants) e G-017 (83 handlers em 28 controllers; 40 sem regra method-level, cobertos por política explícita de classe ou exceção explícita) | ~13m por unidade de fronteira de segurança; ArchUnit 32 e ITs 31 | 35m | matriz RFC + inventário determinístico, política de classe deny-by-default e ITs de acesso; **25m** |
 | M2 | 6 famílias S-003: distrito, UF/região, metadata, catálogo municipal, combinação de filtros e cache | 103 testes direcionados já passaram em correção anterior; sem taxa arquivo/minuto | 60m | agrupar por métodos/restrição SQL, manter IT multi-território e cache; **40m** |
 | M3 | 4 refatorações: audit port, bulletin port, PublicSearch orquestração, CSV encoder | sem taxa recente medida; 3 pacotes indevidos ainda existem | 40m | `git mv`, atualizar callers por busca, testes existentes em lote; **25m** |
 | M4 | 235 pendentes: 100 profundas + 135 agrupáveis | 16/265 revisadas previamente, mas sem duração registrada | 240m | agrupar por responsabilidade/dependência; ler profundamente 100, revisar e reconciliar as outras 135 em grupos; **120m** |
@@ -151,3 +151,11 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 - RFC v1.5 P-03 consultada no workspace deployment; autoriza ambos os mapas automaticamente para os cinco papéis funcionais previstos. Código atual já unia account type, múltiplos papéis e grants no `VersionedUserDetails`; política de service já considerava `ADMINISTRADOR` broad.
 - Divergência confirmada por leitura das seis expressões humanas do controller: `ADMINISTRADOR` era omitido nessas rotas, mas liberado em metadata/export; RFC e descrição OpenAPI de região/estado reconhecem o acesso automático. Corrigidas seis expressões e descrições correspondentes; contratos de request/response e contenção territorial preservados.
 - Matriz testada: os seis papéis amplos individualmente, múltiplos papéis `ADMINISTRADOR + ESCRITOR`, grant humano explícito com service real e usuário comum sem grant. `HumanAnalyticsAuthorizationTest` 9/9; `EpidemiologyControllerIntegrationIT` 6/6. Próxima tarefa M1 é G-017: inventariar handlers e comprovar política de negação por padrão.
+
+### Checkpoint CP-006 — G-017 e fechamento do lote (2026-12-02)
+
+- Hora: 00:55 BRT; M1 fechado após G-013 e G-017. Os 18–28h registrados antes da retomada não tinham contagem de tarefas nem produtividade medida; a decomposição registrada no CP-005 é estimativa otimizada de baixa confiança, não prazo comprovado. Trabalho continua sob o teto global conservador de 06:57:09 BRT.
+- Varredura determinística: 83 handlers em 28 controllers. 40 handlers não têm `@PreAuthorize` de método; todos herdam política restritiva explícita de classe (26 `denyAll()`, dois role-scoped administrativos). Os demais handlers declaram política de método. Rotas intencionalmente públicas e de sessão têm exceções explícitas; `/api/v1/auth/csrf` foi encontrado pelos ITs e explicitamente liberado em method security.
+- `SecurityConfig` agora exige autenticação sob `/api/v1/**` e nega demais rotas sem matcher; REST controllers declaram política de classe, e ArchUnit fiscaliza política restritiva. ITs de autenticação, solicitações públicas, administração e analytics verificam as exceções de acesso.
+- O primeiro lote de ITs encontrou falhas relacionadas à omissão de CSRF no escopo method-security; após incluir a anotação, os testes foram repetidos (resultado em VALIDATION.md). Nenhuma mudança de rota ou DTO.
+- Próxima etapa: M2 e M3 em sequência; inventário M4 permanece sem revisão semântica integral. Não reabrir achados concluídos.

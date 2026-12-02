@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@PreAuthorize("denyAll()")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -46,17 +48,20 @@ public class AuthController {
 
   private final CookieCsrfTokenRepository csrfTokenRepository;
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/first-access")
   public ResponseEntity<Void> firstAccess(@Valid @RequestBody FirstAccessRequest request) {
     authenticationService.firstAccess(request);
     return ResponseEntity.noContent().build();
   }
 
+  @PreAuthorize("permitAll()")
   @GetMapping("/first-access")
   public ResponseEntity<FirstAccessDetailsResponse> firstAccessDetails(@RequestParam String token) {
     return ResponseEntity.ok(authenticationService.firstAccessDetails(token));
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/password-reset/request")
   public ResponseEntity<Void> requestPasswordReset(
       @Valid @RequestBody PasswordResetRequest request) {
@@ -64,6 +69,7 @@ public class AuthController {
     return ResponseEntity.accepted().build();
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/password-reset/complete")
   public ResponseEntity<Void> completePasswordReset(
       @Valid @RequestBody PasswordResetCompleteRequest request) {
@@ -72,6 +78,7 @@ public class AuthController {
   }
 
   @org.springframework.web.bind.annotation.GetMapping("/csrf")
+  @PreAuthorize("permitAll()")
   public ResponseEntity<Void> csrf(HttpServletRequest request, HttpServletResponse response) {
     CsrfToken token = csrfTokenRepository.loadToken(request);
     if (token == null) {
@@ -81,6 +88,7 @@ public class AuthController {
     return ResponseEntity.noContent().build();
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/login")
   public ResponseEntity<LoginResponse> login(
       @Valid @RequestBody LoginRequest request, HttpServletResponse response) {
@@ -89,6 +97,7 @@ public class AuthController {
     return ResponseEntity.ok(session.response());
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/refresh")
   public ResponseEntity<LoginResponse> refresh(
       HttpServletRequest request, HttpServletResponse response) {
@@ -97,6 +106,7 @@ public class AuthController {
     return ResponseEntity.ok(session.response());
   }
 
+  @PreAuthorize("permitAll()")
   @PostMapping("/logout")
   public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
     authenticationService.logout(cookie(request));
@@ -104,6 +114,7 @@ public class AuthController {
     return ResponseEntity.noContent().build();
   }
 
+  @PreAuthorize("isAuthenticated()")
   @PostMapping("/step-up")
   public ResponseEntity<StepUpResponse> stepUp(
       @Valid @RequestBody StepUpRequest input, Authentication authentication) {

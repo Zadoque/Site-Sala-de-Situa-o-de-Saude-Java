@@ -12,6 +12,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 import jakarta.persistence.Entity;
@@ -245,6 +246,29 @@ class LayeredArchitectureTest {
           .areAnnotatedWith(RestController.class)
           .should()
           .resideInAnyPackage("..controller..");
+
+  @ArchTest
+  static final ArchRule rest_controllers_have_default_authorization =
+      classes()
+          .that()
+          .areAnnotatedWith(RestController.class)
+          .should()
+          .beAnnotatedWith(PreAuthorize.class);
+
+  @ArchTest
+  static void rest_controllers_default_to_denial(JavaClasses classes) {
+    List<String> permissiveDefaults = new ArrayList<>();
+    for (JavaClass javaClass : classes) {
+      if (!javaClass.isAnnotatedWith(RestController.class)) continue;
+      String policy = javaClass.getAnnotationOfType(PreAuthorize.class).value();
+      if (!policy.equals("denyAll()")
+          && !policy.startsWith("hasRole(")
+          && !policy.startsWith("hasAnyRole(")) permissiveDefaults.add(javaClass.getName());
+    }
+    assertTrue(
+        permissiveDefaults.isEmpty(),
+        () -> "Controllers permissivos: " + permissiveDefaults);
+  }
 
   @ArchTest
   static final ArchRule dto_classes_are_in_explicit_contract_packages =
