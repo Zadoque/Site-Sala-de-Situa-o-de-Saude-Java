@@ -5,6 +5,7 @@ import com.example.nss.cms.dto.response.PublicPostPageResponse;
 import com.example.nss.cms.dto.response.PublicPostResponse;
 import com.example.nss.cms.repository.PublicPostRepository;
 import com.example.nss.shared.exception.ServiceFailure;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -17,6 +18,15 @@ public class PublicPostService {
   private final PublicPostMapper mapper;
 
   public PublicPostPageResponse page(String query, int page, int size) {
+    return page(query, page, size, null, null);
+  }
+
+  public PublicPostPageResponse page(
+      String query,
+      int page,
+      int size,
+      OffsetDateTime publishedFrom,
+      OffsetDateTime publishedThrough) {
     if (page < 0 || size < 1 || size > 20) {
       throw new ServiceFailure(ServiceFailure.Kind.INPUT_REJECTED, "page/size inválidos");
     }
@@ -26,10 +36,12 @@ public class PublicPostService {
       throw new ServiceFailure(
           ServiceFailure.Kind.INPUT_REJECTED, "q deve possuir entre 2 e 100 caracteres");
     }
-    long total = repository.count(normalized);
+    long total = repository.count(normalized, publishedFrom, publishedThrough);
     int totalPages = (int) Math.ceil(total / (double) size);
     return new PublicPostPageResponse(
-        repository.page(normalized, size, (long) page * size).stream()
+        repository
+            .page(normalized, size, (long) page * size, publishedFrom, publishedThrough)
+            .stream()
             .map(mapper::toResponse)
             .toList(),
         page,

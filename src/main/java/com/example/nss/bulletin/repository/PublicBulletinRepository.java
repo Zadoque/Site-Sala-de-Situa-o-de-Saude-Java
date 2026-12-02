@@ -1,5 +1,6 @@
 package com.example.nss.bulletin.repository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,17 +15,43 @@ public class PublicBulletinRepository {
   }
 
   public long count() {
+    return count(null, null, null);
+  }
+
+  public long count(String query, OffsetDateTime publishedFrom, OffsetDateTime publishedThrough) {
     return jdbc.queryForObject(
-        "SELECT count(*) FROM bulletins.issues i JOIN bulletins.revisions r ON r.id=i.current_published_revision_id AND r.state='PUBLISHED'",
-        Long.class);
+        "SELECT count(*) FROM bulletins.issues i JOIN bulletins.revisions r ON r.id=i.current_published_revision_id AND r.state='PUBLISHED' WHERE (CAST(? AS text) IS NULL OR to_tsvector('portuguese', i.disease_code || ' ' || i.competence || ' ' || i.scope_code || ' ' || i.source_dataset || ' ' || r.snapshot_json::text) @@ websearch_to_tsquery('portuguese', CAST(? AS text))) AND (CAST(? AS timestamptz) IS NULL OR r.approved_at >= ?) AND (CAST(? AS timestamptz) IS NULL OR r.approved_at < ?)",
+        Long.class,
+        query,
+        query,
+        publishedFrom,
+        publishedFrom,
+        publishedThrough,
+        publishedThrough);
   }
 
   public List<PublicBulletinRow> page(int limit, long offset) {
+    return page(null, limit, offset, null, null);
+  }
+
+  public List<PublicBulletinRow> page(
+      String query,
+      int limit,
+      long offset,
+      OffsetDateTime publishedFrom,
+      OffsetDateTime publishedThrough) {
     return jdbc.query(
         "SELECT i.id,i.disease_code,i.competence,i.scope_code,r.state,r.source_fingerprint,i.source_dataset,i.created_at,i.version "
             + "FROM bulletins.issues i JOIN bulletins.revisions r ON r.id=i.current_published_revision_id AND r.state='PUBLISHED' "
+            + "WHERE (CAST(? AS text) IS NULL OR to_tsvector('portuguese', i.disease_code || ' ' || i.competence || ' ' || i.scope_code || ' ' || i.source_dataset || ' ' || r.snapshot_json::text) @@ websearch_to_tsquery('portuguese', CAST(? AS text))) AND (CAST(? AS timestamptz) IS NULL OR r.approved_at >= ?) AND (CAST(? AS timestamptz) IS NULL OR r.approved_at < ?) "
             + "ORDER BY i.competence DESC,i.id DESC LIMIT ? OFFSET ?",
         (rs, row) -> map(rs),
+        query,
+        query,
+        publishedFrom,
+        publishedFrom,
+        publishedThrough,
+        publishedThrough,
         limit,
         offset);
   }

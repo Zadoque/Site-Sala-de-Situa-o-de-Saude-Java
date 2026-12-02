@@ -1560,15 +1560,17 @@ paths:
       - name: from
         in: query
         required: false
-        description: ''
+        description: Data inicial inclusiva em UTC (AAAA-MM-DD).
         schema:
           type: string
+          format: date
       - name: to
         in: query
         required: false
-        description: ''
+        description: Data final inclusiva em UTC (AAAA-MM-DD); o limite superior é o início do dia seguinte, exclusivo.
         schema:
           type: string
+          format: date
       - *id002
       - *id003
       security: []

@@ -6,6 +6,8 @@ import com.example.nss.bulletin.dto.response.PublicBulletinResponse;
 import com.example.nss.bulletin.repository.PublicBulletinRepository;
 import com.example.nss.shared.exception.ServiceFailure;
 import java.io.ByteArrayOutputStream;
+import java.time.OffsetDateTime;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -24,12 +26,31 @@ public class PublicBulletinService implements PublicBulletinQuery {
 
   @Override
   public PublicBulletinPageResponse page(int page, int size) {
+    return page(null, page, size, null, null);
+  }
+
+  @Override
+  public PublicBulletinPageResponse page(
+      String query,
+      int page,
+      int size,
+      OffsetDateTime publishedFrom,
+      OffsetDateTime publishedThrough) {
     if (page < 0 || size < 1 || size > 20)
       throw new ServiceFailure(ServiceFailure.Kind.INPUT_REJECTED, "page/size inválidos");
-    long total = repository.count();
+    String normalized =
+        query == null || query.isBlank() ? null : query.trim().toLowerCase(Locale.ROOT);
+    if (normalized != null && (normalized.length() < 2 || normalized.length() > 100))
+      throw new ServiceFailure(
+          ServiceFailure.Kind.INPUT_REJECTED, "q deve possuir entre 2 e 100 caracteres");
+    long total = repository.count(normalized, publishedFrom, publishedThrough);
     int pages = (int) Math.ceil(total / (double) size);
     return new PublicBulletinPageResponse(
-        repository.page(size, (long) page * size).stream().map(mapper::toResponse).toList(),
+        repository
+            .page(normalized, size, (long) page * size, publishedFrom, publishedThrough)
+            .stream()
+            .map(mapper::toResponse)
+            .toList(),
         page,
         size,
         total,

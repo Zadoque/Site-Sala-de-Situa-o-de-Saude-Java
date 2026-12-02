@@ -2,6 +2,7 @@ package com.example.nss.cms.controller;
 
 import com.example.nss.cms.dto.response.PublicSearchResponse;
 import com.example.nss.cms.service.PublicSearchService;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,7 +23,9 @@ public class PublicSearchController {
       @RequestParam String q,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size,
-      @RequestParam(defaultValue = "all") String type) {
-    return service.search(q, page, size, type);
+      @RequestParam(defaultValue = "all") String type,
+      @RequestParam(required = false) LocalDate from,
+      @RequestParam(required = false) LocalDate to) {
+    return service.search(q, page, size, type, from, to);
   }
 }

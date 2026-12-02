@@ -44,10 +44,17 @@ class PublicSearchPostgresIT {
   @BeforeEach
   void schema() {
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS cms");
+    jdbc.execute("CREATE SCHEMA IF NOT EXISTS bulletins");
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS cms.posts (id UUID PRIMARY KEY, slug VARCHAR(150) NOT NULL UNIQUE, created_by BIGINT NOT NULL, title VARCHAR(260) NOT NULL, current_published_revision_id UUID, version BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())");
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, published_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now())");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS bulletins.issues (id UUID PRIMARY KEY, disease_code VARCHAR(12) NOT NULL, scope_type VARCHAR(16) NOT NULL, competence CHAR(7) NOT NULL, scope_code VARCHAR(12) NOT NULL, source_dataset VARCHAR(40) NOT NULL, current_published_revision_id UUID, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), version BIGINT NOT NULL DEFAULT 0)");
+    jdbc.execute(
+        "CREATE TABLE IF NOT EXISTS bulletins.revisions (id UUID PRIMARY KEY, issue_id UUID NOT NULL, revision_number INTEGER NOT NULL, state VARCHAR(22) NOT NULL, source_fingerprint CHAR(64) NOT NULL, snapshot_json JSONB NOT NULL, approved_at TIMESTAMPTZ)");
+    jdbc.update("DELETE FROM bulletins.revisions");
+    jdbc.update("DELETE FROM bulletins.issues");
     jdbc.update("DELETE FROM cms.post_revisions");
     jdbc.update("DELETE FROM cms.posts");
     for (int i = 0; i < 45; i++) {
@@ -67,7 +74,7 @@ class PublicSearchPostgresIT {
           post,
           title,
           "{\"content\":\"texto\"}",
-          OffsetDateTime.now().minusMinutes(i));
+          OffsetDateTime.parse("2026-09-30T12:00:00Z").plusDays(i));
     }
   }
 
@@ -113,5 +120,73 @@ class PublicSearchPostgresIT {
         .andExpect(jsonPath("$.posts.length()").value(4))
         .andExpect(jsonPath("$.totalPages").value(3))
         .andExpect(jsonPath("$.hasNext").value(false));
+  }
+
+  @Test
+  void appliesInclusivePublicationDatesToPostsAndBulletins() throws Exception {
+    UUID issue = UUID.randomUUID();
+    UUID revision = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO bulletins.issues(id,disease_code,scope_type,scope_code,competence,source_dataset) VALUES (?, 'DENG', 'BRAZIL', 'BR', '2026-11', 'GOLD_HUMAN')",
+        issue);
+    jdbc.update(
+        "INSERT INTO bulletins.revisions(id,issue_id,revision_number,source_fingerprint,snapshot_json,state,approved_at) VALUES (?, ?, 1, repeat('b',64), '{\"title\":\"Boletim epidemiológico\",\"total\":1}', 'PUBLISHED', '2026-10-01T12:00:00Z')",
+        revision,
+        issue);
+    jdbc.update(
+        "UPDATE bulletins.issues SET current_published_revision_id=? WHERE id=?", revision, issue);
+    UUID outsideIssue = UUID.randomUUID();
+    UUID outsideRevision = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO bulletins.issues(id,disease_code,scope_type,scope_code,competence,source_dataset) VALUES (?, 'DENG', 'BRAZIL', 'BR', '2026-11', 'GOLD_HUMAN')",
+        outsideIssue);
+    jdbc.update(
+        "INSERT INTO bulletins.revisions(id,issue_id,revision_number,source_fingerprint,snapshot_json,state,approved_at) VALUES (?, ?, 1, repeat('c',64), '{\"title\":\"Boletim epidemiológico fora do intervalo\"}', 'PUBLISHED', '2026-10-02T00:00:00Z')",
+        outsideRevision,
+        outsideIssue);
+    jdbc.update(
+        "UPDATE bulletins.issues SET current_published_revision_id=? WHERE id=?",
+        outsideRevision,
+        outsideIssue);
+    UUID pendingIssue = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO bulletins.issues(id,disease_code,scope_type,scope_code,competence,source_dataset) VALUES (?, 'DENG', 'BRAZIL', 'BR', '2026-12', 'GOLD_HUMAN')",
+        pendingIssue);
+    jdbc.update(
+        "INSERT INTO bulletins.revisions(id,issue_id,revision_number,source_fingerprint,snapshot_json,state,approved_at) VALUES (?, ?, 1, repeat('d',64), '{\"title\":\"Boletim epidemiológico pendente\"}', 'PENDING_REVIEW', '2026-10-01T12:00:00Z')",
+        UUID.randomUUID(),
+        pendingIssue);
+
+    mockMvc
+        .perform(
+            get("/api/public/search")
+                .param("q", "notícia")
+                .param("type", "posts")
+                .param("from", "2026-10-01")
+                .param("to", "2026-10-01"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.posts[0].title").value("Notícia pública 1"));
+
+    mockMvc
+        .perform(
+            get("/api/public/search")
+                .param("q", "boletim")
+                .param("type", "bulletins")
+                .param("from", "2026-10-01")
+                .param("to", "2026-10-01"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.bulletins.length()").value(1))
+        .andExpect(jsonPath("$.bulletins[0].id").value(issue.toString()));
+
+    mockMvc
+        .perform(
+            get("/api/public/search")
+                .param("q", "notícia")
+                .param("type", "posts")
+                .param("from", "2026-10-02")
+                .param("to", "2026-10-01"))
+        .andExpect(status().isBadRequest());
   }
 }

@@ -77,6 +77,24 @@ class OpenApiGenerationIT {
     assertSchema(baseline, generated, "BulletinAction", "BulletinDecisionRequest");
     assertSchema(baseline, generated, "BulletinUnpublishAction", "BulletinUnpublishRequest");
     assertSchema(baseline, generated, "PostUnpublishAction", "PostUnpublishRequest");
+    assertParameters(
+        baseline,
+        generated,
+        "/api/public/search",
+        "get",
+        Set.of("q", "type", "from", "to", "page", "size"));
+    assertParameters(
+        baseline,
+        generated,
+        "/api/v1/bulletins/{id}/decision",
+        "post",
+        Set.of("id", "Idempotency-Key"));
+    assertParameters(
+        baseline,
+        generated,
+        "/api/v1/bulletins/{id}/unpublish",
+        "post",
+        Set.of("id", "Idempotency-Key"));
     assertEquals(
         baseline.path("components").path("securitySchemes").properties().stream()
             .map(Map.Entry::getKey)
@@ -155,6 +173,20 @@ class OpenApiGenerationIT {
             .map(JsonNode::asText)
             .collect(java.util.stream.Collectors.toSet()),
         baselineName + " required fields");
+  }
+
+  private void assertParameters(
+      JsonNode baseline, JsonNode generated, String path, String method, Set<String> expected) {
+    assertEquals(expected, parameterNames(baseline.path("paths").path(path).path(method)), path);
+    assertEquals(expected, parameterNames(generated.path("paths").path(path).path(method)), path);
+  }
+
+  private Set<String> parameterNames(JsonNode operation) {
+    return operation
+        .path("parameters")
+        .valueStream()
+        .map(parameter -> parameter.path("name").asText())
+        .collect(java.util.stream.Collectors.toSet());
   }
 
   @TestConfiguration(proxyBeanMethods = false)
