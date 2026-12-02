@@ -2,6 +2,7 @@
 .github
 .mvn/wrapper/maven-wrapper.jar
 target
+dump.rdb
 documentation
 presentation
 database
