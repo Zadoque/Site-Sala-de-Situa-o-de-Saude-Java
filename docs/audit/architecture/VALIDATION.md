@@ -129,3 +129,10 @@
 - Após a última edição pequena de escopo amplo para `AGENTE_EPIDEMIOLOGICO`, `./mvnw -q -DskipTests compile` passou. A integração foi executada antes dessa alteração somente no ramo de leitura de representantes; a política do agente segue o padrão já existente de `VeterinaryNotificationService` e foi compilada, mas não teve caso PostgreSQL separado neste checkpoint.
 - `git diff --check` passou. `spotless:apply` formatou os arquivos do lote; `spotless:check` global falhou por violações em 94 arquivos fora do diff original. Esses arquivos não foram retocados para evitar alterações de formatação não relacionadas.
 - **Não repetidos:** AccessRequest (5 unitários + 8 PostgreSQL), Bulletin (4 unitários + 6 PostgreSQL), serviços veterinários (12 unitários + 4 PostgreSQL) e gates anteriormente concluídos, conforme checkpoints anteriores.
+
+## Checkpoint CP-021 (2026-12-02 03:32 BRT)
+
+- `CmsPostServiceTest` **9/9** passou após adicionar exigência de papel no caso de uso. Inclui negação de `review()` a escritor sem consulta ao repository e regra de correção de publicação apenas para `ESCRITOR_CHEFE`.
+- `CmsPublicationPostgresIT` **2/2** passou em PostgreSQL após fornecer `JWT_SECRET` Base64 de teste e `NSS_OUTBOX_PAYLOAD_SECRET`; verificou conteúdo público/despublicação e evento de auditoria. A primeira tentativa falhou na carga do contexto apenas porque faltou a variável de outbox; não foi contada.
+- `CmsPostController` conserva as autorizações `@PreAuthorize`; signatures internas deixam de receber `principal` e `chief`. Mapeamento e rotas não mudaram. Graphify e `rg` confirmaram controller + testes como callers e não há outros callers de produção.
+- Não reexecutados testes de S-003, AccessRequest, Bulletin nem outros gates anteriormente concluídos. G-011 continua parcial por itens residuais registrados no ledger.

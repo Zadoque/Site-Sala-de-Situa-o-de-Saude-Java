@@ -13,7 +13,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("denyAll()")
@@ -26,9 +25,8 @@ public class CmsPostController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
-  public PostResponse create(
-      @Valid @RequestBody PostRequest input, Authentication auth, HttpServletRequest request) {
-    return service.create(input, auth.getName(), auditContext(request));
+  public PostResponse create(@Valid @RequestBody PostRequest input, HttpServletRequest request) {
+    return service.create(input, auditContext(request));
   }
 
   @PostMapping("/{postId}/submit")
@@ -36,9 +34,8 @@ public class CmsPostController {
   public PostResponse submit(
       @PathVariable UUID postId,
       @RequestBody PostSubmissionRequest input,
-      Authentication auth,
       HttpServletRequest request) {
-    return service.submit(postId, input.version(), auth.getName(), auditContext(request));
+    return service.submit(postId, input.version(), auditContext(request));
   }
 
   @PatchMapping("/{postId}")
@@ -47,29 +44,17 @@ public class CmsPostController {
       @PathVariable UUID postId,
       @RequestHeader("If-Match") String etag,
       @Valid @RequestBody PostRequest input,
-      Authentication auth,
       HttpServletRequest request) {
     long version = Long.parseLong(etag.replace("\"", ""));
-    boolean chief =
-        auth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
-    return service.edit(postId, version, input, auth.getName(), chief, auditContext(request));
+    return service.edit(postId, version, input, auditContext(request));
   }
 
   @PostMapping("/{postId}/review")
   @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR_CHEFE')")
   public PostResponse review(
-      @PathVariable UUID postId,
-      @RequestBody PostReviewRequest input,
-      Authentication auth,
-      HttpServletRequest request) {
+      @PathVariable UUID postId, @RequestBody PostReviewRequest input, HttpServletRequest request) {
     return service.review(
-        postId,
-        input.version(),
-        input.decision(),
-        input.reason(),
-        auth.getName(),
-        auditContext(request));
+        postId, input.version(), input.decision(), input.reason(), auditContext(request));
   }
 
   @PostMapping("/{postId}/unpublish")
@@ -77,19 +62,16 @@ public class CmsPostController {
   public PostResponse unpublish(
       @PathVariable UUID postId,
       @RequestBody PostSubmissionRequest input,
-      Authentication auth,
       HttpServletRequest request) {
     return service.unpublish(
-        postId,
-        input.version(),
-        "despublicação solicitada",
-        auth.getName(),
-        auditContext(request));
+        postId, input.version(), "despublicação solicitada", auditContext(request));
   }
 
   private RequestAuditContext auditContext(HttpServletRequest request) {
     Object requestId = request.getAttribute(RequestIdFilter.ATTRIBUTE);
     return new RequestAuditContext(
-        requestId == null ? null : requestId.toString(), request.getHeader("Origin"), request.getRequestURI());
+        requestId == null ? null : requestId.toString(),
+        request.getHeader("Origin"),
+        request.getRequestURI());
   }
 }

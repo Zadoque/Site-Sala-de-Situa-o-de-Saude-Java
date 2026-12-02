@@ -1,20 +1,24 @@
 package com.example.nss.cms.service;
 
 import com.example.nss.audit.service.AuditEventRecorder;
-import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.dto.response.PostResponse;
 import com.example.nss.cms.exception.CmsVersionConflictException;
 import com.example.nss.cms.repository.CmsPostRepository;
+import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.service.CacheEpochService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -32,11 +36,12 @@ public class CmsPostService {
   private final AuditEventRecorder auditWriter;
 
   @Transactional
-  public PostResponse create(
-      PostRequest input, String principal, RequestAuditContext auditContext) {
+  public PostResponse create(PostRequest input, RequestAuditContext auditContext) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
     validateContent(input.content());
     String slug = normalizeSlug(input.slug() == null ? input.title() : input.slug());
-    Long actor = repository.actorId(principal);
+    Long actor = repository.actorId(authentication.getName());
     UUID postId = UUID.randomUUID();
     UUID revisionId = UUID.randomUUID();
     String body = input.content().toString();
@@ -50,9 +55,10 @@ public class CmsPostService {
   }
 
   @Transactional
-  public PostResponse submit(
-      UUID postId, long version, String principal, RequestAuditContext auditContext) {
-    Long actor = repository.actorId(principal);
+  public PostResponse submit(UUID postId, long version, RequestAuditContext auditContext) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
+    Long actor = repository.actorId(authentication.getName());
     int changed = repository.submitDraft(postId, version, actor);
     if (changed != 1) throw new CmsVersionConflictException();
     repository.incrementVersion(postId, version);
@@ -62,14 +68,11 @@ public class CmsPostService {
 
   @Transactional
   public PostResponse edit(
-      UUID postId,
-      long version,
-      PostRequest input,
-      String principal,
-      boolean chief,
-      RequestAuditContext auditContext) {
+      UUID postId, long version, PostRequest input, RequestAuditContext auditContext) {
+    Authentication authentication = requireRole("ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
+    boolean chief = hasRole(authentication, "ROLE_ESCRITOR_CHEFE");
     validateContent(input.content());
-    Long actor = repository.actorId(principal);
+    Long actor = repository.actorId(authentication.getName());
     String slug = normalizeSlug(input.slug() == null ? input.title() : input.slug());
     String body = input.content().toString();
     var published = repository.publishedForEdit(postId, version);
@@ -123,11 +126,7 @@ public class CmsPostService {
   }
 
   private void recordDeniedSafely(
-      long actor,
-      String event,
-      UUID resourceId,
-      String reason,
-      RequestAuditContext auditContext) {
+      long actor, String event, UUID resourceId, String reason, RequestAuditContext auditContext) {
     try {
       auditWriter.recordDenied(actor, event, resourceId, reason, auditContext);
     } catch (RuntimeException ignored) {
@@ -137,13 +136,9 @@ public class CmsPostService {
 
   @Transactional
   public PostResponse review(
-      UUID postId,
-      long version,
-      String decision,
-      String reason,
-      String principal,
-      RequestAuditContext auditContext) {
-    Long actor = repository.actorId(principal);
+      UUID postId, long version, String decision, String reason, RequestAuditContext auditContext) {
+    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_ESCRITOR_CHEFE");
+    Long actor = repository.actorId(authentication.getName());
     String normalized = decision == null ? "" : decision.trim().toUpperCase(Locale.ROOT);
     if (!java.util.Set.of("REQUEST_CHANGES", "REJECT", "PUBLISH").contains(normalized)) {
       throw new IllegalArgumentException("decisão editorial inválida");
@@ -185,8 +180,9 @@ public class CmsPostService {
 
   @Transactional
   public PostResponse unpublish(
-      UUID postId, long version, String reason, String principal, RequestAuditContext auditContext) {
-    Long actor = repository.actorId(principal);
+      UUID postId, long version, String reason, RequestAuditContext auditContext) {
+    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_ESCRITOR_CHEFE");
+    Long actor = repository.actorId(authentication.getName());
     UUID revision = repository.currentPublishedRevision(postId, version);
     int changed = repository.unpublishRevision(postId, revision, version, actor, reason);
     if (changed != 1) throw new CmsVersionConflictException();
@@ -211,6 +207,23 @@ public class CmsPostService {
 
   private PostResponse find(UUID id) {
     return mapper.toResponse(repository.find(id));
+  }
+
+  private Authentication requireRole(String... roles) {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken
+        || !hasRole(authentication, roles))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Papel editorial obrigatório");
+    return authentication;
+  }
+
+  private boolean hasRole(Authentication authentication, String... roles) {
+    Set<String> required = Set.of(roles);
+    return authentication.getAuthorities().stream()
+        .anyMatch(authority -> required.contains(authority.getAuthority()));
   }
 
   private void validateContent(JsonNode content) {
