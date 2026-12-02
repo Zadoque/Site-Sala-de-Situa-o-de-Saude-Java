@@ -5,11 +5,9 @@ import com.example.nss.user.dto.request.GrantChangeRequest;
 import com.example.nss.user.dto.request.RoleChangeRequest;
 import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.user.service.IdentityAuthorizationService;
-import com.example.nss.user.service.StepUpProofService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("denyAll()")
@@ -18,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class IdentityAuthorizationController {
   private final IdentityAuthorizationService service;
-  private final StepUpProofService stepUpProofs;
   private final UserMapper mapper;
 
   @PostMapping("/roles")
@@ -26,15 +23,14 @@ public class IdentityAuthorizationController {
   public UserSummaryResponse role(
       @PathVariable long userId,
       @RequestHeader("Idempotency-Key") String key,
-      @Valid @RequestBody RoleChangeRequest input,
-      Authentication authentication) {
-    verifyStepUp(input.stepUpProof(), authentication);
+      @Valid @RequestBody RoleChangeRequest input) {
     return mapper.toUserSummaryResponse(
         service.assignRole(
             userId,
             input.role(),
             input.reason(),
-            key));
+            key,
+            input.stepUpProof()));
   }
 
   @DeleteMapping("/roles/{role}")
@@ -44,11 +40,9 @@ public class IdentityAuthorizationController {
       @PathVariable String role,
       @RequestHeader("Idempotency-Key") String key,
       @RequestHeader("X-Step-Up-Proof") String proof,
-      @RequestParam(defaultValue = "revogação administrativa") String reason,
-      Authentication authentication) {
-    stepUpProofs.requireValid(proof, authentication.getName());
+      @RequestParam(defaultValue = "revogação administrativa") String reason) {
     return mapper.toUserSummaryResponse(
-        service.revokeRole(userId, role, reason, key));
+        service.revokeRole(userId, role, reason, key, proof));
   }
 
   @PostMapping("/grants")
@@ -76,9 +70,5 @@ public class IdentityAuthorizationController {
       @RequestParam(required = false) java.util.UUID clinicId) {
     return mapper.toUserSummaryResponse(
         service.revokeGrant(userId, permission, reason, clinicId, key));
-  }
-
-  private void verifyStepUp(String proof, Authentication authentication) {
-    stepUpProofs.requireValid(proof, authentication.getName());
   }
 }

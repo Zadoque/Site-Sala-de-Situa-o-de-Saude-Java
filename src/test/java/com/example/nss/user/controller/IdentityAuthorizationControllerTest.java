@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.RoleChangeRequest;
 import com.example.nss.user.entity.UserAuthorizationSummary;
-import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.IdentityAuthorizationService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,6 @@ class IdentityAuthorizationControllerTest {
   @Test
   void mapsRoleMutationToHttpSummary() {
     IdentityAuthorizationService service = mock(IdentityAuthorizationService.class);
-    StepUpProofService stepUpProofs = mock(StepUpProofService.class);
     Authentication authentication = mock(Authentication.class);
     when(authentication.getName()).thenReturn("admin@nss.test");
 
@@ -26,7 +24,8 @@ class IdentityAuthorizationControllerTest {
             42L,
             "ANALISTA_DADOS",
             "motivo",
-            "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa"))
+            "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",
+            "proof"))
         .thenReturn(
             new UserAuthorizationSummary(
                 42L,
@@ -39,13 +38,11 @@ class IdentityAuthorizationControllerTest {
                 List.of()));
 
     var result =
-        new IdentityAuthorizationController(
-                service, stepUpProofs, Mappers.getMapper(UserMapper.class))
+        new IdentityAuthorizationController(service, Mappers.getMapper(UserMapper.class))
             .role(
                 42L,
                 "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",
-                new RoleChangeRequest("ANALISTA_DADOS", "motivo", "proof"),
-                authentication);
+                new RoleChangeRequest("ANALISTA_DADOS", "motivo", "proof"));
 
     assertEquals(42L, result.id());
     assertEquals(List.of("ANALISTA_DADOS"), result.roles());

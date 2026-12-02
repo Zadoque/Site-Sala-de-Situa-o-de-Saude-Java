@@ -88,3 +88,15 @@
 - A orquestração de `PublicSearchController` foi movida para `PublicSearchService`; seleção de `all/posts/bulletins`, normalização de `type`, filtros e paginação mantidos. Quatro unitários verificam composição, fontes não consultadas e type inválido.
 - `./mvnw -B -DskipITs -Dtest=PublicSearchServiceTest,CmsPostServiceTest,PublicBulletinServiceTest,CsvCellEncoderTest,EpidemiologyServiceTest,AnimalEpidemiologyServiceTest,LayeredArchitectureTest test`: **70 passaram**.
 - Com chaves JWT/outbox Base64 aleatórias de 64 bytes geradas temporariamente por `secrets` da biblioteca padrão Python, `./mvnw -B -Dit.test=PublicSearchPostgresIT test-compile failsafe:integration-test failsafe:verify`: **1 teste de integração passou** (5 requisições/assertivas de contrato no mesmo teste). Tentativas sem segredo falharam antes do contexto Spring; não representam falha funcional.
+
+### Correção restrita S-003 e IND-012 (2026-12-02)
+
+- `./mvnw -Dtest=EpidemiologyRepositoryPostgresIT,EpidemiologyServiceTest,IdentityAuthorizationServiceTest,IdentityAuthorizationControllerTest test` — BUILD SUCCESS, 45 testes, zero falhas/erros (1m13s). Inclui PostgreSQL 16 multi-território (3/3), service analytics (16/16), service identity (24/24) e contrato unitário do controller (1/1).
+- O teste PostgreSQL adicionou fatos/publicações em municípios de SP e MG além do RJ e comprovou distrito, aggregate, total notificadora, UF/região e metadata filtrados.
+- `IdentityAuthorizationPostgresIT` e `JwtAuthorizationRevocationPostgresIT`: execução em andamento, necessária pelos chamadores diretos afetados.
+
+### Fechamento dos ITs de IND-012 (2026-12-02)
+
+- No conjunto direcionado, os 51 casos de `IdentityAuthorizationServiceTest`, `IdentityAuthorizationControllerTest`, `EpidemiologyRepositoryPostgresIT`, `AnalyticsResponseCacheTest`, `EpidemiologyServiceTest` e `JwtAuthorizationRevocationPostgresIT` passaram. A execução agrupada também tentou `IdentityAuthorizationPostgresIT`, inicialmente com fixture incompleto; após correção pontual, `./mvnw -Dtest=IdentityAuthorizationPostgresIT test` passou 4/4 (1m27s).
+- A integração validou que prova inválida mantém o contrato `403 STEP_UP_REQUIRED`; as mutações diretas de papel passaram com prova válida e sessão ativa. A precedência de `UserExceptionHandler` sobre o catch-all global preserva os erros específicos da feature quando a exceção vem do caso de uso transacional.
+- Setup final local: `.env.local.test`, segredo JWT Base64 temporário e `SPRING_DATA_REDIS_URL`/`AUTH_RATE_LIMIT_REDIS_URL=redis://localhost:16380`; os valores foram apenas variáveis do processo. Não houve reinício ou limpeza do Redis existente.

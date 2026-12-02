@@ -13,6 +13,8 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.service.IdentityAuthorizationService;
+import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.RefreshSessionService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,8 @@ class IdentityAuthorizationPostgresIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired UserRepository users;
   @Autowired IdentityAuthorizationService authorization;
+  @Autowired JwtService jwt;
+  @Autowired RefreshSessionService refreshSessions;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -145,6 +149,7 @@ class IdentityAuthorizationPostgresIT {
     User admin = persist("combined-admin@nss.test", "Combined admin", AccountType.ADMIN);
     User target = persist("combined-target@nss.test", "Combined target", AccountType.USER);
     User ordinary = persist("combined-ordinary@nss.test", "Combined ordinary", AccountType.USER);
+    proof(admin);
 
     mockMvc
         .perform(
@@ -228,8 +233,9 @@ class IdentityAuthorizationPostgresIT {
         .setAuthentication(
             new TestingAuthenticationToken(actor.getEmail(), "n/a", "ROLE_CHEFE_GERAL"));
 
+    String stepUpProof = proof(actor);
     authorization.revokeRole(
-        target.getId(), "CHEFE_GERAL", "rotação", UUID.randomUUID().toString());
+        target.getId(), "CHEFE_GERAL", "rotação", UUID.randomUUID().toString(), stepUpProof);
 
     assertThrows(
         LastChiefProtectedException.class,
@@ -238,7 +244,7 @@ class IdentityAuthorizationPostgresIT {
                 actor.getId(),
                 "CHEFE_GERAL",
                 "rotação",
-                UUID.randomUUID().toString()));
+                UUID.randomUUID().toString(), stepUpProof));
   }
 
   private User persist(String email, String name, AccountType type) {
@@ -248,5 +254,14 @@ class IdentityAuthorizationPostgresIT {
     user.setAccountType(type);
     user.setAtivo(true);
     return users.saveAndFlush(user);
+  }
+
+  private String proof(User actor) {
+    if (actor.getPassword() == null || actor.getPassword().isBlank()) {
+      actor.setPassword("$argon2id$v=19$m=65536,t=3,p=1$test$test");
+      actor = users.saveAndFlush(actor);
+    }
+    refreshSessions.issue(actor, true);
+    return jwt.generateStepUpProof(actor, refreshSessions.currentGeneration(actor.getId()));
   }
 }

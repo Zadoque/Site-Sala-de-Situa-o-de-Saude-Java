@@ -193,3 +193,39 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Projeção restante revisada: 400m sem otimização e 280m após otimização, diante de ~345m disponíveis (65m de margem). O ganho de tempo observado em M3 não foi transferido a M4 como produtividade de leitura; a meta de 120m para 235 itens segue hipótese a validar. Priorizar segurança/qualidade se a amostra M4 mostrar que a hipótese falha.
 - Próxima ação: iniciar auditoria semântica agrupada M4 pelas features de maior risco, com Graphify como índice e revisão efetiva dos fluxos; preservar M5/M6 e os gates obrigatórios.
+
+### Checkpoint CP-009 — S-003 reaberto de forma restrita; IND-012 no caso de uso (2026-12-02)
+
+- Hora: 01:26 BRT; restam aproximadamente 5h31m até o limite conservador de 06:57:09 BRT. Correções iniciadas após CP-008 dentro do orçamento inicial de 40m (até 01:59 BRT); M4 ficou pausado apenas durante este lote. M3 não foi reaberto.
+- S-003 foi reaberto somente para as quatro evidências confirmadas no código: distrito também restringe `Geography.DISTRICT`; `notificationUnitTotals()` usa UF/região; `publicationMetadata()` usa UF/região; a lista nacional de municípios não reconstrói uma lista sem o `regionCode`. PostgreSQL 16 validou filtros com RJ, SP e MG: district, agregado, total notificadora, UF/região e metadata. `EpidemiologyRepositoryPostgresIT` 3/3; `EpidemiologyServiceTest` 16/16.
+- Resultados antigos podem conter dados calculados sob os filtros incorretos. O namespace Redis mudou de `nss:analytics:v1` para `nss:analytics:v2`, invalidando as chaves antigas sem apagar cache ou depender de TTL/variável de ambiente.
+- IND-012 incorporado a G-011: `assignRole()` e `revokeRole()` validam Step-Up dentro do caso de uso antes de autorização, idempotência ou mutação. HTTP preserva `stepUpProof` no body POST e `X-Step-Up-Proof` no DELETE. `IdentityAuthorizationServiceTest` 24/24, inclusive prova inválida em chamadas diretas sem acesso a idempotência/mutação. ITs PostgreSQL de identidade ainda em execução.
+- A faixa anterior de 18–28h segue sem medições quantitativas que a fundamentem; é estimativa conservadora sem taxa observada por revisão. O único ritmo medido aqui foi a bateria focada de 45 testes sem falhas; sua duração total não representa produtividade de revisão M4.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Projeção | Gargalo | Estratégia e projeção otimizada |
+|---|---|---|---:|---|---|
+| M4 | 100 arquivos para revisão profunda + 135 agrupáveis por responsabilidade/dependência | sem taxa de leitura medida; não extrapolar a duração dos testes | 240m | fluxos de autorização, persistência e contratos semânticos | Graphify como índice, RTK/rg/Git para callers e diffs, revisão profunda por risco e grupos com checagens determinísticas: **120m (hipótese)** |
+| M5 | 13 categorias normativas G-014 | ArchUnit 32 casos em 13,85s no comando anterior | 40m | calibrar regras e exceções reais | descoberta determinística por pacote/tipo e ArchUnit incremental: **30m** |
+| M6 | 5 grupos de gates (Verify, JaCoCo, PIT, contratos/OpenAPI/cache, Graphify final) | Verify anterior 3m54 agregado; PIT final não medido | 100m | compilação/PIT e suíte integral | serializar builds, reutilizar serviços e caches, executar cada gate uma vez: **110m** |
+| M7 | 1 reconciliação, diff, commit e push | não medido | 20m | gates anteriores | reconciliar ledger e publicar lote atômico: **20m** |
+
+- Projeção restante após este lote: 400m sem otimização versus 280m na hipótese otimizada; há cerca de 331m disponíveis, margem projetada de 51m. A única hipótese dominante ainda não medida é M4 (120m); não reduzir critérios nem gates se ela não se confirmar.
+- Próximo passo: concluir os ITs afetados por IND-012, validar diff e publicar commits atômicos; depois retomar M4 pelos riscos mais altos, sem reabrir outros itens concluídos.
+
+### Checkpoint CP-010 — correções publicadas; M4 retomado (2026-12-02)
+
+- Hora: 01:42 BRT; restam cerca de 5h15m até 06:57:09 BRT. O lote consumiu aproximadamente 23m dos 40m iniciais da margem CP-008. S-003 e IND-012 estão corrigidos/publicados; M4 retomado sem reabrir M3.
+- Commits publicados: `f0e9082` S-003 (consulta, catálogo e invalidação de cache); commit seguinte separa G-011/IND-012 e reconciliação do ledger.
+- Evidência final: 51 testes passaram no lote direcionado antes do IT de identidade (24 service identity, 1 controller, 3 PostgreSQL analytics, 5 cache, 17 service analytics, 1 PostgreSQL JWT); `IdentityAuthorizationPostgresIT` passou 4/4 em execução separada. Soma: 55 casos aprovados; não é execução da suíte integral.
+- A primeira execução dos ITs parou na inicialização por `JWT_SECRET` ausente/inválido e Redis em porta padrão indisponível; depois, falhas de fixture foram isoladas (sessão e senha ausentes, geração renovada no meio do teste) e corrigidas sem repetir verificações não afetadas. Testes finais usaram secrets efêmeros e Redis já ativo em `localhost:16380`; nenhuma configuração global foi alterada.
+- Replanejamento atualizado a 01:42: há cerca de 315m disponíveis; projeção otimizada restante 280m, margem 35m. O antigo intervalo de 18–28h continua sem decomposição ou medições que o fundamentem.
+
+| Marco restante | Quantidade objetiva | Ritmo observado | Projeção | Gargalo | Alternativa e projeção otimizada |
+|---|---|---|---:|---|---|
+| M4 | 100 arquivos para revisão semântica profunda + 135 revisáveis em grupos por responsabilidade/dependência | não há taxa de arquivos/minuto; os 55 testes em lotes levam ~4m de parede com startup e não estimam leitura | 240m | revisão contextual de fluxos, segurança e persistência | Graphify como índice; RTK, rg e Git para callers/diffs; grupos determinísticos e profundidade proporcional ao risco: **120m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | falsos positivos/exceções legítimas | regras por package/type, execução incremental: **30m** |
+| M6 | 5 grupos de gates | Verify anterior 3m54; PIT final não medido | 100m | PIT e execução integral/compilação | serializar, cache e serviços existentes, uma execução por gate: **110m** |
+| M7 | 1 reconciliação final, diff, commit e push | não medido | 20m | depende dos gates | reconciliação e publicação atômica: **20m** |
+
+- Total: 400m conservador e 280m otimizado; a projeção otimizada cabe por cerca de 35m, desde que a hipótese M4 se confirme. Nenhum gate ou critério foi removido.
+- M4 recomeça pela próxima família de alto risco ainda pendente, agrupando apenas arquivos com a mesma responsabilidade/dependência e usando verificações determinísticas como filtro, não como substituto da leitura semântica exigida.

@@ -13,10 +13,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(basePackages = "com.example.nss.user")
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class UserExceptionHandler {
   @ExceptionHandler(AccessRequestTrackingNotFoundException.class)
   public ResponseEntity<ErrorResponse> trackingNotFound(HttpServletRequest request) {

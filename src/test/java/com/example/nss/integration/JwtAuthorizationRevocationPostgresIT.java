@@ -103,11 +103,13 @@ class JwtAuthorizationRevocationPostgresIT {
     jdbc.update(
         "INSERT INTO identity.roles(code,name) VALUES ('OPERADOR_TESTE','Operador de teste')");
     authenticate(actor);
+    refreshSessions.issue(actor, true);
     authorization.assignRole(
         user.getId(),
         "OPERADOR_TESTE",
         "teste de atribuição",
-        UUID.randomUUID().toString());
+        UUID.randomUUID().toString(),
+        jwt.generateStepUpProof(actor, refreshSessions.currentGeneration(actor.getId())));
     long afterRoleAssignment = authorizationVersion(user.getId());
     String roleToken = accessToken(users.findById(user.getId()).orElseThrow());
     mockMvc
@@ -115,11 +117,13 @@ class JwtAuthorizationRevocationPostgresIT {
         .andExpect(status().isOk());
 
     authenticate(actor);
+    refreshSessions.issue(actor, true);
     authorization.revokeRole(
         user.getId(),
         "OPERADOR_TESTE",
         "teste de revogação",
-        UUID.randomUUID().toString());
+        UUID.randomUUID().toString(),
+        jwt.generateStepUpProof(actor, refreshSessions.currentGeneration(actor.getId())));
     org.junit.jupiter.api.Assertions.assertEquals(
         afterRoleAssignment + 1, authorizationVersion(user.getId()));
     mockMvc

@@ -1,6 +1,7 @@
 package com.example.nss.user.service;
 
 import com.example.nss.user.entity.UserAuthorizationSummary;
+import com.example.nss.user.entity.User;
 import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
@@ -23,11 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class IdentityAuthorizationService {
   private final IdentityAuthorizationRepository repository;
   private final UserService users;
+  private final StepUpProofService stepUpProofs;
 
   @Transactional
   public UserAuthorizationSummary assignRole(
-      long target, String role, String reason, String idempotencyKey) {
-    long actor = authenticatedActor();
+      long target, String role, String reason, String idempotencyKey, String stepUpProof) {
+    User actorUser = authenticatedUser();
+    stepUpProofs.requireValid(stepUpProof, actorUser);
+    long actor = actorUser.getId();
     String route = "role:assign:" + target;
     authorizeRoleMutation(actor, role);
     if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
@@ -42,8 +46,10 @@ public class IdentityAuthorizationService {
 
   @Transactional
   public UserAuthorizationSummary revokeRole(
-      long target, String role, String reason, String idempotencyKey) {
-    long actor = authenticatedActor();
+      long target, String role, String reason, String idempotencyKey, String stepUpProof) {
+    User actorUser = authenticatedUser();
+    stepUpProofs.requireValid(stepUpProof, actorUser);
+    long actor = actorUser.getId();
     String route = "role:revoke:" + target + ":" + role;
     authorizeRoleMutation(actor, role);
     if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
@@ -182,12 +188,16 @@ public class IdentityAuthorizationService {
   }
 
   private long authenticatedActor() {
+    return authenticatedUser().getId();
+  }
+
+  private User authenticatedUser() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication == null
         || !authentication.isAuthenticated()
         || authentication instanceof AnonymousAuthenticationToken) {
       throw new AccessDeniedException("Usuário autenticado obrigatório");
     }
-    return users.entityByEmail(authentication.getName()).getId();
+    return users.entityByEmail(authentication.getName());
   }
 }

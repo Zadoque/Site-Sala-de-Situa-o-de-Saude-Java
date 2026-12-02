@@ -15,6 +15,7 @@ import com.example.nss.user.entity.UserAuthorizationSummary;
 import com.example.nss.user.entity.User;
 import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
+import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +39,7 @@ class IdentityAuthorizationServiceTest {
 
   @Mock private IdentityAuthorizationRepository repository;
   @Mock private UserService users;
+  @Mock private StepUpProofService stepUpProofs;
   @InjectMocks private IdentityAuthorizationService service;
 
   @BeforeEach
@@ -61,7 +63,7 @@ class IdentityAuthorizationServiceTest {
   void rejectsMalformedIdempotencyKey() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", "bad-key"));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", "bad-key", "proof"));
   }
 
   @Test
@@ -75,7 +77,7 @@ class IdentityAuthorizationServiceTest {
     UserAuthorizationSummary summary = summary();
     when(repository.summary(TARGET)).thenReturn(summary);
 
-    assertEquals(summary, service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+    assertEquals(summary, service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
 
     verify(repository).mayMutateRoles(ACTOR);
     verify(repository, never()).insertIdempotency(anyLong(), anyString(), any(), anyString());
@@ -87,7 +89,22 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         AccessDeniedException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
+  }
+
+  @Test
+  void requiresStepUpInsideRoleUseCasesBeforeIdempotencyOrMutation() {
+    org.mockito.Mockito.doThrow(new StepUpRequiredException())
+        .when(stepUpProofs).requireValid(eq("invalid"), any(User.class));
+
+    assertThrows(StepUpRequiredException.class,
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "invalid"));
+    assertThrows(StepUpRequiredException.class,
+        () -> service.revokeRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "invalid"));
+
+    verify(repository, never()).idempotency(anyLong(), anyString(), any());
+    verify(repository, never()).assignRole(anyLong(), anyLong(), anyString(), anyString());
+    verify(repository, never()).revokeRole(anyLong(), anyLong(), anyString(), anyString());
   }
 
   @Test
@@ -98,7 +115,7 @@ class IdentityAuthorizationServiceTest {
     when(repository.assignRole(TARGET, ACTOR, "ANALISTA_DADOS", "motivo")).thenReturn(1);
     when(repository.summary(TARGET)).thenReturn(summary());
 
-    assertEquals(summary(), service.assignRole(TARGET, "analista_dados", " motivo ", KEY));
+    assertEquals(summary(), service.assignRole(TARGET, "analista_dados", " motivo ", KEY, "proof"));
 
     verify(repository).audit(ACTOR, TARGET, "ROLE_ASSIGNED", "ROLE", "analista_dados", "motivo");
     verify(repository).complete(ACTOR, "role:assign:" + TARGET, UUID.fromString(KEY));
@@ -113,7 +130,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
   }
 
   @Test
@@ -123,7 +140,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         AccessDeniedException.class,
-        () -> service.assignRole(TARGET, "CHEFE_GERAL", "motivo", KEY));
+        () -> service.assignRole(TARGET, "CHEFE_GERAL", "motivo", KEY, "proof"));
   }
 
   @Test
@@ -135,7 +152,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         LastChiefProtectedException.class,
-        () -> service.revokeRole(TARGET, "CHEFE_GERAL", "motivo", KEY));
+        () -> service.revokeRole(TARGET, "CHEFE_GERAL", "motivo", KEY, "proof"));
   }
 
   @Test
@@ -147,7 +164,7 @@ class IdentityAuthorizationServiceTest {
     when(repository.revokeRole(TARGET, ACTOR, "ANALISTA_DADOS", "motivo")).thenReturn(1);
     when(repository.summary(TARGET)).thenReturn(summary());
 
-    assertEquals(summary(), service.revokeRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+    assertEquals(summary(), service.revokeRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
 
     verify(repository).audit(ACTOR, TARGET, "ROLE_REVOKED", "ROLE", "ANALISTA_DADOS", "motivo");
     verify(repository).complete(ACTOR, route, UUID.fromString(KEY));
@@ -247,7 +264,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         IdempotencyConflictException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
   }
 
   @Test
@@ -261,7 +278,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         IdempotencyConflictException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
   }
 
   @Test
@@ -273,7 +290,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         IdempotencyConflictException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
   }
 
   @Test
@@ -284,7 +301,7 @@ class IdentityAuthorizationServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY));
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
   }
 
   @Test
