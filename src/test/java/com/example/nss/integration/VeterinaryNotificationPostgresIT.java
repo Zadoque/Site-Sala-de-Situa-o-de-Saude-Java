@@ -36,7 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class VeterinaryNotificationPostgresIT {
   @Container
   static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer("postgres:16-alpine").withInitScript("nss-schema/app.sql");
+      new PostgreSQLContainer("postgres:16-alpine").withInitScript("fixtures/nss-schema/app.sql");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -106,6 +106,8 @@ class VeterinaryNotificationPostgresIT {
     jdbc.update(
         "INSERT INTO analytics_animal.fato_clinical(source_dataset,geographic_basis,disease_code,ano,mes,date_status,municipality_ibge,territory_basis,neighborhood_id,species_code,sex_code,age_band,breed,is_mixed_breed,cases_total,batch_id) VALUES ('VET_NOTIFICATION_CLINICAL','VERIFIED_CLINICAL_NOTIFICATION','ESPORO',NULL,NULL,'UNKNOWN_DATE',NULL,'UNKNOWN_TERRITORY',NULL,1,'i','Não informado','Não informado',false,1,'clinical-api')");
     jdbc.update(
+        "INSERT INTO analytics_animal.fato_clinical(source_dataset,geographic_basis,disease_code,ano,mes,date_status,municipality_ibge,territory_basis,neighborhood_id,species_code,sex_code,age_band,breed,is_mixed_breed,cases_total,batch_id) VALUES ('VET_NOTIFICATION_CLINICAL','VERIFIED_CLINICAL_NOTIFICATION','ESPORO',2026,11,'AVAILABLE','3301009','ANIMAL_RESIDENCE_VERIFIED','N-1',1,'F','Não informado','SRD',true,100,'clinical-old')");
+    jdbc.update(
         "INSERT INTO analytics_animal.pipeline_metadata_current(source_dataset,batch_id,source_extracted_at,geographic_level,geographic_basis,total_cases,mapped_cases,unknown_territory_cases,available_years,publication_fingerprint) VALUES ('VET_NOTIFICATION_CLINICAL','clinical-api',now(),'MUNICIPALITY','NOTIFICATION_MUNICIPALITY',2,1,1,ARRAY[2026]::smallint[],'clinical-fingerprint')");
 
     var response = animalEpidemiology.summary("VET_NOTIFICATION_CLINICAL", null, 1);
@@ -116,6 +118,7 @@ class VeterinaryNotificationPostgresIT {
     assertEquals(1, response.coverage().mappedRecords());
     assertEquals(1, response.items().size());
     assertEquals("3301009", response.items().getFirst().municipalityIbgeCode());
+    assertEquals(1, response.items().getFirst().notificationsTotal());
 
     jdbc.update(
         "INSERT INTO analytics_animal.pipeline_metadata_current(source_dataset,batch_id,source_extracted_at,geographic_level,geographic_basis,total_cases,mapped_cases,unknown_territory_cases,available_years,publication_fingerprint) VALUES ('ESPORO_HISTORICAL_GABRIEL','historical-api',now(),'MUNICIPALITY','NOTIFICATION_MUNICIPALITY',0,0,0,ARRAY[]::smallint[],'historical-fingerprint')");
@@ -154,6 +157,22 @@ class VeterinaryNotificationPostgresIT {
     assertEquals(
         java.util.List.of("MUNICIPALITY:NOTIFICATION_MUNICIPALITY"),
         response.municipalityOnlyScopes());
+  }
+
+  @Test
+  void readsOnlyTheCurrentHistoricalBatch() {
+    authenticateAnalyticsReader();
+    jdbc.update(
+        "INSERT INTO analytics_animal.pipeline_metadata_current(source_dataset,batch_id,source_extracted_at,geographic_level,geographic_basis,total_cases,mapped_cases,unknown_territory_cases,available_years,publication_fingerprint) VALUES ('ESPORO_HISTORICAL_GABRIEL','historical-b2',now(),'MUNICIPALITY','NOTIFICATION_MUNICIPALITY',2,2,0,ARRAY[2026]::smallint[],'historical-fingerprint')");
+    jdbc.update(
+        "INSERT INTO analytics_animal.fato_esporo_historical(source_dataset,geographic_level,geographic_basis,notification_municipality_ibge,notification_date,ano,mes,date_status,species_code,species_label,sex_code,sex_label,castration_code,castration_label,age_band_code,age_band,raw_breed,normalized_breed,raw_cnes,cnes_validation_status,cases_total,batch_id) VALUES ('ESPORO_HISTORICAL_GABRIEL','MUNICIPALITY','NOTIFICATION_MUNICIPALITY','3301009','2026-01-10',2026,1,'AVAILABLE',1,'Felino','F','Fêmea',1,'Sim',0,'Não informado','SRD','SRD','6298109','VALIDATED',2,'historical-b2')");
+    jdbc.update(
+        "INSERT INTO analytics_animal.fato_esporo_historical(source_dataset,geographic_level,geographic_basis,notification_municipality_ibge,notification_date,ano,mes,date_status,species_code,species_label,sex_code,sex_label,castration_code,castration_label,age_band_code,age_band,raw_breed,normalized_breed,raw_cnes,cnes_validation_status,cases_total,batch_id) VALUES ('ESPORO_HISTORICAL_GABRIEL','MUNICIPALITY','NOTIFICATION_MUNICIPALITY','3301009','2026-01-10',2026,1,'AVAILABLE',1,'Felino','F','Fêmea',1,'Sim',0,'Não informado','SRD','SRD','6298109','VALIDATED',100,'historical-b1')");
+
+    var response = animalEpidemiology.summary("ESPORO_HISTORICAL_GABRIEL", null, null);
+
+    assertEquals(2, response.coverage().eligibleRecords());
+    assertEquals(2, response.items().getFirst().notificationsTotal());
   }
 
   @Test

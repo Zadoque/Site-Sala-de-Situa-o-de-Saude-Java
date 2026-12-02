@@ -38,7 +38,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class IdentityAuthorizationPostgresIT {
   @Container
   static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer("postgres:16-alpine").withInitScript("nss-schema/app.sql");
+      new PostgreSQLContainer("postgres:16-alpine").withInitScript("fixtures/nss-schema/app.sql");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

@@ -19,11 +19,13 @@ public class AnimalHistoricalRepository {
         "SELECT notification_municipality_ibge,COALESCE(sum(cases_total),0) "
             + "FROM analytics_animal.fato_esporo_historical "
             + "WHERE source_dataset=? "
+            + "AND batch_id=(SELECT batch_id FROM analytics_animal.pipeline_metadata_current WHERE source_dataset=?) "
             + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM')=?) "
             + "AND (CAST(? AS integer) IS NULL OR species_code=?) "
             + "AND notification_municipality_ibge IS NOT NULL "
             + "GROUP BY notification_municipality_ibge ORDER BY notification_municipality_ibge",
         (rs, row) -> new AnimalHistoricalAggregate(rs.getString(1), rs.getLong(2)),
+        SOURCE,
         SOURCE,
         competence,
         competence,
@@ -36,9 +38,11 @@ public class AnimalHistoricalRepository {
         jdbc.queryForObject(
             "SELECT COALESCE(sum(cases_total),0) FROM analytics_animal.fato_esporo_historical "
                 + "WHERE source_dataset=? "
+                + "AND batch_id=(SELECT batch_id FROM analytics_animal.pipeline_metadata_current WHERE source_dataset=?) "
                 + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM')=?) "
                 + "AND (CAST(? AS integer) IS NULL OR species_code=?)",
             Long.class,
+            SOURCE,
             SOURCE,
             competence,
             competence,

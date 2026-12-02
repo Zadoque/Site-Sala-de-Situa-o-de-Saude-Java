@@ -36,7 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class FirstAccessConcurrencyPostgresIT {
   @Container
   static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer("postgres:16-alpine").withInitScript("nss-schema/app.sql");
+      new PostgreSQLContainer("postgres:16-alpine").withInitScript("fixtures/nss-schema/app.sql");
 
   @Autowired FirstAccessService firstAccess;
   @Autowired FirstAccessTokenRepository tokens;

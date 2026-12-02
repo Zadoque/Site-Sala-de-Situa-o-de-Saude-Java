@@ -37,7 +37,7 @@ class AuthenticationFlowPostgresIT {
 
   @Container
   static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer("postgres:16-alpine").withInitScript("nss-schema/app.sql");
+      new PostgreSQLContainer("postgres:16-alpine").withInitScript("fixtures/nss-schema/app.sql");
 
   @Autowired MockMvc mockMvc;
   @Autowired UserRepository users;
