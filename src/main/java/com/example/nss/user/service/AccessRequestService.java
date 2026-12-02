@@ -1,5 +1,6 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.shared.security.token.TokenGenerator;
 import com.fasterxml.jackson.core.io.JsonStringEncoder;
 import com.example.nss.user.entity.AccessDecisionCommand;
@@ -34,6 +35,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class AccessRequestService {
   private final AccessRequestRepository repository;
   private final TokenGenerator tokenGenerator;
+  private final AuthRateLimiter rateLimiter;
   private final StepUpProofService stepUpProofs;
   private final UserService users;
   private final IdentityAuthorizationService identityAuthorization;
@@ -100,6 +102,7 @@ public class AccessRequestService {
 
   @Transactional
   public void resendVerification(String protocol) {
+    rateLimiter.registerAccessRequestResend(protocol);
     var pending = repository.lockPendingVerification(protocol.trim());
     if (pending.isEmpty()) return;
     var request = pending.get();

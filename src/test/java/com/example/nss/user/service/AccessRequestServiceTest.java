@@ -1,5 +1,6 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,6 +16,7 @@ import com.example.nss.user.entity.AccessRequestStatus;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
 import com.example.nss.user.exception.StepUpRequiredException;
+import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.user.repository.AccessRequestRepository;
 import java.time.Instant;
 import java.util.Optional;
@@ -32,6 +34,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 @ExtendWith(MockitoExtension.class)
 class AccessRequestServiceTest {
   @Mock AccessRequestRepository repository;
+  @Mock AuthRateLimiter rateLimiter;
   @Mock StepUpProofService stepUpProofs;
   @Mock UserService users;
   @Mock IdentityAuthorizationService identityAuthorization;
@@ -75,6 +78,19 @@ class AccessRequestServiceTest {
     when(repository.lockVerificationSubject(anyString())).thenReturn(Optional.empty());
     AccessRequestService service = service();
     assertThrows(AccessVerificationExpiredException.class, () -> service.verify("invalid"));
+  }
+
+  @Test
+  void limitsDirectVerificationResendsBeforeRepositoryAccess() {
+    doThrow(new RateLimitExceededException(60L))
+        .when(rateLimiter)
+        .registerAccessRequestResend("NSS-123456789012");
+
+    assertThrows(
+        RateLimitExceededException.class,
+        () -> service().resendVerification("NSS-123456789012"));
+
+    org.mockito.Mockito.verifyNoInteractions(repository);
   }
 
   @Test
@@ -155,6 +171,7 @@ class AccessRequestServiceTest {
         new AccessRequestService(
             repository,
             new SecureRandomTokenGenerator(),
+            rateLimiter,
             stepUpProofs,
             users,
             identityAuthorization);

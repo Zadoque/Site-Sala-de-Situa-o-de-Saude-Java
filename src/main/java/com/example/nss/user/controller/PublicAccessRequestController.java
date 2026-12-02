@@ -6,7 +6,6 @@ import com.example.nss.user.dto.response.AcceptedResponse;
 import com.example.nss.user.entity.AccessRequestCommand;
 import com.example.nss.user.entity.AccessRequestTracking;
 import com.example.nss.user.service.AccessRequestService;
-import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PublicAccessRequestController {
   private final AccessRequestService service;
-  private final AuthRateLimiter rateLimiter;
 
   @PreAuthorize("permitAll()")
   @PostMapping
@@ -54,7 +52,6 @@ public class PublicAccessRequestController {
   @PreAuthorize("permitAll()")
   @PostMapping("/resend")
   public ResponseEntity<AcceptedResponse> resend(@RequestParam String protocol) {
-    rateLimiter.registerAccessRequestResend(protocol);
     service.resendVerification(protocol);
     return ResponseEntity.accepted()
         .body(
