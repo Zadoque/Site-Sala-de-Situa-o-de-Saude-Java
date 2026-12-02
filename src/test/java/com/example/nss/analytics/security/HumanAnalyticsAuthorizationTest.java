@@ -85,21 +85,27 @@ class HumanAnalyticsAuthorizationTest {
   @Test
   void derivesEveryBrazilianRegionFromUfAndDeniesUnknownUf() {
     var auth = authentication();
-    for (var region :
-        List.of(
-            new String[] {"11", "N"},
-            new String[] {"21", "NE"},
-            new String[] {"31", "SE"},
-            new String[] {"41", "S"},
-            new String[] {"50", "CO"})) {
-      when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:" + region[1]));
-      assertDoesNotThrow(
-          () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, region[0], null)));
+    var regionCodes =
+        java.util.Map.of(
+            "N", List.of("11", "12", "13", "14", "15", "16", "17"),
+            "NE", List.of("21", "22", "23", "24", "25", "26", "27", "28", "29"),
+            "SE", List.of("31", "32", "33", "35"),
+            "S", List.of("41", "42", "43"),
+            "CO", List.of("50", "51", "52", "53"));
+    for (var region : regionCodes.entrySet()) {
+      when(repository.activeScopes(7L, "map.human.view"))
+          .thenReturn(List.of("REGION:" + region.getKey()));
+      for (String uf : region.getValue()) {
+        assertDoesNotThrow(
+            () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, uf, null)));
+      }
     }
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
-    assertThrows(
-        AccessDeniedException.class,
-        () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, "99", null)));
+    for (String uf : List.of("00", "54", "99")) {
+      assertThrows(
+          AccessDeniedException.class,
+          () -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, uf, null)));
+    }
   }
 
   @Test
