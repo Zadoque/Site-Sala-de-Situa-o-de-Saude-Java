@@ -380,6 +380,11 @@ class EpidemiologyServiceTest {
     assertEquals(
         List.of("CO", "N", "NE", "S", "SE"),
         regions.items().stream().map(TerritoryItemResponse::code).sorted().toList());
+    Map<String, String> regionNames =
+        Map.of("CO", "Centro-Oeste", "N", "Norte", "NE", "Nordeste", "SE", "Sudeste", "S", "Sul");
+    for (TerritoryItemResponse item : regions.items()) {
+      assertEquals(regionNames.get(item.code()), item.name());
+    }
 
     Map<String, List<String>> statesByRegion =
         Map.of(
