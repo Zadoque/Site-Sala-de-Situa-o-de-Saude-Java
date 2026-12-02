@@ -1,6 +1,5 @@
 package com.example.nss.user.controller;
 
-import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.GrantChangeRequest;
 import com.example.nss.user.dto.request.RoleChangeRequest;
 import com.example.nss.user.dto.response.UserSummaryResponse;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class IdentityAuthorizationController {
   private final IdentityAuthorizationService service;
-  private final UserMapper mapper;
 
   @PostMapping("/roles")
   @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL')")
@@ -24,13 +22,7 @@ public class IdentityAuthorizationController {
       @PathVariable long userId,
       @RequestHeader("Idempotency-Key") String key,
       @Valid @RequestBody RoleChangeRequest input) {
-    return mapper.toUserSummaryResponse(
-        service.assignRole(
-            userId,
-            input.role(),
-            input.reason(),
-            key,
-            input.stepUpProof()));
+    return service.assignRole(userId, input.role(), input.reason(), key, input.stepUpProof());
   }
 
   @DeleteMapping("/roles/{role}")
@@ -41,8 +33,7 @@ public class IdentityAuthorizationController {
       @RequestHeader("Idempotency-Key") String key,
       @RequestHeader("X-Step-Up-Proof") String proof,
       @RequestParam(defaultValue = "revogação administrativa") String reason) {
-    return mapper.toUserSummaryResponse(
-        service.revokeRole(userId, role, reason, key, proof));
+    return service.revokeRole(userId, role, reason, key, proof);
   }
 
   @PostMapping("/grants")
@@ -51,13 +42,7 @@ public class IdentityAuthorizationController {
       @PathVariable long userId,
       @RequestHeader("Idempotency-Key") String key,
       @Valid @RequestBody GrantChangeRequest input) {
-    return mapper.toUserSummaryResponse(
-        service.assignGrant(
-            userId,
-            input.permission(),
-            input.reason(),
-            input.clinicId(),
-            key));
+    return service.assignGrant(userId, input.permission(), input.reason(), input.clinicId(), key);
   }
 
   @DeleteMapping("/grants/{permission}")
@@ -68,7 +53,6 @@ public class IdentityAuthorizationController {
       @RequestHeader("Idempotency-Key") String key,
       @RequestParam(defaultValue = "revogação administrativa") String reason,
       @RequestParam(required = false) java.util.UUID clinicId) {
-    return mapper.toUserSummaryResponse(
-        service.revokeGrant(userId, permission, reason, clinicId, key));
+    return service.revokeGrant(userId, permission, reason, clinicId, key);
   }
 }

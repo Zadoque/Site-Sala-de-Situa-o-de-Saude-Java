@@ -10,12 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.nss.shared.exception.GlobalExceptionHandler;
-import com.example.nss.user.dto.mapper.UserMapper;
-import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.entity.AccountType;
-import com.example.nss.user.entity.ManagedUserView;
-import com.example.nss.user.entity.UserPageView;
 import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.shared.security.authentication.AccessTokenVerifier;
 import com.example.nss.user.service.StepUpProofService;
@@ -42,43 +38,15 @@ class AdminUserControllerWebMvcTest {
   @MockitoBean StepUpProofService stepUpProofs;
   @MockitoBean CustomUserDetailsService userDetailsService;
   @MockitoBean AccessTokenVerifier accessTokenVerifier;
-  @MockitoBean UserMapper userMapper;
 
   @Test
   void returnsUserPageWithStableJsonContract() throws Exception {
-    ManagedUserResponse user =
-        new ManagedUserResponse(
-            7L,
-            "ana@example.com",
-            "Ana",
-            AccountType.ADMIN,
-            true,
-            false,
-            null,
-            List.of("ADMIN"),
-            List.of(),
-            List.of());
-    UserPageView page =
-        new UserPageView(
-            List.of(
-                new ManagedUserView(
-                    7L,
-                    "ana@example.com",
-                    "Ana",
-                    AccountType.ADMIN,
-                    true,
-                    false,
-                    null,
-                    List.of("ADMIN"),
-                    List.of(),
-                    List.of())),
-            0,
-            60,
-            false,
-            1);
+    var user =
+        new com.example.nss.user.dto.response.ManagedUserResponse(
+            7L, "ana@example.com", "Ana", AccountType.ADMIN, true, false, null,
+            List.of("ADMIN"), List.of(), List.of());
+    var page = new UserPageResponse(List.of(user), 0, 60, false, 1);
     when(service.search(null, 0, 60)).thenReturn(page);
-    when(userMapper.toPageResponse(page))
-        .thenReturn(new UserPageResponse(List.of(user), 0, 60, false, 1));
 
     mockMvc
         .perform(get("/api/v1/admin/users"))

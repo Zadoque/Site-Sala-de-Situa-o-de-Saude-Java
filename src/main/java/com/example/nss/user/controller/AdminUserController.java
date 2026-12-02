@@ -1,6 +1,5 @@
 package com.example.nss.user.controller;
 
-import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.dto.request.ActivationRequest;
 import com.example.nss.user.dto.response.InvitationResponse;
@@ -22,7 +21,6 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/admin/users")
 public class AdminUserController {
   private final AdminUserService service;
-  private final UserMapper mapper;
 
   @GetMapping
   public UserPageResponse search(
@@ -32,23 +30,20 @@ public class AdminUserController {
     if (page < 0 || size < 1 || size > 60) {
       throw new IllegalArgumentException("page deve ser >= 0 e size deve estar entre 1 e 60");
     }
-    return mapper.toPageResponse(service.search(search, page, size));
+    return service.search(search, page, size);
   }
 
   @PostMapping
   public ResponseEntity<ManagedUserResponse> invite(
       @Valid @RequestBody AccountInvitationRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(
-            mapper.toManagedResponse(
-                service.invite(
-                    new AccountInvitationCommand(request.email(), request.accountType()))));
+        .body(service.invite(new AccountInvitationCommand(request.email(), request.accountType())));
   }
 
   @PatchMapping("/{id}/activation")
   public ManagedUserResponse activation(
       @PathVariable Long id, @Valid @RequestBody ActivationRequest request) {
-    return mapper.toManagedResponse(service.setActive(id, request.active()));
+    return service.setActive(id, request.active());
   }
 
   @PostMapping("/{id}/password-reset")
@@ -60,12 +55,12 @@ public class AdminUserController {
 
   @GetMapping("/invitations")
   public List<InvitationResponse> invitations() {
-    return service.invitations().stream().map(mapper::toInvitationResponse).toList();
+    return service.invitations();
   }
 
   @PostMapping("/invitations/{id}/renew")
   public InvitationResponse renew(@PathVariable Long id) {
-    return mapper.toInvitationResponse(service.renewInvitation(id));
+    return service.renewInvitation(id);
   }
 
   @PostMapping("/invitations/{id}/cancel")

@@ -6,12 +6,11 @@ import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.dto.response.UserSummaryResponse;
-import com.example.nss.user.entity.GrantSummary;
 import com.example.nss.user.entity.InvitationView;
-import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.User;
-import com.example.nss.user.entity.UserAuthorizationSummary;
-import com.example.nss.user.entity.UserPageView;
+import com.example.nss.user.repository.IdentityAuthorizationRepository.AuthorizationSummary;
+import com.example.nss.user.repository.IdentityAuthorizationRepository.GrantSummaryProjection;
+import com.example.nss.user.repository.UserRepository.GrantDetail;
 import org.mapstruct.Mapper;
 
 @Mapper(componentModel = "spring")
@@ -20,21 +19,31 @@ public interface UserMapper {
 
   UserResponse toResponse(User user);
 
-  default ManagedUserResponse toManagedResponse(ManagedUserView value) {
+  default ManagedUserResponse toManagedResponse(
+      User user,
+      boolean firstAccessPending,
+      java.util.List<String> roles,
+      java.util.List<String> permissions,
+      java.util.List<GrantDetail> grants) {
     return new ManagedUserResponse(
-        value.id(),
-        value.email(),
-        value.name(),
-        value.accountType(),
-        value.active(),
-        value.firstAccessPending(),
-        value.passwordCreatedAt(),
-        value.roles(),
-        value.permissions(),
-        value.grants().stream().map(this::toGrantSummaryResponse).toList());
+        user.getId(),
+        user.getEmail(),
+        user.getNome(),
+        user.getAccountType(),
+        user.isAtivo(),
+        firstAccessPending,
+        user.getPasswordCreatedAt(),
+        roles,
+        permissions,
+        grants.stream()
+            .map(
+                grant ->
+                    new GrantSummaryResponse(
+                        grant.getPermissionCode(), grant.getScopeType(), grant.getScopeId()))
+            .toList());
   }
 
-  default UserSummaryResponse toUserSummaryResponse(UserAuthorizationSummary value) {
+  default UserSummaryResponse toUserSummaryResponse(AuthorizationSummary value) {
     return new UserSummaryResponse(
         value.id(),
         value.displayName(),
@@ -46,17 +55,8 @@ public interface UserMapper {
         value.grants().stream().map(this::toGrantSummaryResponse).toList());
   }
 
-  default GrantSummaryResponse toGrantSummaryResponse(GrantSummary value) {
+  default GrantSummaryResponse toGrantSummaryResponse(GrantSummaryProjection value) {
     return new GrantSummaryResponse(value.permission(), value.scopeType(), value.clinicId());
-  }
-
-  default UserPageResponse toPageResponse(UserPageView value) {
-    return new UserPageResponse(
-        value.items().stream().map(this::toManagedResponse).toList(),
-        value.page(),
-        value.size(),
-        value.hasNext(),
-        value.totalItems());
   }
 
   default InvitationResponse toInvitationResponse(InvitationView value) {

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.user.dto.request.AccountInvitationRequest;
+import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.entity.AccountInvitationCommand;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
@@ -29,8 +30,9 @@ class AdminUserServiceTest {
   private final FirstAccessService firstAccess = mock(FirstAccessService.class);
   private final RefreshSessionService refreshSessions = mock(RefreshSessionService.class);
   private final StepUpProofService stepUpProofs = mock(StepUpProofService.class);
+  private final UserMapper mapper = org.mapstruct.factory.Mappers.getMapper(UserMapper.class);
   private final AdminUserService service =
-      new AdminUserService(users, firstAccess, refreshSessions, stepUpProofs);
+      new AdminUserService(users, firstAccess, refreshSessions, stepUpProofs, mapper);
 
   @BeforeEach
   void authenticateAdmin() {
@@ -183,8 +185,8 @@ class AdminUserServiceTest {
     when(firstAccess.pendingInvitations()).thenReturn(invitations);
     when(firstAccess.renew(2L)).thenReturn(renewed);
 
-    assertEquals(invitations, service.invitations());
-    assertEquals(renewed, service.renewInvitation(2L));
+    assertEquals("a@nss.test", service.invitations().getFirst().email());
+    assertEquals("a@nss.test", service.renewInvitation(2L).email());
     service.cancelInvitation(2L);
 
     verify(firstAccess).cancel(2L);

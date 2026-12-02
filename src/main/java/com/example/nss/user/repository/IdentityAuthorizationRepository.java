@@ -1,7 +1,5 @@
 package com.example.nss.user.repository;
 
-import com.example.nss.user.entity.GrantSummary;
-import com.example.nss.user.entity.UserAuthorizationSummary;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -166,7 +164,7 @@ public class IdentityAuthorizationRepository {
         reason);
   }
 
-  public UserAuthorizationSummary summary(long id) {
+  public AuthorizationSummary summary(long id) {
     UserAuthorizationRow user =
         jdbc.queryForObject(
             "SELECT id,nome,email,account_version,ativo FROM public.users WHERE id=?",
@@ -188,12 +186,13 @@ public class IdentityAuthorizationRepository {
             "SELECT permission_code FROM identity.user_grants WHERE user_id=? AND status='ACTIVE' ORDER BY permission_code",
             (rs, row) -> rs.getString(1),
             id);
-    List<GrantSummary> grantDetails =
+    List<GrantSummaryProjection> grantDetails =
         jdbc.query(
             "SELECT permission_code, scope_type, scope_id FROM identity.user_grants WHERE user_id=? AND status='ACTIVE' ORDER BY permission_code, scope_id NULLS FIRST",
-            (rs, row) -> new GrantSummary(rs.getString(1), rs.getString(2), rs.getString(3)),
+            (rs, row) ->
+                new GrantSummaryProjection(rs.getString(1), rs.getString(2), rs.getString(3)),
             id);
-    return new UserAuthorizationSummary(
+    return new AuthorizationSummary(
         user.id(),
         user.name(),
         user.email(),
@@ -205,6 +204,18 @@ public class IdentityAuthorizationRepository {
   }
 
   public record IdempotencyEntry(String requestHash, String status) {}
+
+  public record AuthorizationSummary(
+      Long id,
+      String displayName,
+      String email,
+      List<String> roles,
+      List<String> permissions,
+      Long accountVersion,
+      boolean active,
+      List<GrantSummaryProjection> grants) {}
+
+  public record GrantSummaryProjection(String permission, String scopeType, String clinicId) {}
 
   private record UserAuthorizationRow(
       long id, String name, String email, long accountVersion, boolean enabled) {}

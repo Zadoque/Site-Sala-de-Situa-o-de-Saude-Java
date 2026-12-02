@@ -1,6 +1,7 @@
 package com.example.nss.user.service;
 
-import com.example.nss.user.entity.UserAuthorizationSummary;
+import com.example.nss.user.dto.mapper.UserMapper;
+import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.user.entity.User;
 import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
@@ -25,9 +26,10 @@ public class IdentityAuthorizationService {
   private final IdentityAuthorizationRepository repository;
   private final UserService users;
   private final StepUpProofService stepUpProofs;
+  private final UserMapper mapper;
 
   @Transactional
-  public UserAuthorizationSummary assignRole(
+  public UserSummaryResponse assignRole(
       long target, String role, String reason, String idempotencyKey, String stepUpProof) {
     User actorUser = authenticatedUser();
     stepUpProofs.requireValid(stepUpProof, actorUser);
@@ -45,7 +47,7 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
-  public UserAuthorizationSummary revokeRole(
+  public UserSummaryResponse revokeRole(
       long target, String role, String reason, String idempotencyKey, String stepUpProof) {
     User actorUser = authenticatedUser();
     stepUpProofs.requireValid(stepUpProof, actorUser);
@@ -66,7 +68,7 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
-  public UserAuthorizationSummary assignGrant(
+  public UserSummaryResponse assignGrant(
       long target,
       String permission,
       String reason,
@@ -97,7 +99,7 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
-  public UserAuthorizationSummary revokeGrant(
+  public UserSummaryResponse revokeGrant(
       long target,
       String permission,
       String reason,
@@ -188,8 +190,8 @@ public class IdentityAuthorizationService {
     repository.audit(actor, target, event, resourceType, resourceId, reason.trim());
   }
 
-  private UserAuthorizationSummary summary(long id) {
-    return repository.summary(id);
+  private UserSummaryResponse summary(long id) {
+    return mapper.toUserSummaryResponse(repository.summary(id));
   }
 
   String normalizeRole(String role) {

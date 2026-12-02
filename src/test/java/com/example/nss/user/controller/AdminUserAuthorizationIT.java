@@ -4,7 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.user.entity.UserPageView;
+import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AdminUserService;
@@ -42,7 +42,7 @@ class AdminUserAuthorizationIT {
   @Test
   void permitsAuthenticatedAdminAccessToAdminUsers() throws Exception {
     org.mockito.Mockito.when(service.search(null, 0, 60))
-        .thenReturn(new UserPageView(List.of(), 0, 60, false, 0));
+        .thenReturn(new UserPageResponse(List.of(), 0, 60, false, 0));
     mockMvc
         .perform(get("/api/v1/admin/users").with(user("admin").roles("ADMIN")))
         .andExpect(status().isOk());

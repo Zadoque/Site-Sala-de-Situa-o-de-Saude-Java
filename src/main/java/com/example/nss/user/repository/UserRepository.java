@@ -41,7 +41,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   @Query(
       value =
-          "SELECT permission_code, scope_type, scope_id FROM identity.user_grants WHERE user_id = :userId AND status = 'ACTIVE' ORDER BY permission_code, scope_id NULLS FIRST",
+          "SELECT permission_code AS permissionCode, scope_type AS scopeType, scope_id AS scopeId FROM identity.user_grants WHERE user_id = :userId AND status = 'ACTIVE' ORDER BY permission_code, scope_id NULLS FIRST",
       nativeQuery = true)
-  java.util.List<Object[]> findActiveGrantDetails(Long userId);
+  java.util.List<GrantDetail> findActiveGrantDetails(Long userId);
+
+  interface GrantDetail {
+    String getPermissionCode();
+
+    String getScopeType();
+
+    String getScopeId();
+  }
 }

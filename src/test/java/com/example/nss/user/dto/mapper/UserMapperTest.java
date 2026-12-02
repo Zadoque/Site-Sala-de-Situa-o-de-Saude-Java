@@ -4,9 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.nss.user.entity.AccountType;
-import com.example.nss.user.entity.GrantSummary;
-import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.User;
+import com.example.nss.user.repository.UserRepository.GrantDetail;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -33,17 +32,11 @@ class UserMapperTest {
 
     var response =
         mapper.toManagedResponse(
-            new ManagedUserView(
-                user.getId(),
-                user.getEmail(),
-                user.getNome(),
-                user.getAccountType(),
-                user.isAtivo(),
-                true,
-                user.getPasswordCreatedAt(),
-                List.of("ADMIN"),
-                List.of("map.human.view"),
-                List.of(new GrantSummary("map.human.view", "STATE", "RJ"))));
+            user,
+            true,
+            List.of("ADMIN"),
+            List.of("map.human.view"),
+            List.of(grant("map.human.view", "STATE", "RJ")));
 
     assertEquals(user.getId(), response.id());
     assertEquals(user.getNome(), response.name());
@@ -53,6 +46,14 @@ class UserMapperTest {
     assertEquals(List.of("ADMIN"), response.roles());
     assertEquals(List.of("map.human.view"), response.permissions());
     assertEquals("RJ", response.grants().getFirst().clinicId());
+  }
+
+  private GrantDetail grant(String permission, String scopeType, String scopeId) {
+    GrantDetail grant = org.mockito.Mockito.mock(GrantDetail.class);
+    org.mockito.Mockito.when(grant.getPermissionCode()).thenReturn(permission);
+    org.mockito.Mockito.when(grant.getScopeType()).thenReturn(scopeType);
+    org.mockito.Mockito.when(grant.getScopeId()).thenReturn(scopeId);
+    return grant;
   }
 
   private User user() {

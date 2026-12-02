@@ -4,13 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.request.RoleChangeRequest;
-import com.example.nss.user.entity.UserAuthorizationSummary;
+import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.user.service.IdentityAuthorizationService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.mapstruct.factory.Mappers;
 import org.springframework.security.core.Authentication;
 
 class IdentityAuthorizationControllerTest {
@@ -27,7 +25,7 @@ class IdentityAuthorizationControllerTest {
             "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",
             "proof"))
         .thenReturn(
-            new UserAuthorizationSummary(
+            new UserSummaryResponse(
                 42L,
                 "Ana",
                 "ana@nss.test",
@@ -38,7 +36,7 @@ class IdentityAuthorizationControllerTest {
                 List.of()));
 
     var result =
-        new IdentityAuthorizationController(service, Mappers.getMapper(UserMapper.class))
+        new IdentityAuthorizationController(service)
             .role(
                 42L,
                 "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",

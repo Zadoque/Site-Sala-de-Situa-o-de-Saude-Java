@@ -11,12 +11,14 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.entity.UserAuthorizationSummary;
 import com.example.nss.user.entity.User;
+import com.example.nss.user.dto.mapper.UserMapper;
+import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
+import com.example.nss.user.repository.IdentityAuthorizationRepository.AuthorizationSummary;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +42,7 @@ class IdentityAuthorizationServiceTest {
   @Mock private IdentityAuthorizationRepository repository;
   @Mock private UserService users;
   @Mock private StepUpProofService stepUpProofs;
+  @Mock private UserMapper mapper;
   @InjectMocks private IdentityAuthorizationService service;
 
   @BeforeEach
@@ -52,6 +55,9 @@ class IdentityAuthorizationServiceTest {
     lenient().when(users.entityByEmail("actor@example.test")).thenReturn(actor);
     lenient().when(repository.mayMutateRoles(ACTOR)).thenReturn(true);
     lenient().when(repository.isChief(ACTOR)).thenReturn(true);
+    AuthorizationSummary projection = projection();
+    lenient().when(repository.summary(TARGET)).thenReturn(projection);
+    lenient().when(mapper.toUserSummaryResponse(projection)).thenReturn(summary());
   }
 
   @AfterEach
@@ -74,10 +80,7 @@ class IdentityAuthorizationServiceTest {
                 new IdentityAuthorizationRepository.IdempotencyEntry(
                     "2e9e98a896bae5889e47e180e08cd0982878085db34b4b74ac6d83ac2aaf2cc4",
                     "COMPLETED")));
-    UserAuthorizationSummary summary = summary();
-    when(repository.summary(TARGET)).thenReturn(summary);
-
-    assertEquals(summary, service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
+    assertEquals(summary(), service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
 
     verify(repository).mayMutateRoles(ACTOR);
     verify(repository, never()).insertIdempotency(anyLong(), anyString(), any(), anyString());
@@ -113,7 +116,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.mayMutateRoles(ACTOR)).thenReturn(true);
     when(repository.lockTarget(TARGET)).thenReturn(true);
     when(repository.assignRole(TARGET, ACTOR, "ANALISTA_DADOS", "motivo")).thenReturn(1);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     assertEquals(summary(), service.assignRole(TARGET, "analista_dados", " motivo ", KEY, "proof"));
 
@@ -162,7 +164,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.mayMutateRoles(ACTOR)).thenReturn(true);
     when(repository.lockTarget(TARGET)).thenReturn(true);
     when(repository.revokeRole(TARGET, ACTOR, "ANALISTA_DADOS", "motivo")).thenReturn(1);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     assertEquals(summary(), service.revokeRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
 
@@ -197,7 +198,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.isActiveClinicMember(ACTOR, clinic)).thenReturn(true);
     when(repository.isActiveClinicMember(TARGET, clinic)).thenReturn(true);
     when(repository.lockTarget(TARGET)).thenReturn(true);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     service.assignGrant(TARGET, " MAP.ANIMAL.VIEW ", " motivo ", clinic, KEY);
 
@@ -211,7 +211,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.isActiveAgent(ACTOR)).thenReturn(false);
     when(repository.mayRevokeGrant(ACTOR)).thenReturn(true);
     when(repository.lockTarget(TARGET)).thenReturn(true);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     service.assignGrant(TARGET, " MAP.HUMAN.VIEW ", "motivo", null, KEY);
 
@@ -248,7 +247,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.isActiveClinicMember(TARGET, clinic)).thenReturn(true);
     when(repository.lockTarget(TARGET)).thenReturn(true);
     when(repository.revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic)).thenReturn(1);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     assertEquals(
         summary(), service.revokeGrant(TARGET, "map.animal.view", "motivo", clinic, KEY));
@@ -285,7 +283,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.lockTarget(TARGET)).thenReturn(true);
     when(repository.revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic))
         .thenReturn(1);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     assertEquals(
         summary(), service.revokeGrant(TARGET, "MAP.ANIMAL.VIEW", " motivo ", clinic, KEY));
@@ -371,7 +368,6 @@ class IdentityAuthorizationServiceTest {
     when(repository.mayRevokeGrant(ACTOR)).thenReturn(true);
     claim("grant:assign:" + TARGET);
     when(repository.lockTarget(TARGET)).thenReturn(true);
-    when(repository.summary(TARGET)).thenReturn(summary());
 
     service.assignGrant(TARGET, "map.human.view", "motivo", null, KEY);
 
@@ -400,8 +396,12 @@ class IdentityAuthorizationServiceTest {
         .thenReturn(true);
   }
 
-  private UserAuthorizationSummary summary() {
-    return new UserAuthorizationSummary(
+  private AuthorizationSummary projection() {
+    return new AuthorizationSummary(
         TARGET, "Ana", "ana@example.test", List.of(), List.of(), 1L, true, List.of());
+  }
+
+  private UserSummaryResponse summary() {
+    return new UserSummaryResponse(TARGET, "Ana", "ana@example.test", List.of(), List.of(), 1L, true, List.of());
   }
 }

@@ -3,9 +3,11 @@ package com.example.nss.user.service;
 import com.example.nss.user.entity.AccountInvitationCommand;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.InvitationView;
-import com.example.nss.user.entity.ManagedUserView;
 import com.example.nss.user.entity.User;
-import com.example.nss.user.entity.UserPageView;
+import com.example.nss.user.dto.mapper.UserMapper;
+import com.example.nss.user.dto.response.InvitationResponse;
+import com.example.nss.user.dto.response.ManagedUserResponse;
+import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.shared.security.EmailNormalizer;
 import java.time.Instant;
@@ -24,8 +26,9 @@ public class AdminUserService {
   private final FirstAccessService firstAccess;
   private final RefreshSessionService refreshSessions;
   private final StepUpProofService stepUpProofs;
+  private final UserMapper mapper;
 
-  public UserPageView search(String search, int page, int size) {
+  public UserPageResponse search(String search, int page, int size) {
     requireAdmin();
     int safeSize = Math.min(Math.max(size, 1), 60);
     org.springframework.data.domain.Page<User> result =
@@ -38,7 +41,7 @@ public class AdminUserService {
                 search,
                 org.springframework.data.domain.PageRequest.of(
                     page, safeSize, org.springframework.data.domain.Sort.by("email").ascending()));
-    return new UserPageView(
+    return new UserPageResponse(
         result.getContent().stream().map(this::view).toList(),
         result.getNumber(),
         result.getSize(),
@@ -47,7 +50,7 @@ public class AdminUserService {
   }
 
   @Transactional
-  public ManagedUserView invite(AccountInvitationCommand request) {
+  public ManagedUserResponse invite(AccountInvitationCommand request) {
     requireAdmin();
     String normalizedEmail = EmailNormalizer.normalize(request.email());
     if (users.findByEmailIgnoreCase(normalizedEmail).isPresent())
@@ -69,7 +72,7 @@ public class AdminUserService {
   }
 
   @Transactional
-  public ManagedUserView setActive(Long id, boolean active) {
+  public ManagedUserResponse setActive(Long id, boolean active) {
     Authentication authentication = requireAdmin();
     User user =
         users
@@ -101,14 +104,14 @@ public class AdminUserService {
     firstAccess.issuePasswordResetForAdmin(user);
   }
 
-  public java.util.List<InvitationView> invitations() {
+  public java.util.List<InvitationResponse> invitations() {
     requireAdmin();
-    return firstAccess.pendingInvitations();
+    return firstAccess.pendingInvitations().stream().map(mapper::toInvitationResponse).toList();
   }
 
-  public InvitationView renewInvitation(Long id) {
+  public InvitationResponse renewInvitation(Long id) {
     requireAdmin();
-    return firstAccess.renew(id);
+    return mapper.toInvitationResponse(firstAccess.renew(id));
   }
 
   public void cancelInvitation(Long id) {
@@ -128,26 +131,14 @@ public class AdminUserService {
     return authentication;
   }
 
-  private ManagedUserView view(User user) {
-    return new ManagedUserView(
-        user.getId(),
-        user.getEmail(),
-        user.getNome(),
-        user.getAccountType(),
-        user.isAtivo(),
+  private ManagedUserResponse view(User user) {
+    return mapper.toManagedResponse(
+        user,
         firstAccess.pending(user),
-        user.getPasswordCreatedAt(),
         java.util.Optional.ofNullable(users.findActiveRoleCodes(user.getId()))
             .orElseGet(java.util.List::of),
         java.util.Optional.ofNullable(users.findActiveGrantCodes(user.getId()))
             .orElseGet(java.util.List::of),
-        users.findActiveGrantDetails(user.getId()).stream()
-            .map(
-                row ->
-                    new com.example.nss.user.entity.GrantSummary(
-                        (String) row[0],
-                        (String) row[1],
-                        row[2] == null ? null : row[2].toString()))
-            .toList());
+        users.findActiveGrantDetails(user.getId()));
   }
 }
