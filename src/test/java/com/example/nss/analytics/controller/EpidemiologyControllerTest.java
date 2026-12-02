@@ -1,51 +1,46 @@
 package com.example.nss.analytics.controller;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
+import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
-import com.example.nss.analytics.entity.AnalyticsResult;
-import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.service.EpidemiologyService;
-import com.example.nss.analytics.security.HumanAnalyticsAuthorization;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.core.Authentication;
+import org.springframework.http.HttpHeaders;
 
-@ExtendWith(MockitoExtension.class)
 class EpidemiologyControllerTest {
-  @Mock EpidemiologyService service;
-  @Mock AnalyticsMapper mapper;
-  @Mock HumanAnalyticsAuthorization grantScope;
+  private final EpidemiologyService service = mock(EpidemiologyService.class);
+  private final EpidemiologyController controller = new EpidemiologyController(service);
 
   @Test
-  void sanitizesFormulaLikeCellsInCsvExport() {
-    var response =
-        new AnalyticsResponse(
-            "notifications",
-            Geography.MUNICIPALITY,
-            null,
-            4L,
-            null,
-            List.of(new AnalyticsResponse.TerritoryItem("+3300000", "=HYPERLINK(\"x\")", 4L, null)),
-            null,
-            null);
-    when(service.query(any(Geography.class), any())).thenReturn(mock(AnalyticsResult.class));
-    when(mapper.toResponse(any(AnalyticsResult.class))).thenReturn(response);
+  void bindsAndDelegatesFilterWithoutMappingInController() {
+    var request = new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null, null, null);
+    var response = mock(AnalyticsResponse.class);
+    when(service.query("REGION", request)).thenReturn(response);
 
-    var result =
-        new EpidemiologyController(service, mapper, grantScope)
-            .export("DENG", 2026, 1, "municipality", mock(Authentication.class));
+    assertEquals(response, controller.region(request));
+    verify(service).query("REGION", request);
+  }
 
-    String csv = new String(result.getBody(), java.nio.charset.StandardCharsets.UTF_8);
-    String sanitizedCode = "'" + "+3300000";
-    assertTrue(csv.contains("," + sanitizedCode + ","));
-    assertTrue(csv.contains("'=HYPERLINK(\"x\")"));
+  @Test
+  void delegatesCsvContentAndRetainsHttpDownloadHeaders() {
+    var request = new EpidemiologyExportRequest("DENG", 2026, 1, "municipality");
+    byte[] content = "csv".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    when(service.export(any(EpidemiologyExportRequest.class))).thenReturn(content);
+
+    var response = controller.export(request);
+
+    assertArrayEquals(content, response.getBody());
+    assertEquals("text/csv; charset=UTF-8", response.getHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
+    assertEquals(
+        "attachment; filename=epidemiology.csv",
+        response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION));
+    verify(service).export(request);
   }
 }

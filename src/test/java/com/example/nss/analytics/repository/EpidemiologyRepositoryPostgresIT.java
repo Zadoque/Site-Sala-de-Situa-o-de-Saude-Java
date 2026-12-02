@@ -2,7 +2,7 @@ package com.example.nss.analytics.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,7 +70,7 @@ class EpidemiologyRepositoryPostgresIT {
 
   @Test
   void executesParameterizedTotalsAndMetadataAgainstPostgres() {
-    var filter = new EpidemiologyFilter("DENG", 2024, 3, "F", "20_39", "3301009", null);
+    var filter = new EpidemiologyFilterRequest("DENG", 2024, 3, "F", "20_39", "3301009", null);
 
     var totals = repository.totals(filter, Geography.DISTRICT, List.of("CG_DIST_SEDE"));
 
@@ -97,7 +97,7 @@ class EpidemiologyRepositoryPostgresIT {
         "F",
         "20_39",
         "20261104T000000Z");
-    var filter = new EpidemiologyFilter("DENG", 2024, null, null, null, "3301009", null);
+    var filter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, "3301009", null);
 
     var publication = repository.publicationMetadata(filter);
     var notificationTotals = repository.notificationUnitTotals(filter);
@@ -110,6 +110,17 @@ class EpidemiologyRepositoryPostgresIT {
     org.junit.jupiter.api.Assertions.assertNotNull(publication.addedAt());
     org.junit.jupiter.api.Assertions.assertNull(
         repository.publicationMetadata(
-            new EpidemiologyFilter(null, 2024, null, null, null, null, null)));
+            new EpidemiologyFilterRequest(null, 2024, null, null, null, null, null)));
+  }
+
+  @Test
+  void appliesUfAndRegionScopeToMunicipalityQueries() {
+    var ufFilter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, "35", null);
+    var regionFilter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, null, "S");
+
+    assertEquals(0L, repository.totals(ufFilter, Geography.MUNICIPALITY, List.of("3301009")).total());
+    assertEquals(
+        0L,
+        repository.totals(regionFilter, Geography.MUNICIPALITY, List.of("3301009")).total());
   }
 }

@@ -5,12 +5,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.example.nss.analytics.entity.AnalyticsResult;
-import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.analytics.dto.response.AnalyticsResponse;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
+import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
 import com.example.nss.analytics.repository.DiseaseRow;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
+import com.example.nss.analytics.repository.TerritoryCatalog;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
@@ -25,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class EpidemiologyServiceTest {
   @Mock EpidemiologyRepository repository;
   @Mock TerritoryCatalog catalog;
+  @Mock AnalyticsMapper mapper;
   @Mock AnalyticsResponseCache cache;
   @InjectMocks EpidemiologyService service;
 
@@ -35,15 +38,36 @@ class EpidemiologyServiceTest {
     when(repository.aggregate(any(), eq(Geography.DISTRICT), any()))
         .thenReturn(List.of(new TerritoryAggregate("CG_DIST_SEDE", 7L)));
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.DISTRICT,
-            new EpidemiologyFilter("DENG", 2026, 3, null, null, "3301009", null));
+            new EpidemiologyFilterRequest("DENG", 2026, 3, null, null, "3301009", null));
 
     assertEquals(10L, response.totalNotifications());
     assertEquals(7L, response.coverage().mappedNotificationsTotal());
     assertEquals(3L, response.coverage().unmappedNotificationsTotal());
     assertEquals("PARTIAL", response.coverage().status().name());
+  }
+
+  @Test
+  void exportDelegatesFilterParsingAndQuotesFormulaLikeCells() {
+    var request = new com.example.nss.analytics.dto.request.EpidemiologyExportRequest(
+        "DENG", 2026, 1, "municipality");
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, "3300000", null);
+    when(mapper.toGeography("municipality")).thenReturn(Geography.MUNICIPALITY);
+    when(mapper.toFilterRequest(request)).thenReturn(filter);
+    when(catalog.forGeography("3300000", null, "MUNICIPALITY"))
+        .thenReturn(
+            List.of(new TerritoryCatalog.Entry("33,\"x\"", "=HYPERLINK(\"x\")\nnext", "MUNICIPALITY", "33,\"x\"", null, "AVAILABLE")));
+    when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(new EpidemiologyTotals(1L, 1L));
+    when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
+
+    String csv = new String(service.export(request), java.nio.charset.StandardCharsets.UTF_8);
+
+    assertTrue(csv.startsWith("\uFEFFmetric,"));
+    assertTrue(csv.contains("\"33,\"\"x\"\"\""));
+    assertTrue(csv.contains("\"'=HYPERLINK(\"\"x\"\")\nnext\""));
   }
 
   @Test
@@ -53,10 +77,10 @@ class EpidemiologyServiceTest {
     when(repository.notificationUnitTotals(any())).thenReturn(new EpidemiologyTotals(7305L, 0L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.MUNICIPALITY,
-            new EpidemiologyFilter("SIFA", 2025, null, null, null, "3304557", null));
+            new EpidemiologyFilterRequest("SIFA", 2025, null, null, null, "3304557", null));
 
     assertEquals("MUNICIPALITY_ONLY", response.coverage().territorialLevel());
     assertEquals("NOTIFICATION_UNIT_NOT_PROVIDED_BY_SOURCE", response.coverage().reason());
@@ -64,10 +88,10 @@ class EpidemiologyServiceTest {
 
   @Test
   void neighborhoodWithoutDistrictIsUnavailable() {
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.NEIGHBORHOOD,
-            new EpidemiologyFilter("DENG", null, null, null, null, "3301009", null));
+            new EpidemiologyFilterRequest("DENG", null, null, null, null, "3301009", null));
 
     assertNull(response.totalNotifications());
     assertEquals("UNAVAILABLE", response.coverage().status().name());
@@ -77,7 +101,7 @@ class EpidemiologyServiceTest {
 
   @Test
   void cacheHitUsesAllFilterDimensionsAndAvoidsRepositoryAccess() {
-    var filter = new EpidemiologyFilter("DENG", 2026, 3, "M", "20_39", "3301009", "CG_DIST");
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 3, "M", "20_39", "3301009", "CG_DIST");
     var cached = service.unavailable(Geography.DISTRICT, filter);
     service.setCache(cache);
     when(cache.get("DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null")).thenReturn(cached);
@@ -98,10 +122,10 @@ class EpidemiologyServiceTest {
         .thenReturn(new EpidemiologyTotals(0L, 0L));
     when(repository.aggregate(any(), eq(Geography.DISTRICT), any())).thenReturn(List.of());
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.DISTRICT,
-            new EpidemiologyFilter("DENG", null, null, null, null, "3302205", null));
+            new EpidemiologyFilterRequest("DENG", null, null, null, null, "3302205", null));
 
     assertEquals(0L, response.totalNotifications());
     assertEquals("AVAILABLE", response.coverage().status().name());
@@ -111,10 +135,10 @@ class EpidemiologyServiceTest {
 
   @Test
   void unavailableCreatesAnExplicitUnavailableResponse() {
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.unavailable(
             Geography.DISTRICT,
-            new EpidemiologyFilter("DENG", 2026, null, null, null, "3301009", null));
+            new EpidemiologyFilterRequest("DENG", 2026, null, null, null, "3301009", null));
 
     assertNull(response.totalNotifications());
     assertEquals("UNAVAILABLE", response.coverage().status().name());
@@ -127,10 +151,10 @@ class EpidemiologyServiceTest {
         .thenReturn(new EpidemiologyTotals(0L, 0L));
     when(repository.aggregate(any(), eq(Geography.DISTRICT), any())).thenReturn(List.of());
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.DISTRICT,
-            new EpidemiologyFilter("DENG", 2026, null, null, "20_39", "3301009", null));
+            new EpidemiologyFilterRequest("DENG", 2026, null, null, "20_39", "3301009", null));
 
     assertEquals(0L, response.totalNotifications());
     assertEquals("AVAILABLE", response.coverage().status().name());
@@ -168,10 +192,10 @@ class EpidemiologyServiceTest {
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(List.of(new TerritoryAggregate("3301009", 5L)));
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.MUNICIPALITY,
-            new EpidemiologyFilter(null, null, null, null, null, null, null));
+            new EpidemiologyFilterRequest(null, null, null, null, null, null, null));
 
     assertEquals(2, response.items().size());
     assertEquals("3301009", response.items().getFirst().code());
@@ -197,10 +221,10 @@ class EpidemiologyServiceTest {
     when(repository.aggregate(any(), eq(Geography.NEIGHBORHOOD), any()))
         .thenReturn(List.of(new TerritoryAggregate("CG_NH_CENTRO", 3L)));
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.NEIGHBORHOOD,
-            new EpidemiologyFilter(null, null, null, null, null, "3301009", "CG_DIST_SEDE"));
+            new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", "CG_DIST_SEDE"));
 
     assertEquals("AVAILABLE", response.coverage().status().name());
     assertEquals(1, response.items().size());
@@ -217,10 +241,10 @@ class EpidemiologyServiceTest {
     when(repository.totals(any(), eq(Geography.DISTRICT), any()))
         .thenReturn(new EpidemiologyTotals(0L, 0L));
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.DISTRICT,
-            new EpidemiologyFilter(null, null, null, null, null, "3301009", null));
+            new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", null));
 
     assertEquals(List.of("A", "B"), response.items().stream().map(e -> e.code()).toList());
   }
@@ -236,10 +260,10 @@ class EpidemiologyServiceTest {
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(List.of(new TerritoryAggregate("3302403", 2L)));
 
-    AnalyticsResult response =
+    AnalyticsResponse response =
         service.query(
             Geography.MUNICIPALITY,
-            new EpidemiologyFilter(null, null, null, null, null, "3302403", null));
+            new EpidemiologyFilterRequest(null, null, null, null, null, "3302403", null));
 
     assertEquals(List.of("3302403"), response.items().stream().map(e -> e.code()).toList());
     verify(catalog).forGeography("3302403", null, "MUNICIPALITY");
@@ -261,11 +285,11 @@ class EpidemiologyServiceTest {
     var response =
         service.query(
             Geography.MUNICIPALITY,
-            new EpidemiologyFilter(null, null, null, null, null, null, null, "33", null));
+            new EpidemiologyFilterRequest(null, null, null, null, null, null, null, "33", null));
 
     assertEquals(
         List.of("3302403"),
-        response.items().stream().map(AnalyticsResult.TerritoryItem::code).toList());
+        response.items().stream().map(AnalyticsResponse.TerritoryItem::code).toList());
   }
 
   @Test
@@ -276,7 +300,7 @@ class EpidemiologyServiceTest {
     var response =
         service.query(
             Geography.STATE,
-            new EpidemiologyFilter(null, null, null, null, null, null, null, null, "SE"));
+            new EpidemiologyFilterRequest(null, null, null, null, null, null, null, null, "SE"));
 
     assertFalse(response.items().isEmpty());
     assertTrue(
@@ -294,17 +318,17 @@ class EpidemiologyServiceTest {
     when(repository.totals(any(), any(), any())).thenReturn(new EpidemiologyTotals(15L, 15L));
     when(repository.aggregate(any(), any(), any())).thenReturn(List.of());
 
-    var filter = new EpidemiologyFilter("DENG", 2026, 1, null, null, null, null, null, null);
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null, null, null);
     var regions = service.query(Geography.REGION, filter);
     assertEquals(
         List.of("CO", "N", "NE", "S", "SE"),
-        regions.items().stream().map(AnalyticsResult.TerritoryItem::code).sorted().toList());
+        regions.items().stream().map(AnalyticsResponse.TerritoryItem::code).sorted().toList());
 
     for (String region : List.of("N", "NE", "SE", "S", "CO")) {
       var states =
           service.query(
               Geography.STATE,
-              new EpidemiologyFilter("DENG", 2026, 1, null, null, null, null, null, region));
+              new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null, null, region));
       assertFalse(states.items().isEmpty());
     }
   }

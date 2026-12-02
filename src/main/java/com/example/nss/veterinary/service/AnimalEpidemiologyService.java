@@ -1,6 +1,7 @@
 package com.example.nss.veterinary.service;
 
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.csv.CsvCellEncoder;
 import com.example.nss.veterinary.dto.mapper.AnimalEpidemiologyMapper;
 import com.example.nss.veterinary.dto.response.AnimalEpidemiologyResponse;
 import com.example.nss.veterinary.dto.response.AnimalMapItemResponse;
@@ -9,6 +10,7 @@ import com.example.nss.veterinary.repository.AnimalEpidemiologyRepository;
 import com.example.nss.veterinary.repository.AnimalHistoricalRepository;
 import com.example.nss.veterinary.repository.AnimalMetadataRepository;
 import com.example.nss.veterinary.repository.AnimalMetadataSnapshot;
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class AnimalEpidemiologyService {
     this.historicalRepository = historicalRepository;
   }
 
+  @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
   public AnimalEpidemiologyResponse summary(String source, String competence, Integer species) {
     validateSource(source);
     String date = normalize(competence);
@@ -64,6 +67,7 @@ public class AnimalEpidemiologyService {
         "Notificações não equivalem a casos confirmados.");
   }
 
+  @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
   public AnimalMetadataResponse metadata(String source) {
     validateSource(source);
     if (HISTORICAL_SOURCE.equals(source)) return historicalMetadata();
@@ -94,6 +98,7 @@ public class AnimalEpidemiologyService {
         List.of(snapshot.geographicLevel() + ":" + snapshot.geographicBasis()));
   }
 
+  @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
   public byte[] export(String source, String competence) {
     validateSource(source);
     String date = normalize(competence);
@@ -109,7 +114,7 @@ public class AnimalEpidemiologyService {
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,disclaimer\n");
     for (AnimalMapItemResponse item : items)
       csv.append("notifications,VET_WEB_VERIFIED,VET_WEB_VERIFIED_LIVE,")
-          .append(csvCell(item.municipalityIbgeCode()))
+          .append(CsvCellEncoder.encode(item.municipalityIbgeCode()))
           .append(',')
           .append(item.notificationsTotal())
           .append(",Notificações não equivalem a casos confirmados.\n");
@@ -175,9 +180,9 @@ public class AnimalEpidemiologyService {
       csv.append("notifications,")
           .append(publication.sourceDataset())
           .append(',')
-          .append(csvCell(publication.publicationFingerprint()))
+          .append(CsvCellEncoder.encode(publication.publicationFingerprint()))
           .append(",MUNICIPALITY,NOTIFICATION_MUNICIPALITY,")
-          .append(csvCell(item.municipalityIbgeCode()))
+          .append(CsvCellEncoder.encode(item.municipalityIbgeCode()))
           .append(',')
           .append(item.notificationsTotal())
           .append(',')
@@ -234,9 +239,9 @@ public class AnimalEpidemiologyService {
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,disclaimer\n");
     for (AnimalMapItemResponse item : items)
       csv.append("notifications,VET_NOTIFICATION_CLINICAL,")
-          .append(csvCell(fingerprint))
+          .append(CsvCellEncoder.encode(fingerprint))
           .append(',')
-          .append(csvCell(item.municipalityIbgeCode()))
+          .append(CsvCellEncoder.encode(item.municipalityIbgeCode()))
           .append(',')
           .append(item.notificationsTotal())
           .append(",Notificações clínicas validadas; não equivalem a casos confirmados.\n");
@@ -253,11 +258,6 @@ public class AnimalEpidemiologyService {
         && !HISTORICAL_SOURCE.equals(source)) {
       throw new IllegalArgumentException("sourceDataset inválido");
     }
-  }
-
-  private String csvCell(String value) {
-    String normalized = value == null ? "" : value.trim();
-    return normalized.matches("^[=+\\-@].*") ? "'" + normalized : normalized;
   }
 
   private AnimalMetadataSnapshot historicalPublication() {

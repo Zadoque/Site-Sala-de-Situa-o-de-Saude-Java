@@ -5,12 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
+import com.example.nss.analytics.entity.Geography;
+import com.example.nss.analytics.exception.InvalidFilterException;
 import com.example.nss.shared.repository.GrantScopeRepository;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.VersionedUserDetails;
 import com.example.nss.veterinary.security.AnimalAnalyticsAuthorization;
 import java.util.List;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,7 +23,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 class HumanAnalyticsAuthorizationTest {
   private final GrantScopeRepository repository =
       org.mockito.Mockito.mock(GrantScopeRepository.class);
-  private final HumanAnalyticsAuthorization authorization = new HumanAnalyticsAuthorization(repository);
+  private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+  private final HumanAnalyticsAuthorization authorization =
+      new HumanAnalyticsAuthorization(repository, validator);
   private final AnimalAnalyticsAuthorization animalAuthorization =
       new AnimalAnalyticsAuthorization(repository);
 
@@ -28,10 +34,25 @@ class HumanAnalyticsAuthorizationTest {
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("MUNICIPALITY:3301009"));
     var auth = new UsernamePasswordAuthenticationToken(details(), null, details().getAuthorities());
     var filter =
-        new EpidemiologyFilter("DENG", 2026, null, null, null, "3301009", null, null, null);
-    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter));
-    var other = new EpidemiologyFilter("DENG", 2026, null, null, null, "3302403", null, null, null);
-    assertThrows(AccessDeniedException.class, () -> authorization.requireHuman(auth, other));
+        new EpidemiologyFilterRequest("DENG", 2026, null, null, null, "3301009", null, null, null);
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, Geography.MUNICIPALITY, filter));
+    var other = new EpidemiologyFilterRequest("DENG", 2026, null, null, null, "3302403", null, null, null);
+    assertThrows(AccessDeniedException.class, () -> authorization.requireHuman(auth, Geography.MUNICIPALITY, other));
+  }
+
+  @Test
+  void invalidFiltersFailBeforeAnyAuthorizationLookup() {
+    var auth = authentication();
+    var invalid = new EpidemiologyFilterRequest("DENG", 2026, 13, null, null, null, null, null, null);
+
+    var exception =
+        assertThrows(
+            InvalidFilterException.class,
+            () -> authorization.requireHuman(auth, Geography.MUNICIPALITY, invalid));
+
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Parâmetro month deve estar entre 1 e 12", exception.getMessage());
+    verifyNoInteractions(repository);
   }
 
   @Test
@@ -40,44 +61,44 @@ class HumanAnalyticsAuthorizationTest {
     when(repository.activeScopes(7L, "map.human.view"))
         .thenReturn(List.of("DISTRICT:CG_DIST_SEDE"));
     assertDoesNotThrow(
-        () -> authorization.requireHuman(auth, filter(null, "CG_DIST_SEDE", null, null)));
+        () -> authorization.requireHuman(auth, Geography.DISTRICT, filter(null, "CG_DIST_SEDE", null, null)));
 
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("UF:33"));
-    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter("3301009", null, null, null)));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, Geography.MUNICIPALITY, filter("3301009", null, null, null)));
     assertThrows(
         AccessDeniedException.class,
-        () -> authorization.requireHuman(auth, filter("4106902", null, null, null)));
+        () -> authorization.requireHuman(auth, Geography.MUNICIPALITY, filter("4106902", null, null, null)));
   }
 
   @Test
   void matchesRegionExplicitlyAndFromMunicipalityOrUf() {
     var auth = authentication();
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
-    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter(null, null, null, "SE")));
-    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter("3301009", null, null, null)));
-    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter(null, null, "35", null)));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, null, "SE")));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, Geography.MUNICIPALITY, filter("3301009", null, null, null)));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, Geography.STATE, filter(null, null, "35", null)));
     assertThrows(
         AccessDeniedException.class,
-        () -> authorization.requireHuman(auth, filter("4106902", null, null, null)));
+        () -> authorization.requireHuman(auth, Geography.MUNICIPALITY, filter("4106902", null, null, null)));
   }
 
   @Test
   void emptyScopeTypeIsGlobalAndUnknownScopeIsDenied() {
     var auth = authentication();
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of(":"));
-    assertDoesNotThrow(() -> authorization.requireHuman(auth, filter(null, null, null, null)));
+    assertDoesNotThrow(() -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, null, null)));
 
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("WARD:12"));
     assertThrows(
         AccessDeniedException.class,
-        () -> authorization.requireHuman(auth, filter(null, null, null, null)));
+        () -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, null, null)));
   }
 
   @Test
   void broadRoleBypassesGrantAndAnimalScopeChecks() {
     var admin = authenticationWithRole("ROLE_ADMIN");
 
-    assertDoesNotThrow(() -> authorization.requireHuman(admin, filter(null, null, null, null)));
+    assertDoesNotThrow(() -> authorization.requireHuman(admin, Geography.REGION, filter(null, null, null, null)));
     assertDoesNotThrow(() -> animalAuthorization.requireAnimal(admin));
     verifyNoInteractions(repository);
   }
@@ -99,12 +120,12 @@ class HumanAnalyticsAuthorizationTest {
 
     assertThrows(
         AccessDeniedException.class,
-        () -> authorization.requireHuman(auth, filter(null, null, null, null)));
+        () -> authorization.requireHuman(auth, Geography.REGION, filter(null, null, null, null)));
   }
 
-  private EpidemiologyFilter filter(
+  private EpidemiologyFilterRequest filter(
       String municipality, String district, String uf, String region) {
-    return new EpidemiologyFilter(
+    return new EpidemiologyFilterRequest(
         "DENG", 2026, null, null, null, municipality, district, uf, region);
   }
 

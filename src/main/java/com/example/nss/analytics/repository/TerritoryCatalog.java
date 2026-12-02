@@ -1,4 +1,4 @@
-package com.example.nss.analytics.service;
+package com.example.nss.analytics.repository;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -6,9 +6,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 
-@Component
+@Repository
 public class TerritoryCatalog {
   private static final String DISTRICT = "DISTRICT";
   private static final String NEIGHBORHOOD = "NEIGHBORHOOD";

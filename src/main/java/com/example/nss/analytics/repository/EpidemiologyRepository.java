@@ -1,6 +1,6 @@
 package com.example.nss.analytics.repository;
 
-import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,7 +27,7 @@ public class EpidemiologyRepository {
   }
 
   public List<TerritoryAggregate> aggregate(
-      EpidemiologyFilter f, Geography geography, List<String> mappedIds) {
+      EpidemiologyFilterRequest f, Geography geography, List<String> mappedIds) {
     String territory =
         switch (geography) {
           case REGION ->
@@ -47,7 +47,7 @@ public class EpidemiologyRepository {
       sql.append(" AND f.cd_mun = :" + MUNICIPALITY_PARAMETER);
       p.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
     }
-    appendAreaFilter(f, geography, sql, p);
+    appendAreaFilter(f, sql, p);
     if (geography != Geography.MUNICIPALITY && f.municipalityCode() != null) {
       sql.append(" AND f.cd_mun = :" + MUNICIPALITY_PARAMETER);
       p.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
@@ -65,7 +65,7 @@ public class EpidemiologyRepository {
   }
 
   public EpidemiologyTotals totals(
-      EpidemiologyFilter f, Geography geography, List<String> mappedIds) {
+      EpidemiologyFilterRequest f, Geography geography, List<String> mappedIds) {
     MapSqlParameterSource territoryParams = new MapSqlParameterSource();
     String mapped = mappedPredicate(geography, mappedIds, territoryParams);
     StringBuilder sql =
@@ -80,7 +80,7 @@ public class EpidemiologyRepository {
       sql.append(" AND f.cd_mun = :municipalityCode");
       p.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
     }
-    appendAreaFilter(f, geography, sql, p);
+    appendAreaFilter(f, sql, p);
     if (geography == Geography.NEIGHBORHOOD && f.districtCode() != null) {
       sql.append(" AND f.notification_district_id = :districtCode");
       p.addValue("districtCode", f.districtCode());
@@ -93,7 +93,7 @@ public class EpidemiologyRepository {
             new EpidemiologyTotals(resultSet.getLong("total"), resultSet.getLong("mapped")));
   }
 
-  public EpidemiologyTotals notificationUnitTotals(EpidemiologyFilter f) {
+  public EpidemiologyTotals notificationUnitTotals(EpidemiologyFilterRequest f) {
     StringBuilder sql =
         new StringBuilder(
             "SELECT COALESCE(SUM(f.cases_total),0) AS total, "
@@ -144,7 +144,7 @@ public class EpidemiologyRepository {
   }
 
   /** Restringe os fatos ao lote atualmente publicado pela pipeline. */
-  private String currentPublicationClause(EpidemiologyFilter f) {
+  private String currentPublicationClause(EpidemiologyFilterRequest f) {
     if (f.disease() != null && f.year() != null && f.municipalityCode() != null) {
       return " AND f.batch_id = ("
           + "SELECT current_publication.batch_id"
@@ -184,7 +184,7 @@ public class EpidemiologyRepository {
         String.class);
   }
 
-  public PublicationMetadataRow publicationMetadata(EpidemiologyFilter f) {
+  public PublicationMetadataRow publicationMetadata(EpidemiologyFilterRequest f) {
     if (f.disease() == null || f.year() == null) return null;
     StringBuilder sql =
         new StringBuilder(
@@ -211,7 +211,7 @@ public class EpidemiologyRepository {
         .orElse(null);
   }
 
-  private MapSqlParameterSource parameters(EpidemiologyFilter f, StringBuilder sql) {
+  private MapSqlParameterSource parameters(EpidemiologyFilterRequest f, StringBuilder sql) {
     MapSqlParameterSource p = new MapSqlParameterSource();
     if (f.disease() != null) {
       sql.append(" AND f.disease_codigo = :disease");
@@ -235,12 +235,12 @@ public class EpidemiologyRepository {
   }
 
   private void appendAreaFilter(
-      EpidemiologyFilter f, Geography geography, StringBuilder sql, MapSqlParameterSource p) {
-    if (f.ufCode() != null && geography != Geography.STATE) {
+      EpidemiologyFilterRequest f, StringBuilder sql, MapSqlParameterSource p) {
+    if (f.ufCode() != null) {
       sql.append(" AND SUBSTRING(f.cd_mun,1,2) = :ufCode");
       p.addValue("ufCode", f.ufCode());
     }
-    if (f.regionCode() != null && geography == Geography.STATE) {
+    if (f.regionCode() != null) {
       sql.append(" AND SUBSTRING(f.cd_mun,1,2) IN (:regionUfs)");
       p.addValue("regionUfs", regionUfs(f.regionCode()));
     }

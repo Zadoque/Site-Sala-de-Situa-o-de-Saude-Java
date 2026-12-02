@@ -1,16 +1,22 @@
 package com.example.nss.analytics.service;
 
-import com.example.nss.analytics.entity.AnalyticsResult;
+import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
+import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
+import com.example.nss.analytics.dto.response.AnalyticsResponse;
+import com.example.nss.analytics.dto.response.DiseaseListResponse;
+import com.example.nss.analytics.dto.response.MetadataResponse;
 import com.example.nss.analytics.entity.CoverageStatus;
-import com.example.nss.analytics.entity.EpidemiologyFilter;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.entity.MetadataResult;
+import com.example.nss.shared.csv.CsvCellEncoder;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.PublicationMetadataRow;
+import com.example.nss.analytics.repository.TerritoryCatalog;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -22,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +37,7 @@ import org.springframework.stereotype.Service;
 public class EpidemiologyService {
   private final EpidemiologyRepository repository;
   private final TerritoryCatalog catalog;
+  private final AnalyticsMapper mapper;
   private AnalyticsResponseCache cache;
 
   @Autowired(required = false)
@@ -37,14 +45,15 @@ public class EpidemiologyService {
     this.cache = cache;
   }
 
-  public AnalyticsResult query(Geography geography, EpidemiologyFilter filter) {
+  @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, #p0, #p1)")
+  public AnalyticsResponse query(Geography geography, EpidemiologyFilterRequest filter) {
     String cacheKey = cacheKey(geography, filter);
     if (cache != null) {
-      AnalyticsResult cached = cache.get(cacheKey);
+      AnalyticsResponse cached = cache.get(cacheKey);
       if (cached != null) return cached;
     }
     if (geography == Geography.NEIGHBORHOOD && filter.districtCode() == null) {
-      AnalyticsResult unavailable =
+      AnalyticsResponse unavailable =
           buildResult(
               geography, filter, null, CoverageStatus.UNAVAILABLE, 0L, 0L, null, List.of(), null);
       if (cache != null) cache.put(cacheKey, unavailable);
@@ -61,18 +70,24 @@ public class EpidemiologyService {
               .filter(entry -> entry.territoryId().startsWith(filter.ufCode()))
               .toList();
     }
+    if (geography == Geography.MUNICIPALITY && filter.regionCode() != null) {
+      territories =
+          territories.stream()
+              .filter(entry -> filter.regionCode().equals(regionOf(entry.territoryId().substring(0, 2))))
+              .toList();
+    }
     List<String> mappedIds = territories.stream().map(TerritoryCatalog.Entry::territoryId).toList();
     EpidemiologyTotals totals = repository.totals(filter, geography, mappedIds);
     long total = totals.total();
     long mapped = totals.mapped();
-    List<AnalyticsResult.TerritoryItem> items = new ArrayList<>();
+    List<AnalyticsResponse.TerritoryItem> items = new ArrayList<>();
     Map<String, Long> aggregates = new HashMap<>();
     repository
         .aggregate(filter, geography, mappedIds)
         .forEach(row -> aggregates.put(row.code(), row.total()));
     for (TerritoryCatalog.Entry entry : territories) {
       items.add(
-          new AnalyticsResult.TerritoryItem(
+          new AnalyticsResponse.TerritoryItem(
               entry.territoryId(),
               entry.name(),
               aggregates.getOrDefault(entry.territoryId(), 0L),
@@ -85,7 +100,7 @@ public class EpidemiologyService {
         String code = aggregate.getKey();
         if (!knownCodes.contains(code) && code.startsWith("CNES_BAIRRO:")) {
           items.add(
-              new AnalyticsResult.TerritoryItem(
+              new AnalyticsResponse.TerritoryItem(
                   code,
                   nameOnlyNeighborhoodName(code),
                   aggregate.getValue(),
@@ -99,18 +114,18 @@ public class EpidemiologyService {
       items = new ArrayList<>();
       for (TerritoryCatalog.Entry entry : catalog.forGeography(null, null, geography.name()))
         items.add(
-            new AnalyticsResult.TerritoryItem(
+            new AnalyticsResponse.TerritoryItem(
                 entry.territoryId(),
                 entry.name(),
                 aggregates.getOrDefault(entry.territoryId(), 0L),
                 null));
     }
-    items.sort(Comparator.comparing(AnalyticsResult.TerritoryItem::code));
+    items.sort(Comparator.comparing(AnalyticsResponse.TerritoryItem::code));
     CoverageStatus status =
         total == 0 || mapped == total ? CoverageStatus.AVAILABLE : CoverageStatus.PARTIAL;
     EpidemiologyTotals unitTotals =
         geography == Geography.MUNICIPALITY ? repository.notificationUnitTotals(filter) : null;
-    AnalyticsResult result =
+    AnalyticsResponse result =
         buildResult(
             geography,
             filter,
@@ -125,13 +140,43 @@ public class EpidemiologyService {
     return result;
   }
 
+  @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0), #p1)")
+  public AnalyticsResponse query(String geography, EpidemiologyFilterRequest request) {
+    return query(mapper.toGeography(geography), request);
+  }
+
+  @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0.geography()), @analyticsMapper.toFilterRequest(#p0))")
+  public byte[] export(EpidemiologyExportRequest request) {
+    Geography geography = mapper.toGeography(request.geography());
+    EpidemiologyFilterRequest filter = mapper.toFilterRequest(request);
+    AnalyticsResponse response = query(geography, filter);
+    StringBuilder csv =
+        new StringBuilder(
+            "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,name,notificationsTotal,disclaimer\n");
+    for (AnalyticsResponse.TerritoryItem item : response.items()) {
+      csv.append("notifications,ANALYTICS_GOLD,")
+          .append(CsvCellEncoder.encode(
+              response.sourceExtractedAt() == null
+                  ? "UNAVAILABLE"
+                  : response.sourceExtractedAt().toString()))
+          .append(',')
+          .append(CsvCellEncoder.encode(item.code()))
+          .append(',')
+          .append(CsvCellEncoder.encode(item.name()))
+          .append(',')
+          .append(item.notificationsTotal())
+          .append(",Notificações não equivalem a casos confirmados.\n");
+    }
+    return csv.toString().getBytes(StandardCharsets.UTF_8);
+  }
+
   private String nameOnlyNeighborhoodName(String code) {
     String[] parts = code.split(":", 3);
     if (parts.length < 3 || parts[2].isBlank()) return "Bairro informado no CNES";
     return URLDecoder.decode(parts[2], StandardCharsets.UTF_8);
   }
 
-  private String cacheKey(Geography geography, EpidemiologyFilter f) {
+  private String cacheKey(Geography geography, EpidemiologyFilterRequest f) {
     return String.join(
         "|",
         geography.name(),
@@ -146,24 +191,26 @@ public class EpidemiologyService {
         String.valueOf(f.regionCode()));
   }
 
-  public AnalyticsResult unavailable(Geography geography, EpidemiologyFilter filter) {
+  public AnalyticsResponse unavailable(Geography geography, EpidemiologyFilterRequest filter) {
     return buildResult(
         geography, filter, null, CoverageStatus.UNAVAILABLE, 0L, 0L, null, List.of(), null);
   }
 
-  private List<TerritoryCatalog.Entry> areaEntries(Geography geography, EpidemiologyFilter filter) {
-    Map<String, String> values = new LinkedHashMap<>();
-    values.put("N", "Norte");
-    values.put("NE", "Nordeste");
-    values.put("CO", "Centro-Oeste");
-    values.put("SE", "Sudeste");
-    values.put("S", "Sul");
+  private List<TerritoryCatalog.Entry> areaEntries(Geography geography, EpidemiologyFilterRequest filter) {
     if (geography == Geography.REGION) {
-      return values.entrySet().stream()
+      return EpidemiologyFilterRequest.REGION_CODES.stream()
+          .filter(
+              code ->
+                  filter.regionCode() == null
+                      ? filter.ufCode() == null
+                          ? filter.municipalityCode() == null
+                              || code.equals(regionOf(filter.municipalityCode().substring(0, 2)))
+                          : code.equals(regionOf(filter.ufCode()))
+                      : code.equals(filter.regionCode()))
           .map(
-              e ->
+              code ->
                   new TerritoryCatalog.Entry(
-                      e.getKey(), e.getValue(), "REGION", e.getKey(), null, "AVAILABLE"))
+                      code, regionName(code), "REGION", code, null, "AVAILABLE"))
           .toList();
     }
     Map<String, String> states =
@@ -197,7 +244,9 @@ public class EpidemiologyService {
             Map.entry("53", "Distrito Federal"));
     return states.entrySet().stream()
         .filter(
-            e -> filter.regionCode() == null || regionOf(e.getKey()).equals(filter.regionCode()))
+            e ->
+                (filter.regionCode() == null || regionOf(e.getKey()).equals(filter.regionCode()))
+                    && (filter.ufCode() == null || filter.ufCode().equals(e.getKey())))
         .map(
             e ->
                 new TerritoryCatalog.Entry(
@@ -213,10 +262,28 @@ public class EpidemiologyService {
     return "CO";
   }
 
+  private String regionName(String code) {
+    return switch (code) {
+      case "N" -> "Norte";
+      case "NE" -> "Nordeste";
+      case "CO" -> "Centro-Oeste";
+      case "SE" -> "Sudeste";
+      case "S" -> "Sul";
+      default -> throw new IllegalArgumentException("regionCode inválido");
+    };
+  }
+
+  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
   public List<String> diseases() {
     return repository.diseases().stream().map(row -> row.code()).toList();
   }
 
+  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
+  public DiseaseListResponse diseaseResponse() {
+    return mapper.toDiseaseListResponse(diseases());
+  }
+
+  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
   public MetadataResult metadata() {
     List<MetadataCatalogRow> catalogRows = repository.metadataCatalog();
     if (catalogRows.isEmpty()) {
@@ -242,6 +309,8 @@ public class EpidemiologyService {
                     Map.Entry::getValue,
                     (left, right) -> left,
                     LinkedHashMap::new));
+    List<String> supportedSexes = new ArrayList<>(EpidemiologyFilterRequest.SEXES);
+    supportedSexes.add("ALL");
     return new MetadataResult(
         new ArrayList<>(orderedByYear.keySet()),
         orderedByYear.entrySet().stream()
@@ -252,8 +321,8 @@ public class EpidemiologyService {
                     (left, right) -> left,
                     LinkedHashMap::new)),
         List.of("MUNICIPALITY", "DISTRICT", "NEIGHBORHOOD"),
-        new ArrayList<>(EpidemiologyFilter.AGE_BANDS),
-        List.of("M", "F", "ALL"),
+        new ArrayList<>(EpidemiologyFilterRequest.AGE_BANDS),
+        supportedSexes,
         catalogRows.stream()
             .filter(MetadataCatalogRow::municipalityOnly)
             .map(row -> new MetadataResult.MunicipalityOnlyScope(row.disease(), row.year()))
@@ -261,22 +330,27 @@ public class EpidemiologyService {
         repository.publicationFingerprint());
   }
 
-  private AnalyticsResult buildResult(
+  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
+  public MetadataResponse metadataResponse() {
+    return mapper.toResponse(metadata());
+  }
+
+  private AnalyticsResponse buildResult(
       Geography geography,
-      EpidemiologyFilter f,
+      EpidemiologyFilterRequest f,
       Long total,
       CoverageStatus status,
       long mapped,
       long unmapped,
       EpidemiologyTotals unitTotals,
-      List<AnalyticsResult.TerritoryItem> items,
+      List<AnalyticsResponse.TerritoryItem> items,
       PublicationMetadataRow publication) {
     boolean municipalityOnly =
         unitTotals != null && unitTotals.total() > 0 && unitTotals.mapped() == 0;
-    return new AnalyticsResult(
+    return new AnalyticsResponse(
         "notifications",
         geography,
-        new AnalyticsResult.FilterResponse(
+        new AnalyticsResponse.FilterResponse(
             f.disease(),
             f.year(),
             f.month(),
@@ -287,7 +361,7 @@ public class EpidemiologyService {
             f.ufCode(),
             f.regionCode()),
         total,
-        new AnalyticsResult.Coverage(
+        new AnalyticsResponse.Coverage(
             status,
             mapped,
             unmapped,

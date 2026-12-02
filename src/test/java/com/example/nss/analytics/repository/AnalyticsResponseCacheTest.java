@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
-import com.example.nss.analytics.entity.AnalyticsResult;
 import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,7 +30,7 @@ class AnalyticsResponseCacheTest {
 
   @Test
   void storesAndReadsAResponse() {
-    AnalyticsResult response = response();
+    AnalyticsResponse response = response();
     when(redis.opsForValue()).thenReturn(values);
     when(values.get(anyString())).thenReturn(json(response));
 
@@ -61,41 +60,35 @@ class AnalyticsResponseCacheTest {
   }
 
   @Test
-  void readsEntriesWrittenWithThePreviousResponseModel() {
-    AnalyticsResponse legacy =
-        new AnalyticsResponse(
-            "notifications",
-            Geography.MUNICIPALITY,
-            new AnalyticsResponse.FilterResponse("DENG", 2024, null, null, null, null, null),
-            1L,
-            new AnalyticsResponse.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
-            List.of(),
-            null,
-            null);
+  void readsJsonWrittenWithTheRemovedInternalResultModel() {
+    String legacy =
+        "{\"metric\":\"notifications\",\"geography\":\"MUNICIPALITY\","
+            + "\"filters\":{\"disease\":\"DENG\",\"year\":2024,\"month\":null,"
+            + "\"sex\":null,\"ageBand\":null,\"municipalityCode\":null,"
+            + "\"districtCode\":null,\"ufCode\":null,\"regionCode\":null},"
+            + "\"totalNotifications\":1,\"coverage\":{\"status\":\"AVAILABLE\","
+            + "\"mappedNotificationsTotal\":1,\"unmappedNotificationsTotal\":0,"
+            + "\"territorialLevel\":null,\"reason\":null},\"items\":[],"
+            + "\"sourceExtractedAt\":null,\"addedAt\":null}";
     when(redis.opsForValue()).thenReturn(values);
-    when(values.get(anyString())).thenReturn(json(legacy));
+    when(values.get(anyString())).thenReturn(legacy);
 
-    assertNotNull(cache.get("legacy-key"));
+    var response = cache.get("legacy-key");
+    assertNotNull(response);
+    assertEquals("DENG", response.filters().disease());
+    assertEquals(1L, response.totalNotifications());
   }
 
-  private AnalyticsResult response() {
-    return new AnalyticsResult(
+  private AnalyticsResponse response() {
+    return new AnalyticsResponse(
         "notifications",
         Geography.MUNICIPALITY,
-        new AnalyticsResult.FilterResponse("DENG", 2024, null, null, null, null, null),
+        new AnalyticsResponse.FilterResponse("DENG", 2024, null, null, null, null, null),
         1L,
-        new AnalyticsResult.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
+        new AnalyticsResponse.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
         List.of(),
         Instant.parse("2026-11-21T12:00:00Z"),
         Instant.parse("2026-11-21T12:05:00Z"));
-  }
-
-  private String json(AnalyticsResult value) {
-    try {
-      return new ObjectMapper().findAndRegisterModules().writeValueAsString(value);
-    } catch (Exception e) {
-      throw new AssertionError(e);
-    }
   }
 
   private String json(AnalyticsResponse value) {

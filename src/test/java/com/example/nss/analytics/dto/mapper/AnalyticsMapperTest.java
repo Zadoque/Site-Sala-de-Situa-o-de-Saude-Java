@@ -2,8 +2,8 @@ package com.example.nss.analytics.dto.mapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.example.nss.analytics.entity.AnalyticsResult;
-import com.example.nss.analytics.entity.CoverageStatus;
+import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.entity.MetadataResult;
 import java.util.List;
@@ -14,23 +14,15 @@ class AnalyticsMapperTest {
   private final AnalyticsMapper mapper = new AnalyticsMapper();
 
   @Test
-  void mapsAnalyticsResultToHttpResponse() {
-    var result =
-        new AnalyticsResult(
-            "notifications",
-            Geography.DISTRICT,
-            new AnalyticsResult.FilterResponse("DENG", 2026, 1, null, null, "3301009", null),
-            10L,
-            new AnalyticsResult.Coverage(CoverageStatus.PARTIAL, 7L, 3L, "DISTRICT", "PARTIAL"),
-            List.of(new AnalyticsResult.TerritoryItem("D1", "Centro", 7L, null)),
-            null,
-            null);
+  void exportMappingPreservesOptionalFilterValuesAsNull() {
+    var filter = mapper.toFilterRequest(new EpidemiologyExportRequest("DENG", 2026, 1, "municipality"));
 
-    var response = mapper.toResponse(result);
+    assertEquals(new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null), filter);
+  }
 
-    assertEquals("notifications", response.metric());
-    assertEquals("D1", response.items().getFirst().code());
-    assertEquals("PARTIAL", response.coverage().status().name());
+  @Test
+  void geographyInputIsCaseInsensitive() {
+    assertEquals(Geography.MUNICIPALITY, mapper.toGeography("municipality"));
   }
 
   @Test

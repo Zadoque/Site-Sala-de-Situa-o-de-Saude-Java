@@ -2,9 +2,8 @@ package com.example.nss.analytics.repository;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.nss.analytics.entity.EpidemiologyFilter;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
-import com.example.nss.analytics.service.TerritoryCatalog;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -52,7 +51,7 @@ class EpidemiologyRepositoryTest {
           "INSERT INTO analytics.fato_casos VALUES ('3301009', ?, ?, ?, ?, 'F', 'test-batch', 'DENG', 2024, 3)",
           row);
     var repository = new EpidemiologyRepository(jdbc, "ano", "mes");
-    var filter = new EpidemiologyFilter(null, null, null, null, null, "3301009", null);
+    var filter = new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", null);
     var districtIds =
         catalog.forGeography("3301009", null, "DISTRICT").stream()
             .map(TerritoryCatalog.Entry::territoryId)
@@ -62,7 +61,7 @@ class EpidemiologyRepositoryTest {
     assertEquals(9L, totals.mapped());
     assertEquals(1, repository.aggregate(filter, Geography.DISTRICT, districtIds).size());
     assertEquals(0, repository.aggregate(filter, Geography.DISTRICT, List.of()).size());
-    var neighborhoods = new EpidemiologyFilter(null, null, null, null, null, "3301009", district);
+    var neighborhoods = new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", district);
     var neighborhoodIds =
         catalog.forGeography("3301009", district, "NEIGHBORHOOD").stream()
             .map(TerritoryCatalog.Entry::territoryId)
@@ -74,13 +73,13 @@ class EpidemiologyRepositoryTest {
     assertEquals(1, repository.aggregate(filter, Geography.STATE, List.of("33")).size());
     for (String region : List.of("N", "NE", "SE", "S", "CO")) {
       var nationalState =
-          new EpidemiologyFilter(null, null, null, null, null, null, null, null, region);
+          new EpidemiologyFilterRequest(null, null, null, null, null, null, null, null, region);
       assertEquals(
           region.equals("SE") ? 1 : 0,
           repository.aggregate(nationalState, Geography.STATE, List.of("33")).size());
     }
     var scopedMunicipalities =
-        new EpidemiologyFilter(null, null, null, null, null, null, null, "33", null);
+        new EpidemiologyFilterRequest(null, null, null, null, null, null, null, "33", null);
     assertEquals(
         1,
         repository

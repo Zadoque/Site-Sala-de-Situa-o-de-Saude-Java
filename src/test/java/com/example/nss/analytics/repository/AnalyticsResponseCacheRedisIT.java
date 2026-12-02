@@ -3,7 +3,7 @@ package com.example.nss.analytics.repository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.example.nss.analytics.entity.AnalyticsResult;
+import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.shared.config.DedicatedRedis;
@@ -29,7 +29,7 @@ class AnalyticsResponseCacheRedisIT {
     String revision = "real-it-" + UUID.randomUUID();
     String requestKey = "municipalities|DENG|2026|" + UUID.randomUUID();
     String redisKey = key(revision, requestKey);
-    AnalyticsResult expected = response();
+    AnalyticsResponse expected = response();
 
     try (var connection = new DedicatedRedis(redisUrl, Duration.ofSeconds(3))) {
       var cache =
@@ -48,13 +48,13 @@ class AnalyticsResponseCacheRedisIT {
     }
   }
 
-  private AnalyticsResult response() {
-    return new AnalyticsResult(
+  private AnalyticsResponse response() {
+    return new AnalyticsResponse(
         "notifications",
         Geography.MUNICIPALITY,
-        new AnalyticsResult.FilterResponse("DENG", 2026, null, null, null, null, null),
+        new AnalyticsResponse.FilterResponse("DENG", 2026, null, null, null, null, null),
         1L,
-        new AnalyticsResult.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
+        new AnalyticsResponse.Coverage(CoverageStatus.AVAILABLE, 1L, 0L),
         List.of(),
         Instant.parse("2026-11-22T12:00:00Z"),
         Instant.parse("2026-11-22T12:05:00Z"));

@@ -32,6 +32,11 @@ public class AnimalAnalyticsAuthorization {
     }
   }
 
+  public boolean isAllowed(Authentication authentication) {
+    requireAnimal(authentication);
+    return true;
+  }
+
   private boolean hasBroadRole(Authentication authentication) {
     return authentication.getAuthorities().stream()
         .map(authority -> authority.getAuthority())

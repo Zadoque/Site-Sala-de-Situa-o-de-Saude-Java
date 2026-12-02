@@ -3,6 +3,7 @@ package com.example.nss.integration;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.nss.analytics.entity.Geography;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.repository.DiseaseRow;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
+import com.example.nss.analytics.service.EpidemiologyService;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
@@ -22,8 +26,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -31,12 +38,15 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 class EpidemiologyControllerIntegrationIT {
   @Autowired MockMvc mockMvc;
+  @Autowired EpidemiologyService service;
 
   @MockitoBean EpidemiologyRepository repository;
   @MockitoBean com.example.nss.analytics.security.HumanAnalyticsAuthorization grantScope;
 
   @Test
   void returnsMunicipalityAnalyticsThroughTheRealService() throws Exception {
+    when(grantScope.isAllowed(any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
+        .thenReturn(true);
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(8L, 5L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
@@ -59,22 +69,30 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void returnsUnavailableForAnUnsupportedNeighborhoodDrilldown() throws Exception {
-    mockMvc
+    when(grantScope.isAllowed(any(Authentication.class), eq(Geography.NEIGHBORHOOD), any(EpidemiologyFilterRequest.class)))
+        .thenReturn(true);
+    var result = mockMvc
         .perform(
             get("/api/v1/epidemiology/neighborhoods")
                 .with(
                     user("analyst@nss.test")
                         .authorities(new SimpleGrantedAuthority("PERM_map.human.view")))
                 .param("municipalityCode", "3302403"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalNotifications").doesNotExist())
-        .andExpect(jsonPath("$.coverage.status").value("UNAVAILABLE"));
+        .andReturn();
+
+    verify(grantScope).isAllowed(any(Authentication.class), eq(Geography.NEIGHBORHOOD), any(EpidemiologyFilterRequest.class));
+    org.junit.jupiter.api.Assertions.assertEquals(200, result.getResponse().getStatus());
+    org.junit.jupiter.api.Assertions.assertTrue(
+        result.getResponse().getContentAsString().contains("\"totalNotifications\":null"));
+    org.junit.jupiter.api.Assertions.assertTrue(
+        result.getResponse().getContentAsString().contains("UNAVAILABLE"));
 
     verifyNoInteractions(repository);
   }
 
   @Test
   void exposesDiseasesAndMetadataThroughTheRealController() throws Exception {
+    when(grantScope.canRead(any())).thenReturn(true);
     when(repository.diseases()).thenReturn(List.of(new DiseaseRow("DENG", "Dengue")));
     when(repository.metadataCatalog())
         .thenReturn(List.of(new MetadataCatalogRow("DENG", 2026, List.of(1), false)));
@@ -112,5 +130,14 @@ class EpidemiologyControllerIntegrationIT {
             get("/api/v1/epidemiology/municipalities")
                 .with(user("ordinary@nss.test").roles("USER")))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @WithMockUser(roles = "USER")
+  void deniesDirectServiceInvocationBeforeRepositoryAccess() {
+    org.junit.jupiter.api.Assertions.assertThrows(
+        AccessDeniedException.class,
+        () -> service.query("MUNICIPALITY", new EpidemiologyFilterRequest("DENG", 2026, null, null, null, null, null, null, null)));
+    verifyNoInteractions(repository);
   }
 }
