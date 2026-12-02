@@ -105,14 +105,23 @@ public class IdentityAuthorizationService {
       String idempotencyKey) {
     long actor = authenticatedActor();
     String route = "grant:revoke:" + target + ":" + permission + ":" + clinicId;
-    if (!repository.mayRevokeGrant(actor))
+    String normalized = permission.trim().toLowerCase(Locale.ROOT);
+    boolean administrator = repository.mayRevokeGrant(actor);
+    boolean clinicAgent =
+        !administrator
+            && "map.animal.view".equals(normalized)
+            && clinicId != null
+            && repository.isActiveAgent(actor)
+            && repository.isActiveClinicMember(actor, clinicId)
+            && repository.isActiveClinicMember(target, clinicId);
+    if (!administrator && !clinicAgent)
       throw new AccessDeniedException("Sem permissão para revogar grant");
     if (claim(actor, route, idempotencyKey, permission + "\u0000" + reason + "\u0000" + clinicId))
       return summary(target);
     lockTarget(target);
     int changed =
         repository.revokeGrant(
-            target, actor, permission.trim().toLowerCase(Locale.ROOT), reason.trim(), clinicId);
+            target, actor, normalized, reason.trim(), clinicId);
     if (changed == 0) throw new IllegalArgumentException("grant ativo não encontrado");
     audit(actor, target, "GRANT_REVOKED", "GRANT", permission, reason);
     complete(actor, route, idempotencyKey);

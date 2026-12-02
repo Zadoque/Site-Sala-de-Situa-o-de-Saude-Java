@@ -238,6 +238,45 @@ class IdentityAuthorizationServiceTest {
   }
 
   @Test
+  void allowsAgentToRevokeAnimalGrantWithinSharedActiveClinic() {
+    UUID clinic = UUID.fromString("c998de5b-102d-4297-b532-94f07e827c1b");
+    String route = "grant:revoke:" + TARGET + ":map.animal.view:" + clinic;
+    claim(route);
+    when(repository.mayRevokeGrant(ACTOR)).thenReturn(false);
+    when(repository.isActiveAgent(ACTOR)).thenReturn(true);
+    when(repository.isActiveClinicMember(ACTOR, clinic)).thenReturn(true);
+    when(repository.isActiveClinicMember(TARGET, clinic)).thenReturn(true);
+    when(repository.lockTarget(TARGET)).thenReturn(true);
+    when(repository.revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic)).thenReturn(1);
+    when(repository.summary(TARGET)).thenReturn(summary());
+
+    assertEquals(
+        summary(), service.revokeGrant(TARGET, "map.animal.view", "motivo", clinic, KEY));
+
+    verify(repository).revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic);
+    verify(repository).complete(ACTOR, route, UUID.fromString(KEY));
+  }
+
+  @Test
+  void rejectsAgentRevokingGrantOutsideSharedActiveClinicBeforeIdempotency() {
+    UUID clinic = UUID.fromString("c998de5b-102d-4297-b532-94f07e827c1b");
+    when(repository.mayRevokeGrant(ACTOR)).thenReturn(false);
+    when(repository.isActiveAgent(ACTOR)).thenReturn(true);
+    when(repository.isActiveClinicMember(ACTOR, clinic)).thenReturn(true);
+    when(repository.isActiveClinicMember(TARGET, clinic)).thenReturn(false);
+
+    assertThrows(
+        AccessDeniedException.class,
+        () -> service.revokeGrant(TARGET, "map.human.view", "motivo", clinic, KEY));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> service.revokeGrant(TARGET, "map.animal.view", "motivo", clinic, KEY));
+
+    verify(repository, never()).idempotency(anyLong(), anyString(), any());
+    verify(repository, never()).revokeGrant(anyLong(), anyLong(), anyString(), anyString(), any());
+  }
+
+  @Test
   void revokesGrantWithinItsClinicScope() {
     UUID clinic = UUID.fromString("c998de5b-102d-4297-b532-94f07e827c1b");
     String route = "grant:revoke:" + TARGET + ":MAP.ANIMAL.VIEW:" + clinic;

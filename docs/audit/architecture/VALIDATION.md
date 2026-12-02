@@ -104,3 +104,7 @@
 ### M4 — concorrência entre coleta e referência de mídia
 
 - `./mvnw -Dtest=CmsAssetRepositoryPostgresIT test` — BUILD SUCCESS, PostgreSQL 16, 1/1 (20,9s). O teste confirma via `pg_stat_activity` que a inserção concorrente aguarda o lock do órfão; após commit da coleta, a FK rejeita a referência e arquivo/linha não existem.
+
+### M4 — revogação de grant por agente no escopo da clínica
+
+- `./mvnw -Dtest=IdentityAuthorizationServiceTest,IdentityAuthorizationPostgresIT test` — BUILD SUCCESS, 31/31 (1m03s): 26 unitários e 5 testes PostgreSQL. Valida chamada direta de caso de uso do agente e persistência da revogação em clínica compartilhada, mantendo outras restrições de escopo.

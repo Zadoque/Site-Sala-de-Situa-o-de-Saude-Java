@@ -237,3 +237,19 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 - Encontrada e corrigida uma corrida concreta: a coleta podia excluir o arquivo após selecionar um órfão enquanto uma anexação concorrente inseria referência; a FK impedia a exclusão da linha, mas deixava a referência sem objeto. `findExpiredOrphans()` agora bloqueia cada asset com `FOR UPDATE OF a` até a remoção física e condicional no mesmo escopo transacional. `CmsAssetRepositoryPostgresIT` reproduziu a concorrência e passou 1/1.
 - `S-004` registrado em FINDINGS.csv; estes quatro arquivos saem da fila M4: projeção de 98 para revisão profunda + 133 agrupáveis. O trabalho é agrupado pela fronteira mídia/referência/coleta; o teste determinístico PostgreSQL valida o interleaving.
 - Projeção permanece 400m conservador / 280m otimizado para marcos restantes, sem reestimar ganho de produtividade a partir de um único grupo; restam ~310m, margem teórica ~30m. O próximo grupo M4 será escolhido por risco e dependência, mantendo gates e escopo.
+
+### Checkpoint CP-012 — IND-004 concluído durante M4 (2026-12-02)
+
+- Hora: 01:55 BRT; cerca de 5h02m restam até 06:57:09. Os 40m reservados inicialmente terminaram sem afetar o teto global; M4 segue em execução normal.
+- M4 encontrou uma lacuna normativa no fluxo de grants: `IdentityAuthorizationController` já admitia agente em `/grants/{permission}`, mas `revokeGrant()` no caso de uso só aceitava administradores. RFC P-08 permite ao agente ativo conceder/revogar `map.animal.view` para representante ativo em clínica compartilhada. Corrigido o caso de uso; agente não pode revogar grant humano nem atuar sem associação ativa de ambas as contas à clínica.
+- Validação: `IdentityAuthorizationServiceTest` 26/26 e `IdentityAuthorizationPostgresIT` 5/5; lote também incluiu `JwtAuthorizationRevocationPostgresIT` 1/1 no checkpoint anterior. Identity PostgreSQL confirma concessão e revogação direta pelo agente com escopo de clínica.
+- Quatro arquivos do grupo CMS e dois de identidade revisados neste início de M4; S-004 corrigido e IND-004 fechado. Fila projetada: 97 para revisão profunda + 132 agrupáveis.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Projeção | Gargalo | Estratégia e projeção otimizada |
+|---|---|---|---:|---|---|
+| M4 | 97 profundos + 132 agrupáveis por responsabilidade/dependência | primeiro grupo (4 arquivos) gerou uma corrida reproduzida; segundo grupo (service+repository) validou IND-004; não extrapolar 2 amostras | 240m | cobertura semântica de fluxos restantes | Graphify como índice; RTK/Git/rg para chamadas; revisão por risco e testes determinísticos: **120m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | falsos positivos e exceções | regras por package/type e execução incremental: **30m** |
+| M6 | 5 grupos de gates | Verify anterior 3m54; PIT final não medido | 100m | tempo de PIT e suíte integral | serializar builds, reutilizar caches/serviços: **110m** |
+| M7 | 1 reconciliação final, diff, commit e push | não medido | 20m | gates finais | ledger e publicação atômica: **20m** |
+
+- 400m conservador versus 280m otimizado; cerca de 302m disponíveis, margem otimizada projetada ~22m. A estimativa M4 segue hipótese, sem produtividade de auditoria homogênea observada. Nenhum gate foi removido.
