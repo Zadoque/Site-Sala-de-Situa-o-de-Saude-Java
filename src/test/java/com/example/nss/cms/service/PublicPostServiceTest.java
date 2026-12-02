@@ -22,13 +22,13 @@ class PublicPostServiceTest {
 
   @Test
   void largePageUsesNonOverflowingOffsetAndHasNoNextPage() {
-    when(repository.count(null)).thenReturn(0L);
-    when(repository.page(null, 20, 42_949_672_940L)).thenReturn(List.of());
+    when(repository.count(null, null, null)).thenReturn(0L);
+    when(repository.page(null, 20, 42_949_672_940L, null, null)).thenReturn(List.of());
 
     var response = service.page(null, Integer.MAX_VALUE, 20);
 
     assertEquals(Integer.MAX_VALUE, response.page());
     assertFalse(response.hasNext());
-    verify(repository).page(null, 20, 42_949_672_940L);
+    verify(repository).page(null, 20, 42_949_672_940L, null, null);
   }
 }
