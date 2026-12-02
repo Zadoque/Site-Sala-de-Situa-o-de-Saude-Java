@@ -66,6 +66,6 @@ class AnalyticsResponseCacheRedisIT {
     byte[] digest =
         MessageDigest.getInstance("SHA-256")
             .digest((revision + ":" + requestKey).getBytes(StandardCharsets.UTF_8));
-    return "nss:analytics:v2:" + HexFormat.of().formatHex(digest);
+    return "nss:analytics:v3:" + HexFormat.of().formatHex(digest);
   }
 }

@@ -51,7 +51,7 @@ class AnalyticsResponseCacheTest {
   }
 
   @Test
-  void usesNewNamespaceToInvalidateResponsesFromPreviousFilterSemantics() {
+  void usesVersionedNamespaceToInvalidateResponsesFromPreviousFilterSemantics() {
     when(redis.opsForValue()).thenReturn(values);
     when(values.get(anyString())).thenReturn(null);
 
@@ -60,7 +60,7 @@ class AnalyticsResponseCacheTest {
     verify(values)
         .get(
             org.mockito.ArgumentMatchers.argThat(
-                (String key) -> key.startsWith("nss:analytics:v2:")));
+                (String key) -> key.startsWith("nss:analytics:v3:")));
   }
 
   @Test
