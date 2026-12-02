@@ -19,6 +19,8 @@ import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.user.repository.AccessRequestRepository;
 import com.example.nss.user.repository.AccessRequestRepository.VerificationRecipient;
+import com.example.nss.user.repository.AccessRequestRepository.PendingVerification;
+import com.example.nss.user.repository.AccessRequestRepository.TrackingRow;
 import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import java.time.Instant;
 import java.util.Optional;
@@ -208,6 +210,38 @@ class AccessRequestServiceTest {
     assertThrows(
         AccessRequestTrackingNotFoundException.class,
         () -> service().tracking(" NSS-123456789012 ", "secret"));
+  }
+
+  @Test
+  void trackingReturnsOnlyTheMatchingRequestStatus() {
+    UUID requestId = UUID.randomUUID();
+    Instant submittedAt = Instant.parse("2026-11-20T10:00:00Z");
+    Instant verifiedAt = Instant.parse("2026-11-20T10:05:00Z");
+    when(repository.findTracking(anyString(), eq("NSS-123456789012")))
+        .thenReturn(
+            Optional.of(new TrackingRow(requestId, "PENDING", submittedAt, verifiedAt)));
+
+    var tracking = service().tracking(" NSS-123456789012 ", "secret");
+
+    assertEquals(requestId, tracking.id());
+    assertEquals("PENDING", tracking.status());
+    assertEquals(submittedAt, tracking.createdAt());
+    assertEquals(verifiedAt, tracking.emailVerifiedAt());
+  }
+
+  @Test
+  void resendOfNonPendingRequestDoesNotCreateVerificationWork() {
+    when(repository.lockPendingVerification("NSS-123456789012"))
+        .thenReturn(Optional.empty());
+
+    service().resendVerification(" NSS-123456789012 ");
+
+    org.mockito.Mockito.verify(rateLimiter).registerAccessRequestResend(" NSS-123456789012 ");
+    org.mockito.Mockito.verify(repository).lockPendingVerification("NSS-123456789012");
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .revokeActiveVerificationTokens(any());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .enqueueVerification(any(), any(), anyString(), anyString(), anyString());
   }
 
   @Test

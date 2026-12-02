@@ -77,6 +77,26 @@ class AnimalEpidemiologyServiceTest {
   }
 
   @Test
+  void clinicalMetadataFailsWhenNoPublicationIsAvailable() {
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.empty());
+
+    var error =
+        assertThrows(
+            MetadataCatalogUnavailableException.class,
+            () ->
+                new AnimalEpidemiologyService(
+                        mock(AnimalEpidemiologyRepository.class),
+                        new AnimalEpidemiologyMapper(),
+                        metadata,
+                        mock(AnimalHistoricalRepository.class))
+                    .metadata("VET_NOTIFICATION_CLINICAL"));
+
+    assertEquals(
+        "Catálogo de metadata animal clínica ausente ou não publicado", error.getMessage());
+  }
+
+  @Test
   void clinicalSummaryUsesPublishedMetadataAndMappedRows() {
     var repository = mock(AnimalEpidemiologyRepository.class);
     when(repository.clinicalSummary(null, 2))
