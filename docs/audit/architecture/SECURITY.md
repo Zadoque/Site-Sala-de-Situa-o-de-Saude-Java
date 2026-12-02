@@ -2,7 +2,7 @@
 
 ## Estado observado
 
-A configuração global e os filtros de servlet/Spring Security estão em `shared/config` e `shared/security/filter`. O filtro depende de contratos compartilhados de verificação de token e carregamento de principal; a implementação JWT e o provedor de identidade permanecem em `user`. `HumanAnalyticsAuthorization` e `AnimalAnalyticsAuthorization` ficam nas features que definem seus escopos. `AuthRateLimiter`, o contrato/implementação de geração de tokens e os helpers genéricos de endereço/email estão em `shared.security`; handlers locais convertem exceções próprias sem acoplar exceções de domínio a HTTP; a regra ArchUnit nova ainda detecta services com dependências HTTP/Servlet (G-010), cuja correção está pendente.
+A configuração global e os filtros de servlet/Spring Security estão em `shared/config` e `shared/security/filter`. O filtro depende de contratos compartilhados de verificação de token e carregamento de principal; a implementação JWT e o provedor de identidade permanecem em `user`. `HumanAnalyticsAuthorization` e `AnimalAnalyticsAuthorization` ficam nas features que definem seus escopos e agora são aplicadas na fronteira dos services analíticos. `AuthRateLimiter`, o contrato/implementação de geração de tokens e os helpers genéricos de endereço/email estão em `shared.security`; handlers locais convertem exceções próprias sem acoplar exceções de domínio a HTTP. G-010 foi implementado: a regra ArchUnit e 82 testes unitários direcionados passam; as integrações PostgreSQL que validam auditoria/publicação permanecem pendentes.
 
 ## Decisões de auditoria
 

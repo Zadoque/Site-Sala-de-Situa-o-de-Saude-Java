@@ -18,3 +18,18 @@
 - `AuditQueryServiceTest`, `CmsPostServiceTest`, `AnalyticsMapperTest`, `EpidemiologyControllerTest`, `AboutServiceTest`: **18 testes passaram, 0 falhas/erros/skips**.
 - `LayeredArchitectureTest`: 25 casos executados; **24 passaram e 1 falhou** pela regra recém-adicionada `services_must_not_depend_on_http_types`. A falha agrupou 83 dependências em 11 classes de service envolvendo `ResponseStatusException`/`HttpStatus`, `MultipartFile` e contexto servlet. Registrada como G-010; não é aprovação arquitetural e a correção segue pendente.
 - Não executados neste checkpoint: Maven Verify, PIT, cobertura pós-refatoração, integração completa G-004/G-009 e contratos de todos os novos exception handlers. A cobertura baseline continua 86/71/86 e não foi reavaliada neste lote.
+
+## Pós-checkpoint: G-010 e autorização analítica
+
+- G-010: 82 testes unitários direcionados passaram; `LayeredArchitectureTest` passou 25/25 após restringir a regra de shared às packages de feature. As dependências HTTP/Servlet foram removidas dos services tocados. Integrações PostgreSQL de auditoria/publicação ainda pendem.
+- Lote IND-001/002 atual: `./mvnw -B -DskipITs -Dtest=HumanAnalyticsAuthorizationTest,EpidemiologyControllerTest,EpidemiologyServiceTest,AnimalEpidemiologyServiceTest test` passou com **30 testes, 0 falhas/erros/skips**.
+- O lote moveu autorização contextual para anotações de método nos services antes de consulta/cache e aplicou filtros UF/região em todas as consultas geográficas. Os testes unitários validam política e contratos existentes, mas ainda não acionam a chamada via proxy Spring Method Security nem provam contenção com PostgreSQL real. Esses são os próximos testes direcionados; não foram executados testes amplos nesta revisão.
+- Não executados nesta revisão: Maven Verify, PIT, nova extração JaCoCo, testes de integração ou Graphify. Nenhum limite foi alterado.
+
+### Analytics/model consolidation and repository placement (2026-12-01)
+
+- `./mvnw -B -DskipITs -Dtest=EpidemiologyServiceTest,EpidemiologyControllerTest,HumanAnalyticsAuthorizationTest,EpidemiologyFilterRequestTest,AnalyticsMapperTest,AnalyticsResponseCacheTest,AnimalEpidemiologyServiceTest,CsvCellEncoderTest,LayeredArchitectureTest,IdentityAuthorizationControllerTest,IdentityAuthorizationServiceTest,GlobalExceptionHandlerTest test`: **95 passed**.
+- `./mvnw -B -Dit.test=EpidemiologyControllerIntegrationIT,EpidemiologyRepositoryPostgresIT test-compile failsafe:integration-test failsafe:verify`: **8 passed** (5 H2 method-security/service ITs, 3 PostgreSQL query/filter ITs).
+- Follow-up after moving `TerritoryCatalog` to `analytics/repository`: `TerritoryCatalogTest`, `EpidemiologyServiceTest`, `EpidemiologyRepositoryTest`, and `LayeredArchitectureTest` **53 passed**; repository annotation and package rule pass without a new abstraction.
+- Inventory verifier: **290 unique rows / 286 production files**, including 4 removed baseline files documented. `git diff --check` passed after normalizing INVENTORY.csv line endings.
+- Not run: full Maven Verify, PIT, JaCoCo gate, Redis-backed IT suite, or final Graphify; these remain later gates.

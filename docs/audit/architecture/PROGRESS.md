@@ -1,58 +1,69 @@
 # Progresso da auditoria arquitetural NSS
 
-- Repositório/branch: `Site-Sala-de-Situa-o-de-Saude-Java`, `feat/national-coverage-validation`.
-- Referência baseline: `7929bc987053edf82176956c5bd08dd6b5a1c5e9`; não inclui esta refatoração.
-- Escopo: auditar/refatorar arquitetura e vulnerabilidades confirmadas dos 265 arquivos Java do snapshot; sem refatorar funcionalidades alheias aos achados.
-- Estimativa atual: **12–16 horas focadas restantes**. A estimativa subiu após ArchUnit encontrar 83 dependências de transporte HTTP/Servlet em services, que exigem mudanças e contratos por causa raiz, além da revisão semântica dos 265 arquivos (1/265 formalmente registrada) e da recuperação separada da cobertura.
+- Repositório: `Site-Sala-de-Situa-o-de-Saude-Java`; branch exclusiva `feat/national-coverage-validation`.
+- Checkpoint de referência: `222082bdcc885f0c2bc21f69c1fba7630061a93e`; baseline pré-refatoração: `7929bc987053edf82176956c5bd08dd6b5a1c5e9`.
+- Commit `a522f51` (`refactor(architecture): remove transport types from services`) foi publicado em `origin/feat/national-coverage-validation`. Alterações posteriores seguem locais até o checkpoint por causa raiz; sem force push, merge, rebase ou reset.
+- Escopo: auditoria/refatoração arquitetural e vulnerabilidades confirmadas no backend; preservar REST, MVC, regras funcionais, PostgreSQL, Redis e os limites de qualidade.
+- Estimativa restante: **18–28 horas focadas**, incluindo margem. JaCoCo/PIT são lote final separado.
 
-## Contagem objetiva e eficiência
+## Estado atual e próximo passo
 
-- Inventário estrutural: **265/265 baseline** registrados; `INVENTORY.csv` acompanha também os arquivos criados durante a refatoração, sem os confundir com baseline. Estado atual: **284 arquivos Java de produção**, 265 baseline e 19 adicionados no curso do trabalho.
-- Classificação de esforço: **67 alto, 76 médio, 122 baixo** no baseline. Proxy determinístico baseado em tokens de fluxo (`if/for/while/case/catch/?`), não métrica ciclomática validada.
-- Revisão semântica baseline formal: **1/265** (AuditEventRow, anteriormente AuditEventProjection); os demais estão pendentes. Contratos e requests adicionados são contabilizados em separado no inventário.
-- Achados em `FINDINGS.csv`: 12 no total (11 anteriores + G-010). G-005 classificado como integração legítima via contrato público. G-007 confirmado e corrigido por contrato público. G-001–G-009/S-001/S-002 têm implementação registrada, mas ainda há validações focadas pendentes. G-010 descoberto e ainda sem correção.
-- JaCoCo baseline antes da refatoração: **86% linhas, 71% branches, 86% métodos**, abaixo dos gates fixos de 90/75/88. É déficit preexistente, não regressão demonstrada. Recuperação de cobertura segue lote separado após arquitetura e testes de regressão.
+A varredura Graphify/estrutural cobre os 265 arquivos do baseline e não será repetida. O inventário contém 288 registros: 265 caminhos baseline (inclui dois tipos removidos nesta tarefa) + 23 adições; 286 fontes Java existem atualmente. A reconciliação automatizada passou. Risco baseline: 67 alto, 76 médio, 122 baixo. Há revisão semântica focada com evidência em 16/265 itens baseline e nos 23 adicionados; isso não equivale à auditoria completa por feature. Evidências adicionais de G-001–G-010 serão reconciliadas antes de qualquer releitura. Classes simples serão verificadas em grupos determinísticos; sem ensaios individuais artificiais.
 
-## Etapas, estado e percentuais baseados em evidência
+`FINDINGS.csv` contém 20 IDs: G-001–G-017 e S-001–S-003. G-005 é integração válida; G-007 foi corrigido por contrato público. S-001/S-002 foram corrigidos e validados em testes unitários e integrações Redis/PostgreSQL. G-001–G-009 têm correções/classificações anteriores; G-004/G-009 ainda requerem integrações dirigidas. G-010 removeu dependências HTTP/Servlet dos services e passou 82 testes unitários e 25 ArchUnit; IT PostgreSQL de auditoria/publicação pendentes.
 
-| Etapa | Percentual | Evidência/estado |
-|---|---:|---|
-| Inventário estrutural baseline | 100% | 265 linhas baseline em INVENTORY.csv; 284 arquivos atuais contabilizados. |
-| Classificação de risco baseline | 100% | 265/265 categorizados nos três níveis; proxy identificado como tal. |
-| Revisão semântica baseline | 0,4% | 1/265 com decisão e evidência registrada; revisão proporcional por risco ainda não iniciou em lote. |
-| S-001/S-002 JWT e sessão | 100% implementação | Correções e testes focados unitários/Redis/PostgreSQL anteriores passaram; repetição ampla pós-refatoração fica na regressão final. |
-| G-001–G-009: implementação/classificação | 90% | G-001–G-009 implementados ou classificados; G-004/G-009 precisam IT após mudanças; G-005 classificado; G-007 correção unitária validada. |
-| G-001–G-009: validação integrada | 65% | Testes unitários prévios e 18/18 testes de comportamento neste lote; faltam IT direcionados indicados no ledger. |
-| Matriz ArchUnit | 85% de cobertura de regra; aceite pendente | 25 casos executados: 24 aprovados; regra services HTTP detecta 83 arestas em 11 classes. Fronteira está fiscalizada, mas código viola a regra; não declarar conformidade. |
-| Regressão arquitetural/segurança | 50% | Unitário completo anterior 266/266 e integrações direcionadas 43/43; nesta execução, os 18 testes funcionais direcionados passam e 1 regra ArchUnit falha por G-010. |
-| Recuperação do gate JaCoCo | 0% | Lote separado ainda não iniciado; limites preservados. |
-| Mutation testing | 0% | Não executado; deixar para após alterações arquiteturais e regressão. |
-| Graphify pós-refatoração/comparação | 0% | Atualização final após concluir correções; não repetir grafo baseline. |
+G-012/IND-003 foi implementado localmente e validado: `AuthController` delega a `AuthApplicationService` (HTTP binding/cookies/status permanecem no controller), dois command records redundantes foram removidos. 26 testes unitários e 17 `AuthControllerContractIT` passaram; perfil H2, integração PostgreSQL/Redis ainda pendente. Uma nova classe de produção foi necessária porque nenhum service existente possuía a orquestração completa dos casos de uso de autenticação; o tipo aninhado `AuthenticatedSession` mantém refresh token fora da camada HTTP sem criar DTO/abstração adicional.
 
-Percentuais são por etapa, não uma média de conclusão global. Implementado, testado unitariamente e validado por integração permanecem estados distintos.
+S-003/IND-001 e parte de G-011/IND-002 seguem **em implementação local, não publicadas**: autorização contextual humana/animal movida aos services antes de consulta/cache e filtros territoriais estendidos a todos os níveis. Quatro suítes direcionadas passaram (30/30); proxy Spring Method Security e contenção real da consulta PostgreSQL ainda não foram testados. G-011 permanece parcial; IND-004 (concessões) e IND-009 (auditoria contextual) pendentes.
 
-## Débito de cobertura
+IND-003, IND-005–008 e a negação geral das rotas ainda precisam de tratamento/classificação conforme `FINDINGS.csv`. IND-010 está consolidado com a lacuna ArchUnit/documentação de projections. IND-011 é melhoria opcional e não bloqueia. Não há bypass HTTP público ou rota sem proteção comprovados até aqui.
 
-- **Preexistente:** baseline JaCoCo 86/71/86, com gates obrigatórios 90/75/88.
-- **Regressão da refatoração:** ainda não mensurada por um relatório pós-refatoração comparável; não atribuir o déficit baseline ao diff.
-- **Testes de regressão arquitetural/segurança:** cobrem mudanças de dependência, tokens/sessões, autenticação, erros e interfaces entre features; pendem IT listados em FINDINGS.csv.
-- **Recuperação de cobertura:** após concluir arquitetura/regressão, usar XML JaCoCo para priorizar classes/métodos/branches relevantes. Proibidos testes artificiais ou redução de limites.
+## Decisões normativas
 
-## Eficiência, retrabalho e automação
+- Preservar monólito modular por feature, REST/MVC e contratos existentes.
+- Shared contém mecanismos transversais; cada feature é dona das suas políticas. RBAC, ReBAC e ABAC são distintos e aplicados conforme o caso.
+- Autorização contextual ocorre na fronteira do caso de uso, antes de consulta/cache; chamadas internas falham fechadas.
+- Não inventar hierarquias/permissões. Conciliar concessões, papéis e vínculos com RFC v1.7.
+- Não abstrair SQL interschema sem alternativa transacional correta demonstrada. Não refatorar `@ModelAttribute` sem ganho observado.
+- Déficit JaCoCo preexistente: 86% linhas, 71% branches, 86% métodos vs gates imutáveis 90/75/88. Regressão pós-refatoração ainda não medida.
 
-- Custos dominantes: revisão semântica proporcional de 265 arquivos, resolução dos 83 usos HTTP/Servlet de services, validação com PostgreSQL/Redis e recuperação JaCoCo.
-- Retrabalho registrado: chamadas Maven antes de preparar secret/Redis; regra ArchUnit inicialmente desatualizada e novos mocks ausentes. Ambiente agora usa segredo descartável via Python e Redis em `localhost:16380`. Nenhuma análise estrutural ampla será repetida.
-- Não foi identificada expansão funcional deliberada. Mudanças de sessão atendem S-001/S-002; movimentos/contratos atendem G-001–G-009; G-010 é violação direta da matriz normativa, agora exposta pela regra.
-- Automatizar com ArchUnit/AST: fronteiras de pacote, imports entre features, camadas, nomes/localização, DTOs e handlers; script: reconciliação de INVENTORY/FINDINGS e contagem JaCoCo XML; bytecode: referência executada/compilada quando AST não cobre reflexão. Raciocínio humano continua necessário para permissões, semântica de DTO, contratos HTTP, e justificativa de dependências.
-- Maior consumo de tokens: logs Maven integrais e repetição de contexto/código; usar logs em arquivo com `rg` dirigido, leitura em lotes e suites de testes agrupadas. Não rodar Verify/PIT entre correções pequenas.
+## Plano, dependências e gates
 
-## Próximas ações
+| Etapa | Estado/trabalho restante | Volume indicativo | Dependência | Estimativa | Encerramento |
+|---|---|---:|---|---:|---|
+| 1. Auditoria e consolidação | Reconciliar evidência de G-001–G-010, classificar achados independentes e manter ledger/inventário sem duplicatas; sem nova varredura. | 4–5 artefatos | Nenhuma | 1–2h | Estados implementado/validado/pendente e evidência alinhados. |
+| 2. Refatoração arquitetural | Concluir validação de G-010; extrair orquestração de autenticação; alinhar exceções e regra de projections. | 5–10 arquivos de código/teste a revisar ou mudar; 13 services de G-010 não serão refeitos | Etapa 1 | 2.5–4h | Controller focado em HTTP; fronteiras e convenções documentadas/testadas. |
+| 3. Modularização e segurança | Completar S-003/G-011, regras de concessão, auditoria contextual, papéis, SQL interschema e cobertura de autorização de todas as rotas. | ~10–16 arquivos de código/teste, contando lote atual | Etapa 1; RFC v1.7 e fixtures existentes | 4–6h | Escopo efetivo contido; negação por padrão; RBAC/ReBAC/ABAC e casos de múltiplos papéis validados. |
+| 4. ArchUnit e regressão | Fechar matriz completa, discovery de features, ciclos, dependências de camadas e projections; testes de regressão/IT direcionados. | 1 classe ArchUnit principal + ~4–8 classes teste/docs | Etapas 2–3 | 3–5h | Matriz RULES/ArchUnit coerente; todas as regras e regressões aplicáveis passam. |
+| 5. JaCoCo, PIT e Graphify final | Consultar XML para priorizar classes/branches; recuperar gates; executar PIT uma vez; gerar e comparar grafo backend final. | Testes afetados só quantificáveis após XML | Etapas 2–4 | 5–9h | Gates 90/75/88, PIT e comparação registrados sem reduzir critérios. |
 
-1. Concluir G-010 por causa raiz preservando status/contratos HTTP; preparar fixtures de upload/auditoria antes dos testes.
-2. Validar G-004/G-009 com IT, classificar todos os serviços/contratos impactados e atualizar os ledgers.
-3. Completar e passar a matriz ArchUnit e os testes de regressão arquitetural/segurança.
-4. Revisar semanticamente por feature/risco; registrar todos os 265 baseline sem tratar esforços como equivalentes.
-5. Em lote posterior, recuperar JaCoCo usando relatório XML e manter todos os gates; executar PIT dirigido e Verify uma vez ao final.
-6. Atualizar Graphify backend ao fim e comparar com baseline.
+Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não inclui melhorias opcionais como IND-011.
 
-Alterações não commitadas até o checkpoint autorizado; não houve merge, rebase, push prévio ou alteração de outros repositórios.
+## Evidência de validação
+
+- Baseline: 263 testes unitários; integração válida 114 (1 skip); JaCoCo bloqueou os gates em 86/71/86.
+- Pós-refatoração anterior: 43 IT focadas Redis/PostgreSQL; S-001/S-002 aprovados.
+- G-010: 82 unitários direcionados e ArchUnit 25/25; commit `a522f51` publicado, integração PostgreSQL ainda pendente.
+- G-012: 26 testes unitários + 17 testes de contrato; `tools/verify_audit_inventory.py` confirma 288 registros únicos, 286 fontes presentes e dois removidos documentados.
+- Lote IND-001/002: 30 testes direcionados passaram. Ainda não executados: IT de escopo SQL, proxy Method Security, Maven Verify, PIT, JaCoCo pós-refatoração e Graphify final.
+- Não executar Verify/PIT repetidamente durante correções pequenas. Usar logs locais compactos e validação agrupada por causa raiz.
+
+## Arquivos de memória
+
+- `FINDINGS.csv`: ledger único de achados e estados.
+- `INVENTORY.csv`: cobertura por arquivo do baseline e adições da tarefa.
+- `RULES.md`: matriz normativa.
+- `SECURITY.md`: decisões de autorização e sessão.
+- `VALIDATION.md`: testes e gates efetivamente executados.
+- `GRAPH_COMPARISON.md`: comparação inicial/final; final ainda pendente.
+
+### Checkpoint — consolidação analytics e convenção de exceções (2026-12-01)
+
+- **Trabalho desta retomada:** revisão semântica conjunta de `AnalyticsResult`/`AnalyticsResponse` e `EpidemiologyFilter`/`EpidemiologyFilterRequest`; CSV e fronteira HTTP de Epidemiology; handlers de exceção em todas as features; localização de `TerritoryCatalog`.
+- **Decisão e alterações:** removidos `AnalyticsResult` e `EpidemiologyFilter`, que apenas duplicavam os DTOs e copiavam/validavam seus mesmos campos. `AnalyticsResponse` permanece como contrato de saída; seus tipos aninhados representam partes desse contrato. Filtros agora vivem em `EpidemiologyFilterRequest`; Jakarta Validation roda antes da autorização contextual e preserva opcionais nulos e mensagens existentes. O mapper não copia mais AnalyticsResult. Fixture de JSON legado e testes de cache confirmam os mesmos nomes/valores JSON; key Redis não foi alterada.
+- **MVC/CSV:** controller humano só faz binding, delegação e resposta HTTP. Request separado de exportação é justificado pelo conjunto de parâmetros próprio do endpoint. Encoder CSV compartilhado entre humano/veterinário escapa delimitadores, aspas e linhas, além de neutralizar início de fórmula. Nenhuma regra epidemiológica foi alterada.
+- **Localização:** handlers e ErrorResponseFactory ficaram diretamente em `feature/exception` ou `shared/exception`; exceções próprias não dependem de HTTP/Servlet. `TerritoryCatalog` mudou para `analytics/repository` com `@Repository`, mantendo TSV em memória e `Entry` aninhado por ser apenas valor retornado pelo catálogo, sem uso autônomo. Nenhum catálogo equivalente adicional foi identificado no inventário existente. O teste focado posterior (53 testes incluindo catálogo, serviços, repository e ArchUnit) passou.
+- **Validação:** compilação de testes passou; 95 testes unitários direcionados passaram; 8 ITs passaram (5 H2 de serviço/proxy e 3 PostgreSQL de escopo/filtros). ArchUnit incluiu a nova convenção de advice/exceções e proibição controller→entity/mapper para EpidemiologyController. `verify_audit_inventory.py` confirma 290 linhas únicas, 286 fontes atuais, 265 itens baseline e 4 fontes removidas documentadas; `git diff --check` limpo.
+- **Auditoria deste lote:** responsabilidades e consumidores dos três pares de modelos, controller, serviços, mappers, repositório SQL, cache, contratos HTTP e fixtures revisados; 8 testes de integração e 95 unitários executados. O inventário está reconciliado sem reclassificar como revisadas classes sem evidência.
+- **Tempo observado:** aproximadamente 0,1 hora de trabalho ativo nesta retomada até este registro; tempo acumulado da tarefa não é recalculado porque o log anterior não registra início/fim por operação.
+- **Estado:** correções implementadas e validadas nos escopos acima; prontas para checkpoint após revisão final do diff. Restam G-011 em audit/grants, G-013–G-017, auditoria semântica proporcional das demais features e gates finais JaCoCo/PIT/Graphify.
