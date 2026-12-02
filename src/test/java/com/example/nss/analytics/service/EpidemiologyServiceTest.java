@@ -136,6 +136,23 @@ class EpidemiologyServiceTest {
   }
 
   @Test
+  void nationalMunicipalityListKeepsRegionFilterAfterCatalogLoad() {
+    when(catalog.forGeography(null, null, "MUNICIPALITY"))
+        .thenReturn(List.of(
+            new TerritoryCatalog.Entry("3301009", "Rio", "MUNICIPALITY", "33", null, "AVAILABLE"),
+            new TerritoryCatalog.Entry("5300108", "Brasilia", "MUNICIPALITY", "53", null, "AVAILABLE")));
+    when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(new EpidemiologyTotals(0L, 0L));
+    when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
+
+    AnalyticsResponse response = service.query(Geography.MUNICIPALITY,
+        new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, null, "SE"));
+
+    assertEquals(List.of("3301009"), response.items().stream().map(TerritoryItemResponse::code).toList());
+    verify(catalog, times(1)).forGeography(null, null, "MUNICIPALITY");
+  }
+
+  @Test
   void unavailableCreatesAnExplicitUnavailableResponse() {
     AnalyticsResponse response =
         service.unavailable(

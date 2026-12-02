@@ -49,7 +49,7 @@ public final class AnalyticsResponseCache {
 
   private String key(String requestKey) {
     byte[] digest = sha256((revision + ":" + requestKey).getBytes(StandardCharsets.UTF_8));
-    return "nss:analytics:v1:" + HexFormat.of().formatHex(digest);
+    return "nss:analytics:v2:" + HexFormat.of().formatHex(digest);
   }
 
   private static byte[] sha256(byte[] value) {

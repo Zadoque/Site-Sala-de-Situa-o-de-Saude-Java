@@ -115,12 +115,35 @@ class EpidemiologyRepositoryPostgresIT {
 
   @Test
   void appliesUfAndRegionScopeToMunicipalityQueries() {
+    addTerritory("3550308", "DENG", 6, "20261105T000000Z");
+    addTerritory("3106200", "DENG", 5, "20261106T000000Z");
     var ufFilter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, "35", null);
     var regionFilter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, null, "S");
+    var seFilter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, null, "SE");
+    var districtFilter = new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null,
+        "DIST_3550308", "35", null);
 
-    assertEquals(0L, repository.totals(ufFilter, Geography.MUNICIPALITY, List.of("3301009")).total());
+    assertEquals(6L, repository.totals(ufFilter, Geography.MUNICIPALITY, List.of("3550308")).total());
     assertEquals(
         0L,
         repository.totals(regionFilter, Geography.MUNICIPALITY, List.of("3301009")).total());
+    assertEquals(6L, repository.notificationUnitTotals(ufFilter).total());
+    assertEquals(15L, repository.notificationUnitTotals(seFilter).total());
+    org.junit.jupiter.api.Assertions.assertNotNull(repository.publicationMetadata(ufFilter));
+    assertEquals(null, repository.publicationMetadata(regionFilter));
+    assertEquals(6L, repository.totals(districtFilter, Geography.DISTRICT, List.of("DIST_3550308")).total());
+    assertEquals(List.of("DIST_3550308"), repository.aggregate(
+        districtFilter, Geography.DISTRICT, List.of("DIST_3550308")).stream()
+            .map(TerritoryAggregate::code).toList());
+  }
+
+  private void addTerritory(String municipality, String disease, int count, String batch) {
+    jdbc.update(
+        "INSERT INTO analytics.fato_casos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        disease, 2024, 3, municipality, "DIST_" + municipality, null,
+        "NOTIFICATION_DISTRICT_ONLY", count, "F", "20_39", batch);
+    jdbc.update(
+        "INSERT INTO analytics.pipeline_current_publication VALUES (?, ?, ?, ?, now(), now())",
+        disease, 2024, municipality, batch);
   }
 }

@@ -106,7 +106,8 @@ public class EpidemiologyService {
     }
     if (geography == Geography.MUNICIPALITY
         && filter.municipalityCode() == null
-        && filter.ufCode() == null) {
+        && filter.ufCode() == null
+        && filter.regionCode() == null) {
       items = new ArrayList<>();
       for (TerritoryCatalog.Entry entry : catalog.forGeography(null, null, geography.name()))
         items.add(

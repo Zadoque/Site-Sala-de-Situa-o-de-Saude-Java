@@ -52,7 +52,8 @@ public class EpidemiologyRepository {
       sql.append(" AND f.cd_mun = :" + MUNICIPALITY_PARAMETER);
       p.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
     }
-    if (geography == Geography.NEIGHBORHOOD && f.districtCode() != null) {
+    if ((geography == Geography.DISTRICT || geography == Geography.NEIGHBORHOOD)
+        && f.districtCode() != null) {
       sql.append(" AND f.notification_district_id = :districtCode");
       p.addValue("districtCode", f.districtCode());
     }
@@ -81,7 +82,8 @@ public class EpidemiologyRepository {
       p.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
     }
     appendAreaFilter(f, sql, p);
-    if (geography == Geography.NEIGHBORHOOD && f.districtCode() != null) {
+    if ((geography == Geography.DISTRICT || geography == Geography.NEIGHBORHOOD)
+        && f.districtCode() != null) {
       sql.append(" AND f.notification_district_id = :districtCode");
       p.addValue("districtCode", f.districtCode());
     }
@@ -105,6 +107,7 @@ public class EpidemiologyRepository {
       sql.append(" AND f.cd_mun = :municipalityCode");
       p.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
     }
+    appendAreaFilter(f, sql, p);
     sql.append(currentPublicationClause(f));
     return jdbc.queryForObject(
         sql.toString(),
@@ -196,6 +199,14 @@ public class EpidemiologyRepository {
     if (f.municipalityCode() != null) {
       sql.append(" AND cd_mun = :municipalityCode");
       parameters.addValue("municipalityCode", f.municipalityCode());
+    }
+    if (f.ufCode() != null) {
+      sql.append(" AND SUBSTRING(cd_mun,1,2) = :ufCode");
+      parameters.addValue("ufCode", f.ufCode());
+    }
+    if (f.regionCode() != null) {
+      sql.append(" AND SUBSTRING(cd_mun,1,2) IN (:regionUfs)");
+      parameters.addValue("regionUfs", regionUfs(f.regionCode()));
     }
     sql.append(" ORDER BY added_at LIMIT 1");
     return jdbc

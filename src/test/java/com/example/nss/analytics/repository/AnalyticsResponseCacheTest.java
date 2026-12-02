@@ -51,6 +51,17 @@ class AnalyticsResponseCacheTest {
   }
 
   @Test
+  void usesNewNamespaceToInvalidateResponsesFromPreviousFilterSemantics() {
+    when(redis.opsForValue()).thenReturn(values);
+    when(values.get(anyString())).thenReturn(null);
+
+    assertNull(cache.get("territorial-filter"));
+
+    verify(values)
+        .get(org.mockito.ArgumentMatchers.argThat((String key) -> key.startsWith("nss:analytics:v2:")));
+  }
+
+  @Test
   void failsOpenWhenRedisIsUnavailable() {
     when(redis.opsForValue()).thenReturn(values);
     doThrow(new IllegalStateException("redis down"))
