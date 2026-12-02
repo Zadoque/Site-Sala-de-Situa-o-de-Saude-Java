@@ -142,3 +142,8 @@
 - Revisão semântica estática agrupou `AboutService`/`LegalService` com controllers e os testes existentes. Não foram executados testes nesta unidade: `AboutServiceTest`, `LegalServiceTest` e `InstitutionalAboutPostgresIT` 4/4 já tinham resultado aprovado registrado anteriormente.
 - A cobertura anterior inclui invocações diretas dos services com `ROLE_USER`, verificando AccessDenied antes de inserir revisões; os fluxos de publicação autorizada, controle de versão e epoch também foram cobertos.
 - Sem mudança de código e sem alteração de critérios ou reabertura de achados encerrados.
+
+## Checkpoint CP-023 (2026-12-02 03:35 BRT)
+
+- `MunicipalUploadService` e dependências relacionadas revisados estaticamente; nenhum teste foi executado neste checkpoint. Evidência existente reaproveitada: `MunicipalUploadServiceTest`, `MunicipalUploadPostgresIT` 5/5 e ArchUnit aprovados em execução anterior. A cobertura existente inclui escopo antes de replay, quota, deduplicação, quarentena, limpeza de arquivo após erro de persistência e contenção de leitura.
+- Limitação residual: não foi injetada falha exclusiva do commit JDBC depois da movimentação atômica do arquivo. Nenhum gate foi classificado como aprovado por essa leitura estática.
