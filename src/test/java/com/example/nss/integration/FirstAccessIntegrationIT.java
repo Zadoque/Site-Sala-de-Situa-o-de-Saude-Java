@@ -64,7 +64,7 @@ class FirstAccessIntegrationIT {
     User user = persistUser("password-reset-http@nss.test", true);
     user.setPassword("old-password");
     user = users.saveAndFlush(user);
-    String refreshToken = refreshSessions.issue(user);
+    String refreshToken = refreshSessions.issue(user, true);
     createToken(user, "password-reset-http-token", "PASSWORD_RESET");
 
     mockMvc
