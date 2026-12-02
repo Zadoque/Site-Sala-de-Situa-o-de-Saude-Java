@@ -413,6 +413,26 @@ class BulletinPublicationPostgresIT {
         .perform(
             post("/api/v1/bulletins/" + issue + "/decision")
                 .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"decision\":\"APPROVE\"}"))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            post("/api/v1/bulletins/" + issue + "/unpublish")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"missing version\"}"))
+        .andExpect(status().isBadRequest());
+    assertEquals(
+        0,
+        jdbc.queryForObject("SELECT count(*) FROM operational.idempotency_records", Integer.class));
+
+    mockMvc
+        .perform(
+            post("/api/v1/bulletins/" + issue + "/decision")
+                .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
                 .header("Idempotency-Key", decisionKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(decisionBody))

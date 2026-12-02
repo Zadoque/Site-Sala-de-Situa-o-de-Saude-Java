@@ -1,5 +1,6 @@
 package com.example.nss.bulletin.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
-public record BulletinUnpublishRequest(long version, @NotBlank String reason) {}
+public record BulletinUnpublishRequest(@NotNull Long version, @NotBlank String reason) {}
