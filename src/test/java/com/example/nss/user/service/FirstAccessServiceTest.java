@@ -7,7 +7,8 @@ import static org.mockito.Mockito.when;
 
 import com.example.nss.shared.service.EmailTemplateCatalog;
 import com.example.nss.shared.service.MailService;
-import com.example.nss.user.entity.FirstAccessCommand;
+import com.example.nss.user.dto.request.FirstAccessRequest;
+import com.example.nss.user.dto.request.PasswordResetCompleteRequest;
 import com.example.nss.user.entity.FirstAccessToken;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;
@@ -79,7 +80,7 @@ class FirstAccessServiceTest {
     when(encoder.encode("Password123!")).thenReturn("encoded-password");
 
     service.complete(
-        new FirstAccessCommand("USER@NSS.TEST", "  Nome  ", "Password123!", "first-access-token"));
+        new FirstAccessRequest("USER@NSS.TEST", "  Nome  ", "Password123!", "first-access-token"));
 
     assertEquals("Nome", user.getNome());
     assertEquals("encoded-password", user.getPassword());
@@ -128,7 +129,7 @@ class FirstAccessServiceTest {
         IllegalArgumentException.class,
         () ->
             service.complete(
-                new FirstAccessCommand(
+                new FirstAccessRequest(
                     "other@nss.test", "Nome", "Password123!", "first-access-token")));
   }
 
@@ -158,7 +159,7 @@ class FirstAccessServiceTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            service.complete(new FirstAccessCommand("user@nss.test", "Nome", "Password123!", raw)));
+            service.complete(new FirstAccessRequest("user@nss.test", "Nome", "Password123!", raw)));
   }
 
   @Test
@@ -305,8 +306,8 @@ class FirstAccessServiceTest {
     when(encoder.encode("NewPassword123!")).thenReturn("encoded-reset");
 
     service.completePasswordReset(
-        new com.example.nss.user.entity.PasswordResetCommand(
-            "RESET@NSS.TEST", "NewPassword123!", "reset-token"));
+        new PasswordResetCompleteRequest(
+            "RESET@NSS.TEST", "reset-token", "NewPassword123!"));
 
     assertEquals("encoded-reset", user.getPassword());
     org.junit.jupiter.api.Assertions.assertNotNull(user.getPasswordCreatedAt());
@@ -339,8 +340,8 @@ class FirstAccessServiceTest {
         IllegalArgumentException.class,
         () ->
             service.completePasswordReset(
-                new com.example.nss.user.entity.PasswordResetCommand(
-                    "reset@nss.test", "NewPassword123!", "expired-reset")));
+                new PasswordResetCompleteRequest(
+                    "reset@nss.test", "expired-reset", "NewPassword123!")));
   }
 
   @Test

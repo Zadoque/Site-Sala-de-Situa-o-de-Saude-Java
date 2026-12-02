@@ -4,10 +4,10 @@ import com.example.nss.shared.service.EmailTemplateCatalog;
 import com.example.nss.shared.service.MailService;
 import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
 import com.example.nss.shared.security.token.TokenGenerator;
-import com.example.nss.user.entity.FirstAccessCommand;
 import com.example.nss.user.entity.FirstAccessToken;
 import com.example.nss.user.entity.InvitationView;
-import com.example.nss.user.entity.PasswordResetCommand;
+import com.example.nss.user.dto.request.FirstAccessRequest;
+import com.example.nss.user.dto.request.PasswordResetCompleteRequest;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;
 import com.example.nss.user.repository.UserRepository;
@@ -146,7 +146,7 @@ public class FirstAccessService {
   }
 
   @Transactional
-  public void completePasswordReset(PasswordResetCommand request) {
+  public void completePasswordReset(PasswordResetCompleteRequest request) {
     FirstAccessToken invite =
         tokens
             .findByTokenHashForUpdate(hash(request.token()))
@@ -183,7 +183,7 @@ public class FirstAccessService {
   }
 
   @Transactional
-  public void complete(FirstAccessCommand request) {
+  public void complete(FirstAccessRequest request) {
     FirstAccessToken invite =
         tokens
             .findByTokenHashForUpdate(hash(request.token()))

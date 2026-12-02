@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.nss.shared.service.MailService;
 import com.example.nss.user.entity.AccountType;
-import com.example.nss.user.entity.FirstAccessCommand;
+import com.example.nss.user.dto.request.FirstAccessRequest;
 import com.example.nss.user.entity.FirstAccessToken;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;
@@ -114,7 +114,7 @@ class FirstAccessConcurrencyPostgresIT {
           ready.countDown();
           start.await();
           firstAccess.complete(
-              new FirstAccessCommand(
+              new FirstAccessRequest(
                   "concurrent-first-access@nss.test", name, "Password123!", rawToken));
           return null;
         });
