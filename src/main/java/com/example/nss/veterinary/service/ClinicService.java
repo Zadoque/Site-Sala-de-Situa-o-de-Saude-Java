@@ -61,11 +61,7 @@ public class ClinicService {
             "ROLE_REPRESENTANTE_CLINICA");
     Long actor = repository.userId(authentication.getName());
     boolean broad =
-        hasRole(
-            authentication,
-            "ROLE_ADMIN",
-            "ROLE_CHEFE_GERAL",
-            "ROLE_AGENTE_EPIDEMIOLOGICO");
+        hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     long total = repository.count(actor, broad);
     List<ClinicView> items = repository.page(actor, broad, size, page * size);
     return new ClinicPage(items, page, size, total);
@@ -81,11 +77,7 @@ public class ClinicService {
             "ROLE_REPRESENTANTE_CLINICA");
     long actor = repository.userId(authentication.getName());
     boolean broad =
-        hasRole(
-            authentication,
-            "ROLE_ADMIN",
-            "ROLE_CHEFE_GERAL",
-            "ROLE_AGENTE_EPIDEMIOLOGICO");
+        hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     if (!broad && !repository.isActiveMember(id, actor))
       throw new org.springframework.security.access.AccessDeniedException(
           "Clínica fora do escopo do usuário");
