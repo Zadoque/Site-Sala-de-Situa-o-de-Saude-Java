@@ -136,3 +136,9 @@
 - `CmsPublicationPostgresIT` **2/2** passou em PostgreSQL após fornecer `JWT_SECRET` Base64 de teste e `NSS_OUTBOX_PAYLOAD_SECRET`; verificou conteúdo público/despublicação e evento de auditoria. A primeira tentativa falhou na carga do contexto apenas porque faltou a variável de outbox; não foi contada.
 - `CmsPostController` conserva as autorizações `@PreAuthorize`; signatures internas deixam de receber `principal` e `chief`. Mapeamento e rotas não mudaram. Graphify e `rg` confirmaram controller + testes como callers e não há outros callers de produção.
 - Não reexecutados testes de S-003, AccessRequest, Bulletin nem outros gates anteriormente concluídos. G-011 continua parcial por itens residuais registrados no ledger.
+
+## Checkpoint CP-022 (2026-12-02 03:33 BRT)
+
+- Revisão semântica estática agrupou `AboutService`/`LegalService` com controllers e os testes existentes. Não foram executados testes nesta unidade: `AboutServiceTest`, `LegalServiceTest` e `InstitutionalAboutPostgresIT` 4/4 já tinham resultado aprovado registrado anteriormente.
+- A cobertura anterior inclui invocações diretas dos services com `ROLE_USER`, verificando AccessDenied antes de inserir revisões; os fluxos de publicação autorizada, controle de versão e epoch também foram cobertos.
+- Sem mudança de código e sem alteração de critérios ou reabertura de achados encerrados.
