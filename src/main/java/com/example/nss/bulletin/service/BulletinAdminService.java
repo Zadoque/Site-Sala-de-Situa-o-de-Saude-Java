@@ -23,8 +23,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
@@ -76,7 +74,7 @@ public class BulletinAdminService {
     UUID revision = repository.latestRevision(id);
     if ("APPROVE".equals(normalized)) {
       repository.publish(id, revision, actor, expectedVersion, effectiveReason);
-      afterCommit(() -> cacheEpochs.bump("bulletins"));
+      cacheEpochs.bump("bulletins");
     } else {
       repository.reject(id, revision, actor, expectedVersion, effectiveReason);
     }
@@ -109,7 +107,7 @@ public class BulletinAdminService {
       throw new ServiceFailure(ServiceFailure.Kind.STATE_CONFLICT, "boletim não publicado");
     repository.recordUnpublished(actor, id, version, effectiveReason);
     repository.clearPublishedRevision(id, version);
-    afterCommit(() -> cacheEpochs.bump("bulletins"));
+    cacheEpochs.bump("bulletins");
     PublicBulletinResponse response = current(id);
     repository.completeIdempotency(actor, route, key, writeResponse(response));
     return response;
@@ -151,16 +149,6 @@ public class BulletinAdminService {
       throw new IllegalStateException(
           "não foi possível persistir a resposta idempotente", exception);
     }
-  }
-
-  private void afterCommit(Runnable action) {
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            action.run();
-          }
-        });
   }
 
   private PublicBulletinResponse current(UUID id) {
