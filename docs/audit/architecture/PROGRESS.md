@@ -353,3 +353,21 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 | M7 | 1 reconciliação e publicação | não medido | 20m | depende dos gates | reconciliação determinística: **20m** |
 
 - Total provisório: **348m conservadores / 235m otimizados**, frente a 244m disponíveis; 9m de margem somente na hipótese otimizada. A estimativa anterior de 18–28h não decorre de produtividade observada. Reavaliar após a próxima feature; manter todas as verificações obrigatórias.
+
+
+### Checkpoint CP-019 — contenção dos casos de uso veterinários (2026-12-02 03:03 BRT)
+
+- **M4 / G-011:** Graphify e callers confirmaram `VeterinaryNotificationController` como caller da aplicação, junto aos testes e `VeterinaryNotificationRepository`. O controller passava nome do principal e `broadScope` calculado fora do caso de uso; chamadas internas podiam falsificar ambos. `correct()` também consultava conclusão/reivindicava idempotência antes de validar vínculo clínico.
+- **Correção:** `VeterinaryNotificationService` agora deriva o executor e as roles do `SecurityContext`, exige as mesmas roles aceitas pela camada HTTP e calcula o escopo amplo por papel autenticado. O controller mantém contratos HTTP e delega sem parâmetros de ator/escopo. `correct()` bloqueia a notificação e confirma vínculo ativo antes de consultar ou reivindicar idempotência; membros revogados não recebem replay de dados.
+- **Validação agrupada:** `VeterinaryNotificationServiceTest` 12/12 e `VeterinaryNotificationPostgresIT` 4/4 passaram (16/16). Integração cobriu replay após revogação, que retorna 403 sem revelar o resultado concluído. Foram acrescentados principal de teste aos dois casos diretos já protegidos por `AnimalAnalyticsAuthorization`; todos os casos PostgreSQL da classe passaram. Não foram repetidos outros gates.
+- **Inventário M4:** concluídos mais 3 arquivos na unidade serviço/controller/repository: 1 profundo e 2 agrupáveis. Restam **82 profundas + 123 agrupáveis** (contagem focal, a reconciliar ao final da feature).
+- **Tempo e projeção:** 234 minutos até 06:57 BRT. Trabalho focal nesta unidade ~10 minutos de parede, com uma execução final agrupada de 1m33s; a suíte de integração anterior precisou do principal de autorização esperado no fixture. Produtividade ainda não generalizável.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Tempo projetado | Gargalo | Estratégia alternativa e tempo otimizado |
+|---|---|---|---:|---|---|
+| M4 | 82 profundas + 123 agrupáveis | 3 arquivos focais/~10m, uma feature e regressão; baixa amostra | 178m | semântica de autorização/estado por feature | Graphify/rg para agrupar callers e reaproveitar testes: **65m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | exceções/falsos positivos | regras package/type: **30m** |
+| M6 | 5 grupos de gates | Verify agregado 3m54; PIT final não medido | 100m | PIT e suíte integral | serializar builds e reutilizar cache: **110m** |
+| M7 | 1 reconciliação/publicação | não medido | 20m | depende dos gates | reconciliação determinística: **20m** |
+
+- Projeção: **338m conservadores / 225m otimizados**, contra 234m disponíveis. Há 9m de margem apenas na hipótese otimizada. Os 18–28h iniciais não são produtividade observada. Manter gates, reavaliar após a próxima feature e não ampliar o escopo funcional.

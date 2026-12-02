@@ -13,6 +13,7 @@ import com.example.nss.user.repository.UserRepository;
 import com.example.nss.veterinary.service.AnimalEpidemiologyService;
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -90,8 +93,14 @@ class VeterinaryNotificationPostgresIT {
     jdbc.update("DELETE FROM messaging.outbox");
   }
 
+  @AfterEach
+  void clearAuthentication() {
+    SecurityContextHolder.clearContext();
+  }
+
   @Test
   void readsClinicalGoldWithoutMixingHistoricalSource() throws Exception {
+    authenticateAnalyticsReader();
     jdbc.update(
         "INSERT INTO analytics_animal.fato_clinical(source_dataset,geographic_basis,disease_code,ano,mes,date_status,municipality_ibge,territory_basis,neighborhood_id,species_code,sex_code,age_band,breed,is_mixed_breed,cases_total,batch_id) VALUES ('VET_NOTIFICATION_CLINICAL','VERIFIED_CLINICAL_NOTIFICATION','ESPORO',2026,11,'AVAILABLE','3301009','ANIMAL_RESIDENCE_VERIFIED','N-1',1,'F','Não informado','SRD',true,1,'clinical-api')");
     jdbc.update(
@@ -133,6 +142,7 @@ class VeterinaryNotificationPostgresIT {
 
   @Test
   void readsClinicalMetadataFromThePublishedSnapshot() {
+    authenticateAnalyticsReader();
     jdbc.update(
         "INSERT INTO analytics_animal.pipeline_metadata_current(source_dataset,batch_id,source_extracted_at,geographic_level,geographic_basis,total_cases,mapped_cases,unknown_territory_cases,available_years,publication_fingerprint) VALUES ('VET_NOTIFICATION_CLINICAL','clinical-b1',now(),'MUNICIPALITY','NOTIFICATION_MUNICIPALITY',10,8,2,ARRAY[2025,2026]::smallint[],'clinical-fingerprint')");
 
@@ -266,6 +276,22 @@ class VeterinaryNotificationPostgresIT {
                 .content(correctionBody))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(correctedId));
+    jdbc.update(
+        "UPDATE veterinary.clinic_memberships SET status='REVOKED' WHERE user_id=? AND clinic_id=?",
+        actor.getId(),
+        clinic);
+    mockMvc
+        .perform(
+            post("/api/v1/animal/notifications/" + original + "/corrections")
+                .with(user(actor.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", correctionKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(correctionBody))
+        .andExpect(status().isForbidden());
+    jdbc.update(
+        "UPDATE veterinary.clinic_memberships SET status='ACTIVE' WHERE user_id=? AND clinic_id=?",
+        actor.getId(),
+        clinic);
     assertEquals(
         2, jdbc.queryForObject("SELECT count(*) FROM veterinary.notifications", Integer.class));
     assertEquals(
@@ -344,5 +370,11 @@ class VeterinaryNotificationPostgresIT {
     user.setAccountType(AccountType.USER);
     user.setAtivo(true);
     return users.saveAndFlush(user);
+  }
+
+  private void authenticateAnalyticsReader() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_ADMIN"));
   }
 }

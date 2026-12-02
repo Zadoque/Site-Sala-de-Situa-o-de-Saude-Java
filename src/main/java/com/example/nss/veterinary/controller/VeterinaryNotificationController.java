@@ -10,7 +10,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("denyAll()")
@@ -25,9 +24,8 @@ public class VeterinaryNotificationController {
   @PreAuthorize("hasAnyRole('ADMIN','REPRESENTANTE_CLINICA')")
   public VetNotificationResponse submit(
       @Valid @RequestBody VetNotificationRequest input,
-      @RequestHeader("Idempotency-Key") String idempotencyKey,
-      Authentication auth) {
-    return service.submit(input, auth.getName(), idempotencyKey);
+      @RequestHeader("Idempotency-Key") String idempotencyKey) {
+    return service.submit(input, idempotencyKey);
   }
 
   @GetMapping
@@ -35,16 +33,8 @@ public class VeterinaryNotificationController {
   public VetNotificationPageResponse page(
       @RequestParam UUID clinicId,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size,
-      Authentication auth) {
-    boolean broad =
-        auth.getAuthorities().stream()
-            .anyMatch(
-                a ->
-                    a.getAuthority().equals("ROLE_ADMIN")
-                        || a.getAuthority().equals("ROLE_CHEFE_GERAL")
-                        || a.getAuthority().equals("ROLE_AGENTE_EPIDEMIOLOGICO"));
-    return service.page(clinicId, page, size, auth.getName(), broad);
+      @RequestParam(defaultValue = "20") int size) {
+    return service.page(clinicId, page, size);
   }
 
   @PostMapping("/{notificationId}/corrections")
@@ -52,8 +42,7 @@ public class VeterinaryNotificationController {
   public VetNotificationResponse correct(
       @PathVariable UUID notificationId,
       @Valid @RequestBody VetCorrectionRequest input,
-      @RequestHeader("Idempotency-Key") String idempotencyKey,
-      Authentication auth) {
-    return service.correct(notificationId, input, auth.getName(), idempotencyKey);
+      @RequestHeader("Idempotency-Key") String idempotencyKey) {
+    return service.correct(notificationId, input, idempotencyKey);
   }
 }

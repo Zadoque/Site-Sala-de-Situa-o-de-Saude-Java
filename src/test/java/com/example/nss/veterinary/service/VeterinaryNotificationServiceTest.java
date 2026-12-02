@@ -22,14 +22,28 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 class VeterinaryNotificationServiceTest {
   private final VeterinaryNotificationRepository repository =
       mock(VeterinaryNotificationRepository.class);
   private final VeterinaryNotificationService service =
       new VeterinaryNotificationService(repository, new VetNotificationMapper());
+
+  @BeforeEach
+  void authenticateClinicRepresentative() {
+    authenticate("vet@nss.test", "ROLE_REPRESENTANTE_CLINICA");
+  }
+
+  @AfterEach
+  void clearAuthentication() {
+    SecurityContextHolder.clearContext();
+  }
 
   @Test
   void submissionPersistsAgeBandAndVerifiedMunicipality() {
@@ -39,7 +53,7 @@ class VeterinaryNotificationServiceTest {
     when(repository.userId("vet@nss.test")).thenReturn(7L);
     when(repository.hasActiveClinic(clinic, 7L)).thenReturn(true);
 
-    var response = service.submit(request, "vet@nss.test", event.toString());
+    var response = service.submit(request, event.toString());
 
     assertEquals("SUBMITTED", response.status());
     verify(repository)
@@ -55,6 +69,7 @@ class VeterinaryNotificationServiceTest {
   @Test
   void requiresActiveClinicMembershipBeforeReadingAnExistingEvent() {
     UUID clinic = UUID.randomUUID();
+    authenticate("outsider@nss.test", "ROLE_REPRESENTANTE_CLINICA");
     when(repository.userId("outsider@nss.test")).thenReturn(9L);
     when(repository.hasActiveClinic(clinic, 9L)).thenReturn(false);
 
@@ -63,7 +78,6 @@ class VeterinaryNotificationServiceTest {
         () ->
             service.submit(
                 request(clinic, BigDecimal.ONE, "YEARS", null),
-                "outsider@nss.test",
                 UUID.randomUUID().toString()));
     verify(repository).hasActiveClinic(clinic, 9L);
     org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findBySourceEvent(any());
@@ -78,7 +92,7 @@ class VeterinaryNotificationServiceTest {
     when(repository.hasActiveClinic(clinic, 7L)).thenReturn(true);
     when(repository.findBySourceEvent(event)).thenReturn(existing(request));
 
-    var response = service.submit(request, "vet@nss.test", event.toString());
+    var response = service.submit(request, event.toString());
 
     assertEquals("SUBMITTED", response.status());
     verify(repository, never()).insertSubmission(any(), any(), anyLong(), anyInt(), any(), any());
@@ -98,7 +112,6 @@ class VeterinaryNotificationServiceTest {
         () ->
             service.submit(
                 request(clinic, BigDecimal.TEN, "YEARS", "3301009"),
-                "vet@nss.test",
                 event.toString()));
   }
 
@@ -107,7 +120,10 @@ class VeterinaryNotificationServiceTest {
     UUID notification = UUID.randomUUID();
     UUID key = UUID.randomUUID();
     UUID resource = UUID.randomUUID();
+    UUID clinic = UUID.randomUUID();
     when(repository.userId("vet@nss.test")).thenReturn(7L);
+    when(repository.lockNotificationClinic(notification)).thenReturn(clinic);
+    when(repository.isActiveMember(clinic, 7L)).thenReturn(true);
     when(repository.completedCorrection(7L, "notification:correct:" + notification, key))
         .thenReturn(resource);
     when(repository.find(resource)).thenReturn(row(resource, "CANCELLED"));
@@ -116,7 +132,6 @@ class VeterinaryNotificationServiceTest {
         service.correct(
             notification,
             new VetCorrectionRequest("CANCELLATION", "reason with detail", null),
-            "vet@nss.test",
             key.toString());
 
     assertEquals(resource, result.id());
@@ -139,7 +154,6 @@ class VeterinaryNotificationServiceTest {
     service.correct(
         notification,
         new VetCorrectionRequest("CANCELLATION", "reason with detail", null),
-        "vet@nss.test",
         key.toString());
 
     verify(repository).cancel(notification);
@@ -152,7 +166,10 @@ class VeterinaryNotificationServiceTest {
   void rejectsCorrectionWhenIdempotencyClaimIsAlreadyTaken() {
     UUID notification = UUID.randomUUID();
     UUID key = UUID.randomUUID();
+    UUID clinic = UUID.randomUUID();
     when(repository.userId("vet@nss.test")).thenReturn(7L);
+    when(repository.lockNotificationClinic(notification)).thenReturn(clinic);
+    when(repository.isActiveMember(clinic, 7L)).thenReturn(true);
     when(repository.claimCorrection(eq(7L), any(), eq(key), any())).thenReturn(false);
 
     assertThrows(
@@ -161,7 +178,6 @@ class VeterinaryNotificationServiceTest {
             service.correct(
                 notification,
                 new VetCorrectionRequest("CANCELLATION", "reason with detail", null),
-                "vet@nss.test",
                 key.toString()));
   }
 
@@ -180,7 +196,6 @@ class VeterinaryNotificationServiceTest {
     service.correct(
         notification,
         new VetCorrectionRequest("RECTIFICATION", "reason with detail", corrected),
-        "vet@nss.test",
         key.toString());
 
     verify(repository)
@@ -211,7 +226,6 @@ class VeterinaryNotificationServiceTest {
             service.correct(
                 notification,
                 new VetCorrectionRequest("RECTIFICATION", "reason with detail", null),
-                "vet@nss.test",
                 key.toString()));
     verify(repository, never()).supersede(notification);
   }
@@ -222,11 +236,53 @@ class VeterinaryNotificationServiceTest {
     when(repository.userId("vet@nss.test")).thenReturn(7L);
     when(repository.isActiveMember(clinic, 7L)).thenReturn(false);
 
-    assertThrows(
-        AccessDeniedException.class, () -> service.page(clinic, 0, 20, "vet@nss.test", false));
+    assertThrows(AccessDeniedException.class, () -> service.page(clinic, 0, 20));
+    authenticate("agent@nss.test", "ROLE_AGENTE_EPIDEMIOLOGICO");
+    when(repository.userId("agent@nss.test")).thenReturn(7L);
     when(repository.count(clinic, 7L, true)).thenReturn(0L);
     when(repository.page(clinic, 7L, true, 20, 0)).thenReturn(java.util.List.of());
-    assertEquals(0, service.page(clinic, 0, 20, "vet@nss.test", true).totalElements());
+    assertEquals(0, service.page(clinic, 0, 20).totalElements());
+  }
+
+  @Test
+  void requiresUseCaseRoleBeforeLookingUpTheSuppliedRequest() {
+    authenticate("vet@nss.test", "ROLE_USUARIO_COMUM");
+
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            service.submit(
+                request(UUID.randomUUID(), BigDecimal.ONE, "YEARS", null),
+                UUID.randomUUID().toString()));
+    org.mockito.Mockito.verifyNoInteractions(repository);
+  }
+
+  @Test
+  void revokedClinicMemberCannotReplayACompletedCorrection() {
+    UUID notification = UUID.randomUUID();
+    UUID key = UUID.randomUUID();
+    UUID clinic = UUID.randomUUID();
+    when(repository.userId("vet@nss.test")).thenReturn(7L);
+    when(repository.lockNotificationClinic(notification)).thenReturn(clinic);
+    when(repository.isActiveMember(clinic, 7L)).thenReturn(false);
+    when(repository.completedCorrection(
+            7L, "notification:correct:" + notification, key))
+        .thenReturn(UUID.randomUUID());
+
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            service.correct(
+                notification,
+                new VetCorrectionRequest("CANCELLATION", "reason with detail", null),
+                key.toString()));
+    verify(repository, never()).completedCorrection(anyLong(), any(), any());
+    verify(repository, never()).claimCorrection(anyLong(), any(), any(), any());
+  }
+
+  private void authenticate(String email, String... roles) {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken(email, "n/a", roles));
   }
 
   private ExistingVetNotification existing(VetNotificationRequest request) {

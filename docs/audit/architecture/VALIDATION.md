@@ -115,3 +115,10 @@
 - `CmsPublicationPostgresIT`: **2/2 passou**. Confirma o registro PostgreSQL de `AUTHORIZATION_DENIED` com `actor_user_id`, `role_snapshot` e recurso HTTP, além dos fluxos CMS e concorrência publicados.
 - O fixture de autorização negativa foi alinhado ao principal usado em produção (`VersionedUserDetails`) e ao papel `AccountType.ADMIN`; antes simulava `ROLE_ADMIN` num usuário `USER` genérico, incompatível com o snapshot esperado. Nenhum código de produção foi alterado neste checkpoint.
 - G-004/IND-015 fica validado; M4 segue nas demais features. Não foram repetidos testes unitários/ArchUnit já registrados.
+
+
+## Checkpoint CP-019 (2026-12-02 03:03 BRT)
+
+- `VeterinaryNotificationServiceTest` **12/12** e `VeterinaryNotificationPostgresIT` **4/4** passaram juntos (**16/16**). A integração confirma 403 sem replay de correção concluída depois da revogação do vínculo clínico.
+- O principal agora vem do `SecurityContext` no caso de uso; a role administrativa/delegada governa o acesso amplo, e controller não fornece flag de escopo. Endpoints/headers permanecem iguais.
+- Dois testes diretos de epidemiologia animal receberam autenticação de teste explícita exigida pela política `AnimalAnalyticsAuthorization`; essa falha de fixture foi encontrada ao rodar a integração completa e todos os casos da classe passaram na execução final.

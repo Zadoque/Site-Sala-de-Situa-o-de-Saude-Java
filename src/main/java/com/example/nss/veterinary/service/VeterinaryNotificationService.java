@@ -15,10 +15,14 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 @RequiredArgsConstructor
@@ -27,8 +31,9 @@ public class VeterinaryNotificationService {
   private final VetNotificationMapper mapper;
 
   @Transactional
-  public VetNotificationResponse submit(
-      VetNotificationRequest input, String principal, String idempotencyKey) {
+  public VetNotificationResponse submit(VetNotificationRequest input, String idempotencyKey) {
+    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_REPRESENTANTE_CLINICA");
+    String principal = authentication.getName();
     UUID sourceEvent = UUID.fromString(idempotencyKey);
     Long actor = repository.userId(principal);
     if (!repository.hasActiveClinic(input.clinicId(), actor))
@@ -60,8 +65,16 @@ public class VeterinaryNotificationService {
   }
 
   @Transactional(readOnly = true)
-  public VetNotificationPageResponse page(
-      UUID clinicId, int page, int size, String principal, boolean broadScope) {
+  public VetNotificationPageResponse page(UUID clinicId, int page, int size) {
+    Authentication authentication =
+        requireRole(
+            "ROLE_ADMIN",
+            "ROLE_CHEFE_GERAL",
+            "ROLE_AGENTE_EPIDEMIOLOGICO",
+            "ROLE_REPRESENTANTE_CLINICA");
+    String principal = authentication.getName();
+    boolean broadScope =
+        hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     if (page < 0 || size < 1 || size > 60)
       throw new IllegalArgumentException("page/size inválidos");
     Long actor = repository.userId(principal);
@@ -79,7 +92,10 @@ public class VeterinaryNotificationService {
 
   @Transactional
   public VetNotificationResponse correct(
-      UUID notificationId, VetCorrectionRequest input, String principal, String idempotencyKey) {
+      UUID notificationId, VetCorrectionRequest input, String idempotencyKey) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_REPRESENTANTE_CLINICA");
+    String principal = authentication.getName();
     Long actor = repository.userId(principal);
     UUID key;
     try {
@@ -87,6 +103,10 @@ public class VeterinaryNotificationService {
     } catch (RuntimeException e) {
       throw new IllegalArgumentException("Idempotency-Key deve ser UUID", e);
     }
+    UUID original = repository.lockNotificationClinic(notificationId);
+    if (!repository.isActiveMember(original, actor))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Vínculo clínico ativo necessário");
     String route = "notification:correct:" + notificationId;
     UUID completed = repository.completedCorrection(actor, route, key);
     if (completed != null) return mapper.toResponse(repository.find(completed));
@@ -96,10 +116,6 @@ public class VeterinaryNotificationService {
         key,
         sha256(input.kind() + "\u0000" + input.reason() + "\u0000" + notificationId)))
       throw new IllegalArgumentException("Idempotency-Key já utilizado");
-    UUID original = repository.lockNotificationClinic(notificationId);
-    if (!repository.isActiveMember(original, actor))
-      throw new org.springframework.security.access.AccessDeniedException(
-          "Vínculo clínico ativo necessário");
     if ("CANCELLATION".equals(input.kind())) {
       repository.cancel(notificationId);
       repository.insertCorrectionEvent(notificationId, actor, "CANCEL", input.reason());
@@ -130,6 +146,23 @@ public class VeterinaryNotificationService {
 
   private void complete(long actor, String route, UUID key, UUID resource) {
     repository.completeCorrection(actor, route, key, resource);
+  }
+
+  private Authentication requireRole(String... roles) {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken
+        || !hasRole(authentication, roles))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Papel veterinário obrigatório");
+    return authentication;
+  }
+
+  private boolean hasRole(Authentication authentication, String... roles) {
+    Set<String> required = Set.of(roles);
+    return authentication.getAuthorities().stream()
+        .anyMatch(authority -> required.contains(authority.getAuthority()));
   }
 
   private String sha256(String value) {
