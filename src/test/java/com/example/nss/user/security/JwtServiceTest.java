@@ -2,7 +2,6 @@ package com.example.nss.user.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,7 +32,9 @@ class JwtServiceTest {
     User entity = entity(42L);
     UserDetails disabled = details("user@nss.test", true);
 
-    assertFalse(jwt.isTokenValid(jwt.generateToken(entity, "generation-1"), entity.getId(), disabled.isEnabled()));
+    assertFalse(
+        jwt.isTokenValid(
+            jwt.generateToken(entity, "generation-1"), entity.getId(), disabled.isEnabled()));
   }
 
   @Test

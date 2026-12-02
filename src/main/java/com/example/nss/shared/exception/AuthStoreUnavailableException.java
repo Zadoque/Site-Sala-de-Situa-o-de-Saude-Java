@@ -6,5 +6,4 @@ public class AuthStoreUnavailableException extends RuntimeException {
   public AuthStoreUnavailableException(Throwable cause) {
     super("Armazenamento de autenticação indisponível", cause);
   }
-
 }

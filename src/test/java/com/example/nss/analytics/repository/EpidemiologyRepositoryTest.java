@@ -61,7 +61,8 @@ class EpidemiologyRepositoryTest {
     assertEquals(9L, totals.mapped());
     assertEquals(1, repository.aggregate(filter, Geography.DISTRICT, districtIds).size());
     assertEquals(0, repository.aggregate(filter, Geography.DISTRICT, List.of()).size());
-    var neighborhoods = new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", district);
+    var neighborhoods =
+        new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", district);
     var neighborhoodIds =
         catalog.forGeography("3301009", district, "NEIGHBORHOOD").stream()
             .map(TerritoryCatalog.Entry::territoryId)

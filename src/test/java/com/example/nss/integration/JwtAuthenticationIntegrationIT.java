@@ -84,9 +84,7 @@ class JwtAuthenticationIntegrationIT {
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isUnauthorized());
     mockMvc
-        .perform(
-            get("/api/v1/users/me")
-                .header("Authorization", "Bearer " + accessToken(user)))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken(user)))
         .andExpect(status().isOk());
   }
 

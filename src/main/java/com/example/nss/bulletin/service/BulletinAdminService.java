@@ -4,8 +4,8 @@ import com.example.nss.bulletin.dto.mapper.PublicBulletinMapper;
 import com.example.nss.bulletin.dto.response.PublicBulletinPageResponse;
 import com.example.nss.bulletin.dto.response.PublicBulletinResponse;
 import com.example.nss.bulletin.repository.BulletinAdminRepository;
-import com.example.nss.shared.service.CacheEpochService;
 import com.example.nss.shared.exception.ServiceFailure;
+import com.example.nss.shared.service.CacheEpochService;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -13,8 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,8 +38,7 @@ public class BulletinAdminService {
             .map(mapper::toResponse)
             .toList();
     int pages = (int) Math.ceil(total / (double) size);
-    return new PublicBulletinPageResponse(
-        items, page, size, total, pages, (long) page + 1 < pages);
+    return new PublicBulletinPageResponse(items, page, size, total, pages, (long) page + 1 < pages);
   }
 
   @Transactional
@@ -97,8 +96,10 @@ public class BulletinAdminService {
     Authentication authentication = authenticated();
     if (authentication.getAuthorities().stream()
         .map(GrantedAuthority::getAuthority)
-        .noneMatch(authority ->
-            authority.equals("ROLE_CHEFE_GERAL") || authority.equals("ROLE_AGENTE_EPIDEMIOLOGICO")))
+        .noneMatch(
+            authority ->
+                authority.equals("ROLE_CHEFE_GERAL")
+                    || authority.equals("ROLE_AGENTE_EPIDEMIOLOGICO")))
       throw new AccessDeniedException("Aprovador de boletim obrigatório");
     return authentication;
   }

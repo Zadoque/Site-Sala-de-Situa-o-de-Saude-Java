@@ -35,8 +35,7 @@ public class AdminUserController {
   @PostMapping
   public ResponseEntity<ManagedUserResponse> invite(
       @Valid @RequestBody AccountInvitationRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.invite(request));
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.invite(request));
   }
 
   @PatchMapping("/{id}/activation")
@@ -47,8 +46,7 @@ public class AdminUserController {
 
   @PostMapping("/{id}/password-reset")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void reset(
-      @PathVariable Long id, @RequestHeader("X-Step-Up-Proof") String stepUpProof) {
+  public void reset(@PathVariable Long id, @RequestHeader("X-Step-Up-Proof") String stepUpProof) {
     service.resetPassword(id, stepUpProof);
   }
 

@@ -9,8 +9,8 @@ import com.example.nss.bulletin.dto.mapper.PublicBulletinMapper;
 import com.example.nss.bulletin.repository.BulletinAdminRepository;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,7 +25,8 @@ class BulletinAdminServiceTest {
   void agentWithoutActiveApprovalGrantCannotDecide() {
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken("agent@example.com", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
+            new TestingAuthenticationToken(
+                "agent@example.com", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
     when(repository.userId("agent@example.com")).thenReturn(7L);
     when(repository.canApprove(eq(7L), org.mockito.ArgumentMatchers.any(UUID.class)))
@@ -43,7 +44,8 @@ class BulletinAdminServiceTest {
   @Test
   void pageRequiresReviewerRoleBeforeRepositoryAccess() {
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
+        .setAuthentication(
+            new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
 
     assertThrows(
@@ -58,7 +60,8 @@ class BulletinAdminServiceTest {
   @Test
   void decisionRejectsAdminRoleOutsideBulletinRfcBeforeRepositoryAccess() {
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
+        .setAuthentication(
+            new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
 
     assertThrows(
@@ -75,7 +78,8 @@ class BulletinAdminServiceTest {
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken("agent@example.com", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
+            new TestingAuthenticationToken(
+                "agent@example.com", "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
 
     assertThrows(
         AccessDeniedException.class,

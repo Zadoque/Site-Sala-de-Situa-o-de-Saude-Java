@@ -16,11 +16,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.security.authentication.TestingAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -137,11 +137,7 @@ class JwtAuthorizationRevocationPostgresIT {
     long beforeGrant = authorizationVersion(user.getId());
     authenticate(actor);
     authorization.assignGrant(
-        user.getId(),
-        "map.human.view",
-        "teste de grant",
-        null,
-        UUID.randomUUID().toString());
+        user.getId(), "map.human.view", "teste de grant", null, UUID.randomUUID().toString());
     org.junit.jupiter.api.Assertions.assertEquals(
         beforeGrant + 1, authorizationVersion(user.getId()));
     mockMvc
@@ -167,18 +163,10 @@ class JwtAuthorizationRevocationPostgresIT {
     UUID clinicB = UUID.randomUUID();
     authenticate(actor);
     authorization.assignGrant(
-        user.getId(),
-        "map.animal.view",
-        "escopo A",
-        clinicA,
-        UUID.randomUUID().toString());
+        user.getId(), "map.animal.view", "escopo A", clinicA, UUID.randomUUID().toString());
     authenticate(actor);
     authorization.assignGrant(
-        user.getId(),
-        "map.animal.view",
-        "escopo B",
-        clinicB,
-        UUID.randomUUID().toString());
+        user.getId(), "map.animal.view", "escopo B", clinicB, UUID.randomUUID().toString());
     jdbc.update(
         "INSERT INTO identity.user_grants(user_id, permission_code, status, scope_type, scope_id, granted_by, reason) VALUES (?, 'map.animal.view', 'ACTIVE', 'OTHER', ?, ?, ?)",
         user.getId(),
@@ -187,11 +175,7 @@ class JwtAuthorizationRevocationPostgresIT {
         "fixture de revogação");
     authenticate(actor);
     authorization.revokeGrant(
-        user.getId(),
-        "map.animal.view",
-        "revogar apenas A",
-        clinicA,
-        UUID.randomUUID().toString());
+        user.getId(), "map.animal.view", "revogar apenas A", clinicA, UUID.randomUUID().toString());
     org.junit.jupiter.api.Assertions.assertEquals(
         0,
         jdbc.queryForObject(

@@ -39,7 +39,8 @@ class CmsAssetRepositoryPostgresIT {
   @BeforeEach
   void schema() {
     dataSource =
-        new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        new DriverManagerDataSource(
+            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     jdbc = new JdbcTemplate(dataSource);
     jdbc.execute("DROP SCHEMA IF EXISTS cms CASCADE");
     jdbc.execute("CREATE SCHEMA cms");
@@ -93,8 +94,9 @@ class CmsAssetRepositoryPostgresIT {
                     attachingPid.set(pid.getInt(1));
                   }
                   attaching.countDown();
-                  try (var statement = connection.prepareStatement(
-                      "INSERT INTO cms.asset_references(asset_id) VALUES (?)")) {
+                  try (var statement =
+                      connection.prepareStatement(
+                          "INSERT INTO cms.asset_references(asset_id) VALUES (?)")) {
                     statement.setObject(1, asset);
                     int inserted = statement.executeUpdate();
                     connection.commit();

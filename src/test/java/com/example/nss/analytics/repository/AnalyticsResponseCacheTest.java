@@ -58,7 +58,9 @@ class AnalyticsResponseCacheTest {
     assertNull(cache.get("territorial-filter"));
 
     verify(values)
-        .get(org.mockito.ArgumentMatchers.argThat((String key) -> key.startsWith("nss:analytics:v2:")));
+        .get(
+            org.mockito.ArgumentMatchers.argThat(
+                (String key) -> key.startsWith("nss:analytics:v2:")));
   }
 
   @Test

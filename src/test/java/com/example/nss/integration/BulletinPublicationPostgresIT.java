@@ -364,8 +364,7 @@ class BulletinPublicationPostgresIT {
 
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken(
-                agent.getEmail(), "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
+            new TestingAuthenticationToken(agent.getEmail(), "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
     try {
       var page = bulletinAdmin.page(null, null, 0, 20);
       assertEquals(1, page.totalElements());

@@ -50,8 +50,7 @@ class AnalyticsMapperTest {
 
   @Test
   void mapsCatalogEntriesAndUnmappedNeighborhoodDisplayNames() {
-    var item =
-        mapper.toTerritoryItem("3301", "Centro", 5L, null);
+    var item = mapper.toTerritoryItem("3301", "Centro", 5L, null);
     var neighborhood = mapper.toUnmappedNeighborhood("CNES_BAIRRO:3301009:Lago%20Azul", 2L, "D1");
 
     assertEquals("Centro", item.name());

@@ -1,9 +1,9 @@
 package com.example.nss.user.config;
 
+import com.example.nss.shared.security.EmailNormalizer;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
-import com.example.nss.shared.security.EmailNormalizer;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

@@ -17,5 +17,4 @@ public class RateLimitExceededException extends RuntimeException {
   public long retryAfterSeconds() {
     return retryDelaySeconds;
   }
-
 }

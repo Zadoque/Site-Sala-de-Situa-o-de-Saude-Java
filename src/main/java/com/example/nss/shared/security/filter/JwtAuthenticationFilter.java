@@ -3,7 +3,6 @@ package com.example.nss.shared.security.filter;
 import com.example.nss.shared.security.authentication.AccessTokenVerifier;
 import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
 import com.example.nss.shared.security.authentication.AuthenticatedUserProvider;
-
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -58,8 +57,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         AuthenticatedPrincipal userDetails = userDetailsService.loadById(userId);
 
-        if (tokenVerifier.isAccessTokenValid(token, userDetails)
-            && activeSession(token, userId)) {
+        if (tokenVerifier.isAccessTokenValid(token, userDetails) && activeSession(token, userId)) {
           UsernamePasswordAuthenticationToken authentication =
               new UsernamePasswordAuthenticationToken(
                   userDetails, null, userDetails.getAuthorities());

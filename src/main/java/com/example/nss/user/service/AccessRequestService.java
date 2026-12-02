@@ -1,9 +1,8 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.shared.security.token.TokenGenerator;
-import com.fasterxml.jackson.core.io.JsonStringEncoder;
-import com.example.nss.user.entity.AccessRequestStatus;
 import com.example.nss.user.dto.mapper.AccessRequestMapper;
 import com.example.nss.user.dto.request.AccessDecisionRequest;
 import com.example.nss.user.dto.request.AccessRequestRequest;
@@ -11,11 +10,12 @@ import com.example.nss.user.dto.response.AccessRequestPageResponse;
 import com.example.nss.user.dto.response.AccessRequestStatusResponse;
 import com.example.nss.user.dto.response.AccessRequestSubmission;
 import com.example.nss.user.dto.response.AccessRequestTracking;
+import com.example.nss.user.entity.AccessRequestStatus;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
 import com.example.nss.user.exception.AccessVerificationExpiredException;
-import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.user.repository.AccessRequestRepository;
+import com.fasterxml.jackson.core.io.JsonStringEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
@@ -25,12 +25,12 @@ import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -162,9 +162,7 @@ public class AccessRequestService {
             ? (input.targetRoles() == null || input.targetRoles().isEmpty()
                     ? repository.desiredRoles(requestId)
                     : input.targetRoles())
-                .stream()
-                .map(identityAuthorization::normalizeRole)
-                .toList()
+                .stream().map(identityAuthorization::normalizeRole).toList()
             : List.of();
     effectiveRoles.forEach(
         role -> identityAuthorization.authorizeRoleMutation(actor.getId(), role));

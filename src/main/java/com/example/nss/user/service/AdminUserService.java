@@ -1,15 +1,14 @@
 package com.example.nss.user.service;
 
-import com.example.nss.user.dto.request.AccountInvitationRequest;
-import com.example.nss.user.entity.AccountType;
-import com.example.nss.user.entity.InvitationView;
-import com.example.nss.user.entity.User;
+import com.example.nss.shared.security.EmailNormalizer;
 import com.example.nss.user.dto.mapper.UserMapper;
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
+import com.example.nss.user.entity.AccountType;
+import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
-import com.example.nss.shared.security.EmailNormalizer;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;

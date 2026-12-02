@@ -8,11 +8,11 @@ import static org.mockito.Mockito.when;
 import com.example.nss.shared.security.filter.JwtAuthenticationFilter;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
-import java.util.Date;
-import java.util.List;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import java.util.Date;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -32,14 +32,16 @@ class JwtAuthenticationFilterTest {
   @Test
   void rejectsStepUpProofUsedAsBearerAccessToken() throws Exception {
     User user = user();
-    JwtService jwt = new JwtService("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=", 60_000);
+    JwtService jwt =
+        new JwtService("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=", 60_000);
     assertAnonymousToken(jwt, user, jwt.generateStepUpProof(user, "generation-1"));
   }
 
   @Test
   void rejectsAccessTokenWithoutSessionGeneration() throws Exception {
     User user = user();
-    JwtService jwt = new JwtService("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=", 60_000);
+    JwtService jwt =
+        new JwtService("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=", 60_000);
     assertAnonymousToken(jwt, user, unboundAccessToken(user));
   }
 
@@ -56,14 +58,19 @@ class JwtAuthenticationFilterTest {
   }
 
   private String unboundAccessToken(User user) {
-    var key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(
-        "ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI="));
+    var key =
+        Keys.hmacShaKeyFor(
+            Decoders.BASE64.decode("ZmFrZS10ZXN0LXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI="));
     Date now = new Date();
-    return Jwts.builder().subject(String.valueOf(user.getId()))
+    return Jwts.builder()
+        .subject(String.valueOf(user.getId()))
         .claim("tokenType", "access")
         .claim("accountRevision", VersionedUserDetails.revision(user))
         .claim("accountVersion", VersionedUserDetails.accountVersion(user))
-        .issuedAt(now).expiration(new Date(now.getTime() + 60_000L)).signWith(key).compact();
+        .issuedAt(now)
+        .expiration(new Date(now.getTime() + 60_000L))
+        .signWith(key)
+        .compact();
   }
 
   private User user() {

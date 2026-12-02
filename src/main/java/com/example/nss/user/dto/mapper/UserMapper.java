@@ -3,7 +3,6 @@ package com.example.nss.user.dto.mapper;
 import com.example.nss.user.dto.response.GrantSummaryResponse;
 import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
-import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.dto.response.UserResponse;
 import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.user.entity.InvitationView;

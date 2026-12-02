@@ -37,8 +37,7 @@ public class AnimalEpidemiologyController {
   @GetMapping("/metadata")
   @PreAuthorize(
       "hasAuthority('PERM_map.animal.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','ANALISTA_DADOS','ESCRITOR_CHEFE')")
-  public AnimalMetadataResponse metadata(
-      @RequestParam String sourceDataset) {
+  public AnimalMetadataResponse metadata(@RequestParam String sourceDataset) {
     return service.metadata(sourceDataset);
   }
 
@@ -46,8 +45,7 @@ public class AnimalEpidemiologyController {
   @PreAuthorize(
       "hasAuthority('PERM_map.animal.view') or hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','ANALISTA_DADOS','ESCRITOR_CHEFE')")
   public org.springframework.http.ResponseEntity<byte[]> export(
-      @RequestParam String sourceDataset,
-      @RequestParam(required = false) String competence) {
+      @RequestParam String sourceDataset, @RequestParam(required = false) String competence) {
     return org.springframework.http.ResponseEntity.ok()
         .header("Content-Type", "text/csv; charset=UTF-8")
         .header("Content-Disposition", "attachment; filename=animal-epidemiology.csv")

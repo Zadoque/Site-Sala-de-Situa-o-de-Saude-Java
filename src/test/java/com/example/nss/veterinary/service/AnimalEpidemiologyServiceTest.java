@@ -142,7 +142,8 @@ class AnimalEpidemiologyServiceTest {
     when(metadata.current("VET_NOTIFICATION_CLINICAL"))
         .thenReturn(Optional.of(snapshot(0, 0)), Optional.of(snapshot(5, 5)));
     when(metadata.current("ESPORO_HISTORICAL_GABRIEL"))
-        .thenReturn(Optional.of(snapshot(0, 0)), Optional.of(snapshot(4, 3)), Optional.of(snapshot(4, 4)));
+        .thenReturn(
+            Optional.of(snapshot(0, 0)), Optional.of(snapshot(4, 3)), Optional.of(snapshot(4, 4)));
     var service =
         new AnimalEpidemiologyService(
             mock(AnimalEpidemiologyRepository.class),
@@ -172,8 +173,10 @@ class AnimalEpidemiologyServiceTest {
             metadata,
             historical);
 
-    assertEquals("AVAILABLE", service.summary("ESPORO_HISTORICAL_GABRIEL", null, null).coverage().status());
-    assertEquals("PARTIAL", service.summary("ESPORO_HISTORICAL_GABRIEL", null, null).coverage().status());
+    assertEquals(
+        "AVAILABLE", service.summary("ESPORO_HISTORICAL_GABRIEL", null, null).coverage().status());
+    assertEquals(
+        "PARTIAL", service.summary("ESPORO_HISTORICAL_GABRIEL", null, null).coverage().status());
   }
 
   @Test
@@ -268,7 +271,8 @@ class AnimalEpidemiologyServiceTest {
             StandardCharsets.UTF_8);
 
     assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
-    assertTrue(csv.contains(",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,"));
+    assertTrue(
+        csv.contains(",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,"));
   }
 
   @Test
@@ -277,14 +281,28 @@ class AnimalEpidemiologyServiceTest {
     when(repository.clinicalExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
     var metadata = mock(AnimalMetadataRepository.class);
     when(metadata.current("VET_NOTIFICATION_CLINICAL"))
-        .thenReturn(Optional.of(new AnimalMetadataSnapshot(
-            "VET_NOTIFICATION_CLINICAL", "=fingerprint", "MUNICIPALITY", "NOTIFICATION_MUNICIPALITY",
-            2, 2, 0, 0, List.of(), List.of(), OffsetDateTime.parse("2026-11-20T00:00:00Z"))));
+        .thenReturn(
+            Optional.of(
+                new AnimalMetadataSnapshot(
+                    "VET_NOTIFICATION_CLINICAL",
+                    "=fingerprint",
+                    "MUNICIPALITY",
+                    "NOTIFICATION_MUNICIPALITY",
+                    2,
+                    2,
+                    0,
+                    0,
+                    List.of(),
+                    List.of(),
+                    OffsetDateTime.parse("2026-11-20T00:00:00Z"))));
 
     var csv =
         new String(
             new AnimalEpidemiologyService(
-                    repository, new AnimalEpidemiologyMapper(), metadata, mock(AnimalHistoricalRepository.class))
+                    repository,
+                    new AnimalEpidemiologyMapper(),
+                    metadata,
+                    mock(AnimalHistoricalRepository.class))
                 .export("VET_NOTIFICATION_CLINICAL", null),
             StandardCharsets.UTF_8);
 

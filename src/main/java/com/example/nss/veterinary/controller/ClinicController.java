@@ -27,8 +27,7 @@ public class ClinicController {
   @PostMapping
   @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public ResponseEntity<ClinicResponse> create(@Valid @RequestBody ClinicCreateRequest input) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.create(input));
+    return ResponseEntity.status(HttpStatus.CREATED).body(service.create(input));
   }
 
   @GetMapping

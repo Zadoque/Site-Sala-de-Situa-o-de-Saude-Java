@@ -8,5 +8,4 @@ public class ClinicVersionConflictException extends RuntimeException {
   public ClinicVersionConflictException(Throwable cause) {
     super(cause);
   }
-
 }

@@ -20,7 +20,8 @@ class EpidemiologyControllerTest {
 
   @Test
   void bindsAndDelegatesFilterWithoutMappingInController() {
-    var request = new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null, null, null);
+    var request =
+        new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null, null, null);
     var response = mock(AnalyticsResponse.class);
     when(service.query("REGION", request)).thenReturn(response);
 
@@ -37,7 +38,8 @@ class EpidemiologyControllerTest {
     var response = controller.export(request);
 
     assertArrayEquals(content, response.getBody());
-    assertEquals("text/csv; charset=UTF-8", response.getHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
+    assertEquals(
+        "text/csv; charset=UTF-8", response.getHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
     assertEquals(
         "attachment; filename=epidemiology.csv",
         response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION));

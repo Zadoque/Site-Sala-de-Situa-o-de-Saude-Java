@@ -46,7 +46,8 @@ class AuthControllerTest {
   @Test
   void loginDelegatesAuthenticationAndWritesRefreshCookie() {
     LoginRequest input = new LoginRequest("ana@example.com", "secret");
-    LoginResponse login = new LoginResponse("access", 900, new UserResponse(7L, "Ana", "ana@example.com", true));
+    LoginResponse login =
+        new LoginResponse("access", 900, new UserResponse(7L, "Ana", "ana@example.com", true));
     when(authenticationService.login(input))
         .thenReturn(new AuthApplicationService.AuthenticatedSession(login, "refresh"));
 
@@ -61,7 +62,8 @@ class AuthControllerTest {
 
   @Test
   void refreshReadsCookieDelegatesAndWritesRotatedCookie() {
-    LoginResponse login = new LoginResponse("access", 900, new UserResponse(7L, "Ana", "ana@example.com", true));
+    LoginResponse login =
+        new LoginResponse("access", 900, new UserResponse(7L, "Ana", "ana@example.com", true));
     when(request.getCookies()).thenReturn(new Cookie[] {new Cookie("nss_refresh", "old-refresh")});
     when(authenticationService.refresh("old-refresh"))
         .thenReturn(new AuthApplicationService.AuthenticatedSession(login, "new-refresh"));
@@ -97,9 +99,11 @@ class AuthControllerTest {
 
   @Test
   void firstAccessAndPasswordResetDelegateRequestContracts() {
-    var firstAccess = new FirstAccessRequest("ana@example.com", "Ana", "long-password-123", "invite");
+    var firstAccess =
+        new FirstAccessRequest("ana@example.com", "Ana", "long-password-123", "invite");
     var resetRequest = new PasswordResetRequest("ana@example.com");
-    var resetComplete = new PasswordResetCompleteRequest("ana@example.com", "reset-token", "long-password-123");
+    var resetComplete =
+        new PasswordResetCompleteRequest("ana@example.com", "reset-token", "long-password-123");
     when(authenticationService.firstAccessDetails("invite"))
         .thenReturn(new FirstAccessDetailsResponse("ana@example.com"));
 

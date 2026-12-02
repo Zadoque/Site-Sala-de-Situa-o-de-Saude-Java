@@ -8,11 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.security.CustomUserDetailsService;
 import com.example.nss.user.security.JwtService;
-import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.user.service.FirstAccessService;
 import com.example.nss.user.service.RefreshSessionService;
 import com.example.nss.user.service.UserService;
@@ -112,7 +112,8 @@ class AuthControllerContractIT {
     user.setEmail("user@nss.test");
     user.setPassword("encoded");
     org.mockito.Mockito.when(userService.entityByEmail("user@nss.test")).thenReturn(user);
-    org.mockito.Mockito.when(jwtService.generateStepUpProof(user, "test-session-generation")).thenReturn("step-up-proof");
+    org.mockito.Mockito.when(jwtService.generateStepUpProof(user, "test-session-generation"))
+        .thenReturn("step-up-proof");
     mockMvc
         .perform(
             post("/api/v1/auth/step-up")
@@ -137,7 +138,8 @@ class AuthControllerContractIT {
         .thenReturn(new RefreshSessionService.Rotation(user, "replacement-token"));
     org.mockito.Mockito.when(userDetailsService.loadUserById(1L))
         .thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
-    org.mockito.Mockito.when(jwtService.generateToken(user, "test-session-generation")).thenReturn("access-token");
+    org.mockito.Mockito.when(jwtService.generateToken(user, "test-session-generation"))
+        .thenReturn("access-token");
 
     mockMvc
         .perform(
@@ -216,7 +218,8 @@ class AuthControllerContractIT {
     org.mockito.Mockito.when(authentication.getPrincipal()).thenReturn(principal);
     org.mockito.Mockito.when(authenticationManager.authenticate(any())).thenReturn(authentication);
     org.mockito.Mockito.when(userService.entityById(7L)).thenReturn(entity);
-    org.mockito.Mockito.when(jwtService.generateToken(entity, "test-session-generation")).thenReturn("access-token");
+    org.mockito.Mockito.when(jwtService.generateToken(entity, "test-session-generation"))
+        .thenReturn("access-token");
     org.mockito.Mockito.when(refreshSessions.issue(entity)).thenReturn("refresh-token");
 
     mockMvc
@@ -249,7 +252,8 @@ class AuthControllerContractIT {
         .thenReturn(new RefreshSessionService.Rotation(user, "new-token"));
     org.mockito.Mockito.when(userDetailsService.loadUserById(7L))
         .thenReturn(new com.example.nss.user.security.VersionedUserDetails(user));
-    org.mockito.Mockito.when(jwtService.generateToken(user, "test-session-generation")).thenReturn("new-access");
+    org.mockito.Mockito.when(jwtService.generateToken(user, "test-session-generation"))
+        .thenReturn("new-access");
 
     mockMvc
         .perform(
@@ -337,7 +341,8 @@ class AuthControllerContractIT {
     UserDetails principal = new com.example.nss.user.security.VersionedUserDetails(entity);
     org.mockito.Mockito.when(authentication.getPrincipal()).thenReturn(principal);
     org.mockito.Mockito.when(authenticationManager.authenticate(any())).thenReturn(authentication);
-    org.mockito.Mockito.when(jwtService.generateToken(entity, "test-session-generation")).thenReturn("admin-access");
+    org.mockito.Mockito.when(jwtService.generateToken(entity, "test-session-generation"))
+        .thenReturn("admin-access");
     org.mockito.Mockito.when(userService.entityById(11L)).thenReturn(entity);
     org.mockito.Mockito.when(refreshSessions.issue(entity)).thenReturn("admin-refresh");
 

@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.nss.shared.service.MailService;
-import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.dto.request.FirstAccessRequest;
+import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.FirstAccessToken;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.FirstAccessTokenRepository;

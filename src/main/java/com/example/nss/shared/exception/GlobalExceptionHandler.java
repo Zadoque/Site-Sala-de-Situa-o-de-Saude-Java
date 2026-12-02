@@ -1,10 +1,10 @@
 package com.example.nss.shared.exception;
 
-import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.shared.audit.RequestAuditContext;
-import com.example.nss.shared.security.filter.RequestIdFilter;
+import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.shared.security.AuthorizationDeniedRecorder;
 import com.example.nss.shared.security.authentication.AuthenticatedPrincipal;
+import com.example.nss.shared.security.filter.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

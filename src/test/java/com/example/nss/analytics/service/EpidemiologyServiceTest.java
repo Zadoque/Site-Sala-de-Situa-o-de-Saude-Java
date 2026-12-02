@@ -5,18 +5,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.example.nss.analytics.dto.response.AnalyticsResponse;
-import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
-import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
+import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
+import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.TerritoryItemResponse;
+import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.repository.AnalyticsResponseCache;
 import com.example.nss.analytics.repository.DiseaseRow;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
-import com.example.nss.analytics.repository.TerritoryCatalog;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
+import com.example.nss.analytics.repository.TerritoryCatalog;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,14 +53,22 @@ class EpidemiologyServiceTest {
 
   @Test
   void exportDelegatesFilterParsingAndQuotesFormulaLikeCells() {
-    var request = new com.example.nss.analytics.dto.request.EpidemiologyExportRequest(
-        "DENG", 2026, 1, "municipality");
+    var request =
+        new com.example.nss.analytics.dto.request.EpidemiologyExportRequest(
+            "DENG", 2026, 1, "municipality");
     var filter = new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, "3300000", null);
     when(mapper.toGeography("municipality")).thenReturn(Geography.MUNICIPALITY);
     when(mapper.toFilterRequest(request)).thenReturn(filter);
     when(catalog.forGeography("3300000", null, "MUNICIPALITY"))
         .thenReturn(
-            List.of(new TerritoryCatalog.Entry("33,\"x\"", "=HYPERLINK(\"x\")\nnext", "MUNICIPALITY", "33,\"x\"", null, "AVAILABLE")));
+            List.of(
+                new TerritoryCatalog.Entry(
+                    "33,\"x\"",
+                    "=HYPERLINK(\"x\")\nnext",
+                    "MUNICIPALITY",
+                    "33,\"x\"",
+                    null,
+                    "AVAILABLE")));
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(1L, 1L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
@@ -138,17 +146,23 @@ class EpidemiologyServiceTest {
   @Test
   void nationalMunicipalityListKeepsRegionFilterAfterCatalogLoad() {
     when(catalog.forGeography(null, null, "MUNICIPALITY"))
-        .thenReturn(List.of(
-            new TerritoryCatalog.Entry("3301009", "Rio", "MUNICIPALITY", "33", null, "AVAILABLE"),
-            new TerritoryCatalog.Entry("5300108", "Brasilia", "MUNICIPALITY", "53", null, "AVAILABLE")));
+        .thenReturn(
+            List.of(
+                new TerritoryCatalog.Entry(
+                    "3301009", "Rio", "MUNICIPALITY", "33", null, "AVAILABLE"),
+                new TerritoryCatalog.Entry(
+                    "5300108", "Brasilia", "MUNICIPALITY", "53", null, "AVAILABLE")));
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(0L, 0L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
 
-    AnalyticsResponse response = service.query(Geography.MUNICIPALITY,
-        new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, null, "SE"));
+    AnalyticsResponse response =
+        service.query(
+            Geography.MUNICIPALITY,
+            new EpidemiologyFilterRequest("DENG", 2024, null, null, null, null, null, null, "SE"));
 
-    assertEquals(List.of("3301009"), response.items().stream().map(TerritoryItemResponse::code).toList());
+    assertEquals(
+        List.of("3301009"), response.items().stream().map(TerritoryItemResponse::code).toList());
     verify(catalog, times(1)).forGeography(null, null, "MUNICIPALITY");
   }
 
@@ -331,8 +345,7 @@ class EpidemiologyServiceTest {
             new EpidemiologyFilterRequest(null, null, null, null, null, null, null, "33", null));
 
     assertEquals(
-        List.of("3302403"),
-        response.items().stream().map(TerritoryItemResponse::code).toList());
+        List.of("3302403"), response.items().stream().map(TerritoryItemResponse::code).toList());
   }
 
   @Test

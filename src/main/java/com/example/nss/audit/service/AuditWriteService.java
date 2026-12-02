@@ -1,7 +1,6 @@
 package com.example.nss.audit.service;
 
 import com.example.nss.audit.repository.AuditRepository;
-import com.example.nss.audit.service.AuditEventRecorder;
 import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.security.AuthorizationDeniedRecorder;
 import java.util.UUID;
@@ -38,8 +37,7 @@ public class AuditWriteService implements AuthorizationDeniedRecorder, AuditEven
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   @Override
-  public void recordAuthorizationDenied(
-      Long actorId, String reason, RequestAuditContext context) {
+  public void recordAuthorizationDenied(Long actorId, String reason, RequestAuditContext context) {
     String rawRequestId = context == null ? null : context.requestId();
     UUID requestId = parseUuid(rawRequestId);
     String requestIdValue = rawRequestId == null ? null : rawRequestId.toString();

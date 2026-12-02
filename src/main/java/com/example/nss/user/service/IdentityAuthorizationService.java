@@ -1,9 +1,9 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.response.UserSummaryResponse;
 import com.example.nss.user.entity.User;
-import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
 import java.nio.charset.StandardCharsets;
@@ -14,9 +14,9 @@ import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,11 +69,7 @@ public class IdentityAuthorizationService {
 
   @Transactional
   public UserSummaryResponse assignGrant(
-      long target,
-      String permission,
-      String reason,
-      UUID clinicId,
-      String idempotencyKey) {
+      long target, String permission, String reason, UUID clinicId, String idempotencyKey) {
     long actor = authenticatedActor();
     String route = "grant:assign:" + target;
     String normalized = permission.trim().toLowerCase(Locale.ROOT);
@@ -100,11 +96,7 @@ public class IdentityAuthorizationService {
 
   @Transactional
   public UserSummaryResponse revokeGrant(
-      long target,
-      String permission,
-      String reason,
-      UUID clinicId,
-      String idempotencyKey) {
+      long target, String permission, String reason, UUID clinicId, String idempotencyKey) {
     long actor = authenticatedActor();
     String route = "grant:revoke:" + target + ":" + permission + ":" + clinicId;
     String normalized = permission.trim().toLowerCase(Locale.ROOT);
@@ -121,9 +113,7 @@ public class IdentityAuthorizationService {
     if (claim(actor, route, idempotencyKey, permission + "\u0000" + reason + "\u0000" + clinicId))
       return summary(target);
     lockTarget(target);
-    int changed =
-        repository.revokeGrant(
-            target, actor, normalized, reason.trim(), clinicId);
+    int changed = repository.revokeGrant(target, actor, normalized, reason.trim(), clinicId);
     if (changed == 0) throw new IllegalArgumentException("grant ativo não encontrado");
     audit(actor, target, "GRANT_REVOKED", "GRANT", permission, reason);
     complete(actor, route, idempotencyKey);

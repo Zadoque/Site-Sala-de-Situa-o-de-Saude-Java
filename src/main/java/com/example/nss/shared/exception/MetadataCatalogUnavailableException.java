@@ -6,5 +6,4 @@ public class MetadataCatalogUnavailableException extends RuntimeException {
   public MetadataCatalogUnavailableException(String message) {
     super(message);
   }
-
 }

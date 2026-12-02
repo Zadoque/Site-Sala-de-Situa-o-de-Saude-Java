@@ -1,8 +1,7 @@
 package com.example.nss.cms.exception;
 
-import com.example.nss.cms.exception.CmsVersionConflictException;
-import com.example.nss.shared.exception.ErrorResponseFactory;
 import com.example.nss.shared.dto.response.ErrorResponse;
+import com.example.nss.shared.exception.ErrorResponseFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

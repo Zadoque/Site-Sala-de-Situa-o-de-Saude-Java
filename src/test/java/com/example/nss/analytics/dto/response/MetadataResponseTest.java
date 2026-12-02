@@ -11,7 +11,8 @@ class MetadataResponseTest {
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   @Test
-  void keepsDefaultValuesAndSerializesMunicipalityOnlyScopesWithTheSameJsonShape() throws Exception {
+  void keepsDefaultValuesAndSerializesMunicipalityOnlyScopesWithTheSameJsonShape()
+      throws Exception {
     var response =
         new MetadataResponse(
             List.of(2026),

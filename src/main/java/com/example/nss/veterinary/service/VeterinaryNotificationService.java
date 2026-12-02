@@ -1,12 +1,12 @@
 package com.example.nss.veterinary.service;
 
+import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.veterinary.dto.mapper.VetNotificationMapper;
 import com.example.nss.veterinary.dto.request.VetCorrectionRequest;
 import com.example.nss.veterinary.dto.request.VetNotificationRequest;
 import com.example.nss.veterinary.dto.response.VetNotificationPageResponse;
 import com.example.nss.veterinary.dto.response.VetNotificationResponse;
 import com.example.nss.veterinary.repository.ExistingVetNotification;
-import com.example.nss.shared.exception.ServiceFailure;
 import com.example.nss.veterinary.repository.VetNotificationRow;
 import com.example.nss.veterinary.repository.VeterinaryNotificationRepository;
 import java.nio.charset.StandardCharsets;
@@ -18,11 +18,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor

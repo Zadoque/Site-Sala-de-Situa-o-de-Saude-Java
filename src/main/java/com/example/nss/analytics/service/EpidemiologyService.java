@@ -16,8 +16,8 @@ import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.PublicationMetadataRow;
 import com.example.nss.analytics.repository.TerritoryCatalog;
-import com.example.nss.shared.service.CsvCellEncoder;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
+import com.example.nss.shared.service.CsvCellEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -79,7 +79,9 @@ public class EpidemiologyService {
     if (geography == Geography.MUNICIPALITY && filter.regionCode() != null) {
       territories =
           territories.stream()
-              .filter(entry -> filter.regionCode().equals(regionOf(entry.territoryId().substring(0, 2))))
+              .filter(
+                  entry ->
+                      filter.regionCode().equals(regionOf(entry.territoryId().substring(0, 2))))
               .toList();
     }
     List<String> mappedIds = territories.stream().map(TerritoryCatalog.Entry::territoryId).toList();
@@ -143,12 +145,14 @@ public class EpidemiologyService {
     return result;
   }
 
-  @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0), #p1)")
+  @PreAuthorize(
+      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0), #p1)")
   public AnalyticsResponse query(String geography, EpidemiologyFilterRequest request) {
     return query(mapper.toGeography(geography), request);
   }
 
-  @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0.geography()), @analyticsMapper.toFilterRequest(#p0))")
+  @PreAuthorize(
+      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0.geography()), @analyticsMapper.toFilterRequest(#p0))")
   public byte[] export(EpidemiologyExportRequest request) {
     Geography geography = mapper.toGeography(request.geography());
     EpidemiologyFilterRequest filter = mapper.toFilterRequest(request);
@@ -158,10 +162,11 @@ public class EpidemiologyService {
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,name,notificationsTotal,disclaimer\n");
     for (TerritoryItemResponse item : response.items()) {
       csv.append("notifications,ANALYTICS_GOLD,")
-          .append(CsvCellEncoder.encode(
-              response.sourceExtractedAt() == null
-                  ? "UNAVAILABLE"
-                  : response.sourceExtractedAt().toString()))
+          .append(
+              CsvCellEncoder.encode(
+                  response.sourceExtractedAt() == null
+                      ? "UNAVAILABLE"
+                      : response.sourceExtractedAt().toString()))
           .append(',')
           .append(CsvCellEncoder.encode(item.code()))
           .append(',')
@@ -193,7 +198,8 @@ public class EpidemiologyService {
         geography, filter, null, CoverageStatus.UNAVAILABLE, 0L, 0L, null, List.of(), null);
   }
 
-  private List<TerritoryCatalog.Entry> areaEntries(Geography geography, EpidemiologyFilterRequest filter) {
+  private List<TerritoryCatalog.Entry> areaEntries(
+      Geography geography, EpidemiologyFilterRequest filter) {
     if (geography == Geography.REGION) {
       return EpidemiologyFilterRequest.REGION_CODES.stream()
           .filter(

@@ -6,5 +6,4 @@ public class StepUpRequiredException extends RuntimeException {
   public StepUpRequiredException() {
     super("Reautenticação necessária para esta operação");
   }
-
 }

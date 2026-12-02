@@ -139,14 +139,12 @@ class AdminUserServiceTest {
     User actor = user(6L, "admin@example.com", AccountType.ADMIN);
     when(users.findById(6L)).thenReturn(Optional.of(actor));
     when(users.saveAndFlush(actor)).thenReturn(actor);
-    assertThrows(
-        IllegalArgumentException.class, () -> service.setActive(6L, false));
+    assertThrows(IllegalArgumentException.class, () -> service.setActive(6L, false));
     assertEquals(true, service.setActive(6L, true).active());
 
     User otherAdmin = user(7L, "other@example.com", AccountType.ADMIN);
     when(users.findById(7L)).thenReturn(Optional.of(otherAdmin));
-    assertThrows(
-        IllegalArgumentException.class, () -> service.setActive(7L, false));
+    assertThrows(IllegalArgumentException.class, () -> service.setActive(7L, false));
   }
 
   @Test
@@ -169,8 +167,7 @@ class AdminUserServiceTest {
   void rejectsOperationsForUnknownUsers() {
     when(users.findById(99L)).thenReturn(Optional.empty());
 
-    assertThrows(
-        IllegalArgumentException.class, () -> service.setActive(99L, false));
+    assertThrows(IllegalArgumentException.class, () -> service.setActive(99L, false));
     assertThrows(IllegalArgumentException.class, () -> service.resetPassword(99L, "proof"));
   }
 

@@ -14,7 +14,8 @@ class EpidemiologyFilterRequestTest {
 
   @Test
   void optionalFilterValuesMayRemainNull() {
-    var request = new EpidemiologyFilterRequest(null, null, null, null, null, null, null, null, null);
+    var request =
+        new EpidemiologyFilterRequest(null, null, null, null, null, null, null, null, null);
 
     assertTrue(validator.validate(request).isEmpty());
   }
@@ -54,9 +55,12 @@ class EpidemiologyFilterRequestTest {
   void metadataAllowedValuesShareTheRequestConstraints() {
     assertEquals(Set.of("M", "F"), Set.copyOf(EpidemiologyFilterRequest.SEXES));
     assertEquals(
-        Set.of("LT1", "01_04", "05_09", "10_14", "15_19", "20_39", "40_59", "60_64", "65_69", "70_74", "75_79", "80_PLUS"),
+        Set.of(
+            "LT1", "01_04", "05_09", "10_14", "15_19", "20_39", "40_59", "60_64", "65_69", "70_74",
+            "75_79", "80_PLUS"),
         Set.copyOf(EpidemiologyFilterRequest.AGE_BANDS));
-    assertEquals(Set.of("N", "NE", "CO", "SE", "S"), Set.copyOf(EpidemiologyFilterRequest.REGION_CODES));
+    assertEquals(
+        Set.of("N", "NE", "CO", "SE", "S"), Set.copyOf(EpidemiologyFilterRequest.REGION_CODES));
   }
 
   private void assertViolation(EpidemiologyFilterRequest request, String message) {

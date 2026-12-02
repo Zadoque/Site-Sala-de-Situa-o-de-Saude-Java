@@ -28,7 +28,8 @@ public class AnimalAnalyticsAuthorization {
     long userId = accountId(authentication);
     List<String> scopes = repository.activeScopes(userId, "map.animal.view");
     if (scopes.stream().noneMatch(":"::equals)) {
-      throw new AccessDeniedException("O grant animal possui escopo incompatível com esta consulta");
+      throw new AccessDeniedException(
+          "O grant animal possui escopo incompatível com esta consulta");
     }
   }
 

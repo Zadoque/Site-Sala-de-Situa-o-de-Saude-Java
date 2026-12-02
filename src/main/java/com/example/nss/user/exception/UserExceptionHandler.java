@@ -1,20 +1,15 @@
 package com.example.nss.user.exception;
 
-import com.example.nss.shared.exception.ErrorResponseFactory;
 import com.example.nss.shared.dto.response.ErrorResponse;
 import com.example.nss.shared.exception.AuthStoreUnavailableException;
+import com.example.nss.shared.exception.ErrorResponseFactory;
 import com.example.nss.shared.exception.RateLimitExceededException;
-import com.example.nss.user.exception.AccessRequestTrackingNotFoundException;
-import com.example.nss.user.exception.AccessVerificationExpiredException;
-import com.example.nss.user.exception.ActiveSessionException;
-import com.example.nss.user.exception.LastChiefProtectedException;
-import com.example.nss.user.exception.StepUpRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 

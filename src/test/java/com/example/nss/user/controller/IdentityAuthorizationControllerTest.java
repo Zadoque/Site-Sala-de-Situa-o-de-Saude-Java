@@ -19,11 +19,7 @@ class IdentityAuthorizationControllerTest {
     when(authentication.getName()).thenReturn("admin@nss.test");
 
     when(service.assignRole(
-            42L,
-            "ANALISTA_DADOS",
-            "motivo",
-            "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",
-            "proof"))
+            42L, "ANALISTA_DADOS", "motivo", "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa", "proof"))
         .thenReturn(
             new UserSummaryResponse(
                 42L,

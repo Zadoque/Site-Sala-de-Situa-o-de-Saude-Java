@@ -1,7 +1,6 @@
 package com.example.nss.municipal.exception;
 
 import com.example.nss.municipal.dto.response.DuplicateUploadErrorResponse;
-import com.example.nss.municipal.exception.DuplicateUploadException;
 import com.example.nss.shared.security.filter.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;

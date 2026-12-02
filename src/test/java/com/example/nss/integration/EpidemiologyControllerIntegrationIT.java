@@ -28,9 +28,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -45,7 +45,8 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void returnsMunicipalityAnalyticsThroughTheRealService() throws Exception {
-    when(grantScope.isAllowed(any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
+    when(grantScope.isAllowed(
+            any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(8L, 5L));
@@ -69,18 +70,26 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void returnsUnavailableForAnUnsupportedNeighborhoodDrilldown() throws Exception {
-    when(grantScope.isAllowed(any(Authentication.class), eq(Geography.NEIGHBORHOOD), any(EpidemiologyFilterRequest.class)))
+    when(grantScope.isAllowed(
+            any(Authentication.class),
+            eq(Geography.NEIGHBORHOOD),
+            any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
-    var result = mockMvc
-        .perform(
-            get("/api/v1/epidemiology/neighborhoods")
-                .with(
-                    user("analyst@nss.test")
-                        .authorities(new SimpleGrantedAuthority("PERM_map.human.view")))
-                .param("municipalityCode", "3302403"))
-        .andReturn();
+    var result =
+        mockMvc
+            .perform(
+                get("/api/v1/epidemiology/neighborhoods")
+                    .with(
+                        user("analyst@nss.test")
+                            .authorities(new SimpleGrantedAuthority("PERM_map.human.view")))
+                    .param("municipalityCode", "3302403"))
+            .andReturn();
 
-    verify(grantScope).isAllowed(any(Authentication.class), eq(Geography.NEIGHBORHOOD), any(EpidemiologyFilterRequest.class));
+    verify(grantScope)
+        .isAllowed(
+            any(Authentication.class),
+            eq(Geography.NEIGHBORHOOD),
+            any(EpidemiologyFilterRequest.class));
     org.junit.jupiter.api.Assertions.assertEquals(200, result.getResponse().getStatus());
     org.junit.jupiter.api.Assertions.assertTrue(
         result.getResponse().getContentAsString().contains("\"totalNotifications\":null"));
@@ -134,7 +143,8 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void administratorRoleReceivesTheAutomaticHumanMapAuthority() throws Exception {
-    when(grantScope.isAllowed(any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
+    when(grantScope.isAllowed(
+            any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(2L, 2L));
@@ -155,7 +165,11 @@ class EpidemiologyControllerIntegrationIT {
   void deniesDirectServiceInvocationBeforeRepositoryAccess() {
     org.junit.jupiter.api.Assertions.assertThrows(
         AccessDeniedException.class,
-        () -> service.query("MUNICIPALITY", new EpidemiologyFilterRequest("DENG", 2026, null, null, null, null, null, null, null)));
+        () ->
+            service.query(
+                "MUNICIPALITY",
+                new EpidemiologyFilterRequest(
+                    "DENG", 2026, null, null, null, null, null, null, null)));
     verifyNoInteractions(repository);
   }
 

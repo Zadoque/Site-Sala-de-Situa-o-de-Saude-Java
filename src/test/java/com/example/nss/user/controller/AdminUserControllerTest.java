@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.dto.request.ActivationRequest;
 import com.example.nss.user.dto.response.InvitationResponse;
 import com.example.nss.user.dto.response.ManagedUserResponse;
 import com.example.nss.user.dto.response.UserPageResponse;
-import com.example.nss.user.dto.request.AccountInvitationRequest;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.service.AdminUserService;
 import java.util.List;

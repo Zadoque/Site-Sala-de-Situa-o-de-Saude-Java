@@ -306,8 +306,7 @@ class FirstAccessServiceTest {
     when(encoder.encode("NewPassword123!")).thenReturn("encoded-reset");
 
     service.completePasswordReset(
-        new PasswordResetCompleteRequest(
-            "RESET@NSS.TEST", "reset-token", "NewPassword123!"));
+        new PasswordResetCompleteRequest("RESET@NSS.TEST", "reset-token", "NewPassword123!"));
 
     assertEquals("encoded-reset", user.getPassword());
     org.junit.jupiter.api.Assertions.assertNotNull(user.getPasswordCreatedAt());

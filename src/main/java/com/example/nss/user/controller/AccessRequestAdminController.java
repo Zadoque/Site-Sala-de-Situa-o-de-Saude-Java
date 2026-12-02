@@ -30,8 +30,7 @@ public class AccessRequestAdminController {
       @RequestHeader("Idempotency-Key") String idempotencyKey,
       @RequestHeader("X-Step-Up-Proof") String stepUpProof,
       @Valid @RequestBody AccessDecisionRequest input) {
-    var result =
-        service.decide(requestId, input, idempotencyKey, stepUpProof);
+    var result = service.decide(requestId, input, idempotencyKey, stepUpProof);
     return ResponseEntity.ok(result);
   }
 }

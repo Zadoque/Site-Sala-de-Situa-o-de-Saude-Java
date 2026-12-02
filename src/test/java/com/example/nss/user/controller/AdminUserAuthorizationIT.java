@@ -6,8 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.nss.user.dto.response.UserPageResponse;
 import com.example.nss.user.security.CustomUserDetailsService;
-import com.example.nss.user.service.StepUpProofService;
 import com.example.nss.user.service.AdminUserService;
+import com.example.nss.user.service.StepUpProofService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

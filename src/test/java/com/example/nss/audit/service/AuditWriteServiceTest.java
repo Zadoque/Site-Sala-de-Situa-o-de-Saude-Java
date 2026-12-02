@@ -18,7 +18,8 @@ class AuditWriteServiceTest {
     var service = new AuditWriteService(repository);
     var requestId = UUID.randomUUID();
     var revisionId = UUID.randomUUID();
-    var context = new RequestAuditContext(requestId.toString(), "https://nss.test", "/api/v1/posts");
+    var context =
+        new RequestAuditContext(requestId.toString(), "https://nss.test", "/api/v1/posts");
 
     service.recordCmsSuccess(
         7L, "CMS_POST_CREATED", revisionId, "DRAFT", "checksum", null, null, context);

@@ -44,14 +44,9 @@ class AccessRequestAdminControllerTest {
 
     var response =
         new AccessRequestAdminController(service)
-            .decide(
-                id,
-                "key",
-                "proof",
-                new AccessDecisionRequest("REJECT", "reason", null));
+            .decide(id, "key", "proof", new AccessDecisionRequest("REJECT", "reason", null));
 
     assertEquals(200, response.getStatusCode().value());
-    verify(service)
-        .decide(id, new AccessDecisionRequest("REJECT", "reason", null), "key", "proof");
+    verify(service).decide(id, new AccessDecisionRequest("REJECT", "reason", null), "key", "proof");
   }
 }

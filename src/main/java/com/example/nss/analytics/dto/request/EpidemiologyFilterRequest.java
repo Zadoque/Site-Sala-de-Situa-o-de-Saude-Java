@@ -41,5 +41,4 @@ public record EpidemiologyFilterRequest(
       String districtCode) {
     this(disease, year, month, sex, ageBand, municipalityCode, districtCode, null, null);
   }
-
 }

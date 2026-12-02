@@ -1,9 +1,9 @@
 package com.example.nss.user.service;
 
+import com.example.nss.shared.exception.AuthStoreUnavailableException;
 import com.example.nss.user.entity.RefreshSession;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.ActiveSessionException;
-import com.example.nss.shared.exception.AuthStoreUnavailableException;
 import com.example.nss.user.repository.UserRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -89,7 +89,8 @@ public class RefreshSessionService {
   public String currentGeneration(Long userId) {
     String generation = redisOperation(() -> redis.opsForValue().get(activeKey(userId)));
     if (generation == null || generation.isBlank())
-      throw new AuthStoreUnavailableException(new IllegalStateException("Sessão ativa sem geração"));
+      throw new AuthStoreUnavailableException(
+          new IllegalStateException("Sessão ativa sem geração"));
     return generation;
   }
 

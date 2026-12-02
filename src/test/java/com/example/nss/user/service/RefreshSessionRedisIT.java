@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.example.nss.shared.config.DedicatedRedis;
+import com.example.nss.shared.exception.AuthStoreUnavailableException;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.ActiveSessionException;
-import com.example.nss.shared.exception.AuthStoreUnavailableException;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
 import java.time.Duration;
@@ -159,7 +159,8 @@ class RefreshSessionRedisIT {
       String previousGeneration = service.currentGeneration(user.getId());
 
       service.revoke(previousToken);
-      assertThrows(AuthStoreUnavailableException.class, () -> service.currentGeneration(user.getId()));
+      assertThrows(
+          AuthStoreUnavailableException.class, () -> service.currentGeneration(user.getId()));
       service.issue(user);
 
       assertNotEquals(previousGeneration, service.currentGeneration(user.getId()));

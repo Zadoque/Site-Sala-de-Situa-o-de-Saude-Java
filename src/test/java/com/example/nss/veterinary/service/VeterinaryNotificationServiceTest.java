@@ -11,8 +11,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.veterinary.dto.mapper.VetNotificationMapper;
 import com.example.nss.shared.exception.ServiceFailure;
+import com.example.nss.veterinary.dto.mapper.VetNotificationMapper;
 import com.example.nss.veterinary.dto.request.VetCorrectionRequest;
 import com.example.nss.veterinary.dto.request.VetNotificationRequest;
 import com.example.nss.veterinary.repository.ExistingVetNotification;
@@ -77,8 +77,7 @@ class VeterinaryNotificationServiceTest {
         AccessDeniedException.class,
         () ->
             service.submit(
-                request(clinic, BigDecimal.ONE, "YEARS", null),
-                UUID.randomUUID().toString()));
+                request(clinic, BigDecimal.ONE, "YEARS", null), UUID.randomUUID().toString()));
     verify(repository).hasActiveClinic(clinic, 9L);
     org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findBySourceEvent(any());
   }
@@ -110,9 +109,7 @@ class VeterinaryNotificationServiceTest {
     assertThrows(
         ServiceFailure.class,
         () ->
-            service.submit(
-                request(clinic, BigDecimal.TEN, "YEARS", "3301009"),
-                event.toString()));
+            service.submit(request(clinic, BigDecimal.TEN, "YEARS", "3301009"), event.toString()));
   }
 
   @Test
@@ -265,8 +262,7 @@ class VeterinaryNotificationServiceTest {
     when(repository.userId("vet@nss.test")).thenReturn(7L);
     when(repository.lockNotificationClinic(notification)).thenReturn(clinic);
     when(repository.isActiveMember(clinic, 7L)).thenReturn(false);
-    when(repository.completedCorrection(
-            7L, "notification:correct:" + notification, key))
+    when(repository.completedCorrection(7L, "notification:correct:" + notification, key))
         .thenReturn(UUID.randomUUID());
 
     assertThrows(

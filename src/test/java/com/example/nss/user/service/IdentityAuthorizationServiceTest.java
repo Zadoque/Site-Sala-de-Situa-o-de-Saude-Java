@@ -6,15 +6,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.user.entity.User;
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.user.dto.mapper.UserMapper;
 import com.example.nss.user.dto.response.UserSummaryResponse;
-import com.example.nss.shared.exception.IdempotencyConflictException;
+import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.user.repository.IdentityAuthorizationRepository;
@@ -22,9 +22,9 @@ import com.example.nss.user.repository.IdentityAuthorizationRepository.Authoriza
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -51,7 +51,8 @@ class IdentityAuthorizationServiceTest {
     actor.setId(ACTOR);
     when(users.entityByEmail("actor@example.test")).thenReturn(actor);
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken("actor@example.test", "n/a", "ROLE_ADMIN"));
+        .setAuthentication(
+            new TestingAuthenticationToken("actor@example.test", "n/a", "ROLE_ADMIN"));
     lenient().when(users.entityByEmail("actor@example.test")).thenReturn(actor);
     lenient().when(repository.mayMutateRoles(ACTOR)).thenReturn(true);
     lenient().when(repository.isChief(ACTOR)).thenReturn(true);
@@ -98,11 +99,14 @@ class IdentityAuthorizationServiceTest {
   @Test
   void requiresStepUpInsideRoleUseCasesBeforeIdempotencyOrMutation() {
     org.mockito.Mockito.doThrow(new StepUpRequiredException())
-        .when(stepUpProofs).requireValid(eq("invalid"), any(User.class));
+        .when(stepUpProofs)
+        .requireValid(eq("invalid"), any(User.class));
 
-    assertThrows(StepUpRequiredException.class,
+    assertThrows(
+        StepUpRequiredException.class,
         () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "invalid"));
-    assertThrows(StepUpRequiredException.class,
+    assertThrows(
+        StepUpRequiredException.class,
         () -> service.revokeRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "invalid"));
 
     verify(repository, never()).idempotency(anyLong(), anyString(), any());
@@ -248,8 +252,7 @@ class IdentityAuthorizationServiceTest {
     when(repository.lockTarget(TARGET)).thenReturn(true);
     when(repository.revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic)).thenReturn(1);
 
-    assertEquals(
-        summary(), service.revokeGrant(TARGET, "map.animal.view", "motivo", clinic, KEY));
+    assertEquals(summary(), service.revokeGrant(TARGET, "map.animal.view", "motivo", clinic, KEY));
 
     verify(repository).revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic);
     verify(repository).complete(ACTOR, route, UUID.fromString(KEY));
@@ -281,8 +284,7 @@ class IdentityAuthorizationServiceTest {
     claim(route);
     when(repository.mayRevokeGrant(ACTOR)).thenReturn(true);
     when(repository.lockTarget(TARGET)).thenReturn(true);
-    when(repository.revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic))
-        .thenReturn(1);
+    when(repository.revokeGrant(TARGET, ACTOR, "map.animal.view", "motivo", clinic)).thenReturn(1);
 
     assertEquals(
         summary(), service.revokeGrant(TARGET, "MAP.ANIMAL.VIEW", " motivo ", clinic, KEY));
@@ -402,6 +404,7 @@ class IdentityAuthorizationServiceTest {
   }
 
   private UserSummaryResponse summary() {
-    return new UserSummaryResponse(TARGET, "Ana", "ana@example.test", List.of(), List.of(), 1L, true, List.of());
+    return new UserSummaryResponse(
+        TARGET, "Ana", "ana@example.test", List.of(), List.of(), 1L, true, List.of());
   }
 }

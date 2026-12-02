@@ -6,5 +6,4 @@ public class IdempotencyConflictException extends RuntimeException {
   public IdempotencyConflictException() {
     super("Idempotency-Key já utilizado");
   }
-
 }

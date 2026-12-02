@@ -31,16 +31,14 @@ public class BulletinAdminController {
   @PostMapping("/{id}/decision")
   @PreAuthorize("hasAnyRole('CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public PublicBulletinResponse decision(
-      @PathVariable UUID id,
-      @Valid @RequestBody BulletinDecisionRequest input) {
+      @PathVariable UUID id, @Valid @RequestBody BulletinDecisionRequest input) {
     return service.decision(id, input.decision(), input.expectedVersion());
   }
 
   @PostMapping("/{id}/unpublish")
   @PreAuthorize("hasRole('CHEFE_GERAL')")
   public PublicBulletinResponse unpublish(
-      @PathVariable UUID id,
-      @Valid @RequestBody BulletinUnpublishRequest input) {
+      @PathVariable UUID id, @Valid @RequestBody BulletinUnpublishRequest input) {
     return service.unpublish(id, input.expectedVersion());
   }
 }

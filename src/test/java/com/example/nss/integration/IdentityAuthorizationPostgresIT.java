@@ -12,8 +12,8 @@ import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.exception.LastChiefProtectedException;
 import com.example.nss.user.repository.UserRepository;
-import com.example.nss.user.service.IdentityAuthorizationService;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.IdentityAuthorizationService;
 import com.example.nss.user.service.RefreshSessionService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,11 +23,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.security.authentication.TestingAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -231,7 +231,10 @@ class IdentityAuthorizationPostgresIT {
         agent.getId());
     jdbc.update(
         "INSERT INTO veterinary.clinic_memberships(user_id, clinic_id, status) VALUES (?,?, 'ACTIVE'),(?,?, 'ACTIVE')",
-        agent.getId(), clinic, target.getId(), clinic);
+        agent.getId(),
+        clinic,
+        target.getId(),
+        clinic);
     SecurityContextHolder.getContext()
         .setAuthentication(
             new TestingAuthenticationToken(agent.getEmail(), "n/a", "ROLE_AGENTE_EPIDEMIOLOGICO"));
@@ -277,7 +280,8 @@ class IdentityAuthorizationPostgresIT {
                 actor.getId(),
                 "CHEFE_GERAL",
                 "rotação",
-                UUID.randomUUID().toString(), stepUpProof));
+                UUID.randomUUID().toString(),
+                stepUpProof));
   }
 
   private User persist(String email, String name, AccountType type) {

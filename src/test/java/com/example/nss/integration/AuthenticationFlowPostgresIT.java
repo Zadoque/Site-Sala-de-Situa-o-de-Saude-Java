@@ -83,9 +83,7 @@ class AuthenticationFlowPostgresIT {
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + oldToken))
         .andExpect(status().isUnauthorized());
     mockMvc
-        .perform(
-            get("/api/v1/users/me")
-                .header("Authorization", "Bearer " + accessToken(fresh)))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken(fresh)))
         .andExpect(status().isOk());
   }
 
@@ -164,7 +162,8 @@ class AuthenticationFlowPostgresIT {
     expiredUser.setId(999L);
     expiredUser.setAccountVersion(0L);
     expiredUser.setEmail("expired@nss.test");
-    String expired = new JwtService(JWT_SECRET, -1).generateToken(expiredUser, "expired-test-session");
+    String expired =
+        new JwtService(JWT_SECRET, -1).generateToken(expiredUser, "expired-test-session");
 
     mockMvc
         .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
