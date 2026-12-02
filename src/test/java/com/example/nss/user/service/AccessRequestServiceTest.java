@@ -145,6 +145,7 @@ class AccessRequestServiceTest {
     actor.setId(1L);
     when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
     when(repository.findRecipient(requestId)).thenReturn("applicant@nss.test");
+    when(repository.claimDecision(anyString(), anyString(), any(), anyString())).thenReturn(true);
     when(repository.updateDecision(requestId, "REJECTED", "REJECT", reason)).thenReturn(1);
     when(repository.findStatus(requestId))
         .thenReturn(new AccessRequestStatus(requestId, "REJECTED", Instant.now(), null));

@@ -197,13 +197,30 @@ public class AccessRequestRepository {
         requestId);
   }
 
-  public void claimDecision(String principal, String route, UUID key, String requestHash) {
-    jdbc.update(
-        "INSERT INTO operational.idempotency_records(principal_key, route_key, idempotency_key, request_sha256, status, expires_at) VALUES (?, ?, ?, ?, 'PROCESSING', now() + interval '24 hours')",
-        principal,
-        route,
-        key,
-        requestHash);
+  public boolean claimDecision(String principal, String route, UUID key, String requestHash) {
+    int inserted =
+        jdbc.update(
+            "INSERT INTO operational.idempotency_records(principal_key, route_key, idempotency_key, request_sha256, status, expires_at) VALUES (?, ?, ?, ?, 'PROCESSING', now() + interval '24 hours') ON CONFLICT DO NOTHING",
+            principal,
+            route,
+            key,
+            requestHash);
+    if (inserted == 1) return true;
+    var existing =
+        jdbc
+            .query(
+                "SELECT request_sha256, status FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=?",
+                (rs, row) -> new String[] {rs.getString("request_sha256"), rs.getString("status")},
+                principal,
+                route,
+                key)
+            .stream()
+            .findFirst();
+    if (existing.isEmpty()
+        || !requestHash.equals(existing.get()[0])
+        || !"COMPLETED".equals(existing.get()[1]))
+      throw new com.example.nss.shared.exception.IdempotencyConflictException();
+    return false;
   }
 
   public int updateDecision(UUID id, String status, String decision, String reason) {

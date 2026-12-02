@@ -165,11 +165,13 @@ public class AccessRequestService {
     }
     String route = "POST:/api/v1/access-requests/" + requestId + "/decision";
     String recipient = repository.findRecipient(requestId);
-    repository.claimDecision(
-        principal,
-        route,
-        key,
-        sha256(input.decision() + "\u0000" + input.reason() + "\u0000" + input.targetRoles()));
+    boolean claimed =
+        repository.claimDecision(
+            principal,
+            route,
+            key,
+            sha256(input.decision() + "\u0000" + input.reason() + "\u0000" + input.targetRoles()));
+    if (!claimed) return mapper.toStatusResponse(repository.findStatus(requestId));
     String status = decision.equals("APPROVE") ? "APPROVED" : "REJECTED";
     int changed = repository.updateDecision(requestId, status, decision, input.reason());
     if (changed != 1)

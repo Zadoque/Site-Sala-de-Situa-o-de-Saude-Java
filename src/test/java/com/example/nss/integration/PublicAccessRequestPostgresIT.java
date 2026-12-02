@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.nss.shared.exception.IdempotencyConflictException;
 import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.shared.service.MailService;
 import com.example.nss.user.dto.request.AccessDecisionRequest;
@@ -16,19 +17,23 @@ import com.example.nss.user.dto.request.AccessRequestRequest;
 import com.example.nss.user.dto.response.AccessRequestStatusResponse;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
+import com.example.nss.user.repository.AccessRequestRepository;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.service.AccessRequestService;
 import com.example.nss.user.service.StepUpProofService;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -38,6 +43,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -58,6 +64,7 @@ class PublicAccessRequestPostgresIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired AccessRequestService accessRequests;
   @Autowired UserRepository users;
+  @MockitoSpyBean AccessRequestRepository repository;
   @MockitoBean AuthRateLimiter rateLimiter;
   @MockitoBean MailService mailService;
   @MockitoBean StepUpProofService stepUpProofs;
@@ -275,7 +282,7 @@ class PublicAccessRequestPostgresIT {
   }
 
   @Test
-  void persistsDecisionOutboxAuditAndRejectsReplayedDecisionKey() {
+  void persistsDecisionOutboxAuditAndReplaysOnlyTheSameDecisionKeyAndPayload() {
     UUID requestId = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,status) VALUES(?,?,?,?,?,?,?)",
@@ -312,9 +319,153 @@ class PublicAccessRequestPostgresIT {
             "SELECT count(*) FROM audit.user_activity_events WHERE resource_id=? AND event_code='ACCESS_REQUEST_DECISION'",
             Integer.class,
             requestId.toString()));
+    assertEquals("REJECTED", decideAsAdmin(requestId, decision, key, "reviewer@nss.test").status());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_USUARIO_COMUM"));
+    try {
+      assertThrows(
+          AccessDeniedException.class,
+          () -> accessRequests.decide(requestId, decision, key, "test-step-up-proof"));
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
     assertThrows(
-        DataIntegrityViolationException.class,
-        () -> decideAsAdmin(requestId, decision, key, "reviewer@nss.test"));
+        IdempotencyConflictException.class,
+        () ->
+            decideAsAdmin(
+                requestId,
+                new AccessDecisionRequest("REJECT", "Different reason", null),
+                key,
+                "reviewer@nss.test"));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM audit.user_activity_events WHERE resource_id=? AND event_code='ACCESS_REQUEST_DECISION'",
+            Integer.class,
+            requestId.toString()));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM messaging.outbox WHERE dedupe_key=?",
+            Integer.class,
+            "access-request:" + requestId + ":ACCESS_DENIED"));
+  }
+
+  @Test
+  void concurrentSameKeyDecisionReplaysOneAtomicResult() throws Exception {
+    UUID requestId = UUID.randomUUID();
+    String email = "concurrent-decision@nss.test";
+    persist(email, "Concurrent reviewer", AccountType.ADMIN);
+    jdbc.update(
+        "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,status) VALUES(?,?,?,?,?,?,?)",
+        requestId,
+        "NSS-CONCURRENT-" + requestId.toString().substring(0, 8),
+        "concurrent-applicant@nss.test",
+        "Applicant",
+        "Concurrent decision",
+        "USUARIO_COMUM",
+        "PENDING_REVIEW");
+    String key = UUID.randomUUID().toString();
+    var command = new AccessDecisionRequest("REJECT", "Duplicate request", null);
+    var ready = new CountDownLatch(2);
+    var start = new CountDownLatch(1);
+    var pool = Executors.newFixedThreadPool(2);
+    try {
+      var first =
+          pool.submit(
+              () -> {
+                ready.countDown();
+                start.await();
+                return decideAsAdmin(requestId, command, key, email);
+              });
+      var second =
+          pool.submit(
+              () -> {
+                ready.countDown();
+                start.await();
+                return decideAsAdmin(requestId, command, key, email);
+              });
+      assertEquals(true, ready.await(5, TimeUnit.SECONDS));
+      start.countDown();
+      assertEquals("REJECTED", first.get(10, TimeUnit.SECONDS).status());
+      assertEquals("REJECTED", second.get(10, TimeUnit.SECONDS).status());
+    } finally {
+      pool.shutdownNow();
+    }
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM operational.idempotency_records WHERE route_key=? AND idempotency_key=? AND status='COMPLETED'",
+            Integer.class,
+            "POST:/api/v1/access-requests/" + requestId + "/decision",
+            UUID.fromString(key)));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM audit.user_activity_events WHERE resource_id=? AND event_code='ACCESS_REQUEST_DECISION'",
+            Integer.class,
+            requestId.toString()));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM messaging.outbox WHERE dedupe_key=?",
+            Integer.class,
+            "access-request:" + requestId + ":ACCESS_DENIED"));
+  }
+
+  @Test
+  void outboxFailureRollsBackDecisionAndIdempotencyClaim() {
+    UUID requestId = UUID.randomUUID();
+    String email = "rollback-decision@nss.test";
+    persist(email, "Rollback reviewer", AccountType.ADMIN);
+    jdbc.update(
+        "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,status) VALUES(?,?,?,?,?,?,?)",
+        requestId,
+        "NSS-ROLLBACK-" + requestId.toString().substring(0, 8),
+        "rollback-applicant@nss.test",
+        "Applicant",
+        "Rollback decision",
+        "USUARIO_COMUM",
+        "PENDING_REVIEW");
+    String key = UUID.randomUUID().toString();
+    org.mockito.Mockito.doThrow(new IllegalStateException("outbox unavailable"))
+        .when(repository)
+        .enqueueDecision(
+            org.mockito.ArgumentMatchers.eq(requestId),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString());
+
+    assertThrows(
+        DataAccessException.class,
+        () ->
+            decideAsAdmin(
+                requestId, new AccessDecisionRequest("REJECT", "Rollback", null), key, email));
+
+    assertEquals(
+        "PENDING_REVIEW",
+        jdbc.queryForObject(
+            "SELECT status FROM identity.access_requests WHERE id=?", String.class, requestId));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM operational.idempotency_records WHERE route_key=? AND idempotency_key=?",
+            Integer.class,
+            "POST:/api/v1/access-requests/" + requestId + "/decision",
+            UUID.fromString(key)));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM audit.user_activity_events WHERE resource_id=? AND event_code='ACCESS_REQUEST_DECISION'",
+            Integer.class,
+            requestId.toString()));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM messaging.outbox WHERE dedupe_key=?",
+            Integer.class,
+            "access-request:" + requestId + ":ACCESS_DENIED"));
   }
 
   @Test
