@@ -47,7 +47,7 @@ public class CmsAssetRepository {
 
   public List<OrphanAsset> findExpiredOrphans(int retentionDays) {
     return jdbc.query(
-        "SELECT a.id,a.object_key FROM cms.assets a WHERE a.legal_hold=false AND a.created_at < now() - (? * interval '1 day') AND NOT EXISTS (SELECT 1 FROM cms.asset_references r WHERE r.asset_id=a.id)",
+        "SELECT a.id,a.object_key FROM cms.assets a WHERE a.legal_hold=false AND a.created_at < now() - (? * interval '1 day') AND NOT EXISTS (SELECT 1 FROM cms.asset_references r WHERE r.asset_id=a.id) FOR UPDATE OF a",
         (rs, row) -> new OrphanAsset(rs.getObject(1, UUID.class), rs.getString(2)),
         retentionDays);
   }

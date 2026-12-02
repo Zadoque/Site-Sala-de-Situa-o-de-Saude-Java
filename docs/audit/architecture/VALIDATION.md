@@ -100,3 +100,7 @@
 - No conjunto direcionado, os 51 casos de `IdentityAuthorizationServiceTest`, `IdentityAuthorizationControllerTest`, `EpidemiologyRepositoryPostgresIT`, `AnalyticsResponseCacheTest`, `EpidemiologyServiceTest` e `JwtAuthorizationRevocationPostgresIT` passaram. A execução agrupada também tentou `IdentityAuthorizationPostgresIT`, inicialmente com fixture incompleto; após correção pontual, `./mvnw -Dtest=IdentityAuthorizationPostgresIT test` passou 4/4 (1m27s).
 - A integração validou que prova inválida mantém o contrato `403 STEP_UP_REQUIRED`; as mutações diretas de papel passaram com prova válida e sessão ativa. A precedência de `UserExceptionHandler` sobre o catch-all global preserva os erros específicos da feature quando a exceção vem do caso de uso transacional.
 - Setup final local: `.env.local.test`, segredo JWT Base64 temporário e `SPRING_DATA_REDIS_URL`/`AUTH_RATE_LIMIT_REDIS_URL=redis://localhost:16380`; os valores foram apenas variáveis do processo. Não houve reinício ou limpeza do Redis existente.
+
+### M4 — concorrência entre coleta e referência de mídia
+
+- `./mvnw -Dtest=CmsAssetRepositoryPostgresIT test` — BUILD SUCCESS, PostgreSQL 16, 1/1 (20,9s). O teste confirma via `pg_stat_activity` que a inserção concorrente aguarda o lock do órfão; após commit da coleta, a FK rejeita a referência e arquivo/linha não existem.

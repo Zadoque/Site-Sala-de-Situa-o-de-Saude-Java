@@ -229,3 +229,11 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Total: 400m conservador e 280m otimizado; a projeção otimizada cabe por cerca de 35m, desde que a hipótese M4 se confirme. Nenhum gate ou critério foi removido.
 - M4 recomeça pela próxima família de alto risco ainda pendente, agrupando apenas arquivos com a mesma responsabilidade/dependência e usando verificações determinísticas como filtro, não como substituto da leitura semântica exigida.
+
+### Checkpoint CP-011 — M4, primeiro grupo semântico (2026-12-02)
+
+- Hora: 01:47 BRT; cerca de 5h10m restam até o limite original. A reabertura restrita de S-003/IND-012 foi publicada em 23m, abaixo dos 40m de orçamento inicial. M4 segue ativo.
+- Revisados em conjunto: `CmsAssetService`, `CmsAssetReferenceService`, `CmsAssetGarbageCollector` e `CmsAssetRepository`; Graphify guiou os pontos de chamada, e leitura atual/`rg` confirmou atores, transações, referências e testes. O grafo disponível é baseline anterior e foi tratado apenas como índice.
+- Encontrada e corrigida uma corrida concreta: a coleta podia excluir o arquivo após selecionar um órfão enquanto uma anexação concorrente inseria referência; a FK impedia a exclusão da linha, mas deixava a referência sem objeto. `findExpiredOrphans()` agora bloqueia cada asset com `FOR UPDATE OF a` até a remoção física e condicional no mesmo escopo transacional. `CmsAssetRepositoryPostgresIT` reproduziu a concorrência e passou 1/1.
+- `S-004` registrado em FINDINGS.csv; estes quatro arquivos saem da fila M4: projeção de 98 para revisão profunda + 133 agrupáveis. O trabalho é agrupado pela fronteira mídia/referência/coleta; o teste determinístico PostgreSQL valida o interleaving.
+- Projeção permanece 400m conservador / 280m otimizado para marcos restantes, sem reestimar ganho de produtividade a partir de um único grupo; restam ~310m, margem teórica ~30m. O próximo grupo M4 será escolhido por risco e dependência, mantendo gates e escopo.
