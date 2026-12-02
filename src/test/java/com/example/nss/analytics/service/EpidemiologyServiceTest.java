@@ -18,6 +18,7 @@ import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
 import com.example.nss.analytics.repository.TerritoryCatalog;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -198,7 +199,7 @@ class EpidemiologyServiceTest {
     when(repository.metadataCatalog())
         .thenReturn(
             List.of(
-                new MetadataCatalogRow("DENG", 2024, List.of(1, 2), false),
+                new MetadataCatalogRow("DENG", 2024, List.of(2, 1, 2), false),
                 new MetadataCatalogRow("DENG", 2026, List.of(3), false),
                 new MetadataCatalogRow("SIFA", 2025, List.of(1), true)));
     when(repository.diseases())
@@ -380,12 +381,82 @@ class EpidemiologyServiceTest {
         List.of("CO", "N", "NE", "S", "SE"),
         regions.items().stream().map(TerritoryItemResponse::code).sorted().toList());
 
-    for (String region : List.of("N", "NE", "SE", "S", "CO")) {
+    Map<String, List<String>> statesByRegion =
+        Map.of(
+            "N", List.of("11", "12", "13", "14", "15", "16", "17"),
+            "NE", List.of("21", "22", "23", "24", "25", "26", "27", "28", "29"),
+            "SE", List.of("31", "32", "33", "35"),
+            "S", List.of("41", "42", "43"),
+            "CO", List.of("50", "51", "52", "53"));
+    for (String region : statesByRegion.keySet()) {
       var states =
           service.query(
               Geography.STATE,
               new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, null, null, null, region));
-      assertFalse(states.items().isEmpty());
+      assertEquals(
+          statesByRegion.get(region),
+          states.items().stream().map(TerritoryItemResponse::code).toList());
     }
+  }
+
+  @Test
+  void regionQueryWithRegionFilterReturnsOnlyTheSelectedRegion() {
+    when(repository.totals(any(), eq(Geography.REGION), any()))
+        .thenReturn(new EpidemiologyTotals(0L, 0L));
+    when(repository.aggregate(any(), eq(Geography.REGION), any())).thenReturn(List.of());
+
+    var response =
+        service.query(
+            Geography.REGION,
+            new EpidemiologyFilterRequest(null, null, null, null, null, null, null, null, "SE"));
+
+    assertEquals(
+        List.of("SE"), response.items().stream().map(TerritoryItemResponse::code).toList());
+  }
+
+  @Test
+  void zeroNotificationUnitTotalDoesNotMarkMunicipalityOnlyCoverage() {
+    when(catalog.forGeography("3301009", null, "MUNICIPALITY"))
+        .thenReturn(
+            List.of(
+                new TerritoryCatalog.Entry(
+                    "3301009", "Campos", "MUNICIPALITY", "3301009", null, "AVAILABLE")));
+    when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(new EpidemiologyTotals(0L, 0L));
+    when(repository.notificationUnitTotals(any())).thenReturn(new EpidemiologyTotals(0L, 0L));
+    when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
+
+    var response =
+        service.query(
+            Geography.MUNICIPALITY,
+            new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", null));
+
+    assertNull(response.coverage().territorialLevel());
+  }
+
+  @Test
+  void includesUnmappedNeighborhoodAggregatesWithKnownPrefixOnly() {
+    when(catalog.forGeography("3301009", "D1", "NEIGHBORHOOD"))
+        .thenReturn(
+            List.of(
+                new TerritoryCatalog.Entry(
+                    "CNES_BAIRRO:KNOWN", "Known", "NEIGHBORHOOD", "3301009", "D1", "AVAILABLE")));
+    when(repository.totals(any(), eq(Geography.NEIGHBORHOOD), any()))
+        .thenReturn(new EpidemiologyTotals(5L, 5L));
+    when(repository.aggregate(any(), eq(Geography.NEIGHBORHOOD), any()))
+        .thenReturn(
+            List.of(
+                new TerritoryAggregate("CNES_BAIRRO:KNOWN", 3L),
+                new TerritoryAggregate("CNES_BAIRRO:UNMAPPED", 2L),
+                new TerritoryAggregate("UNRELATED", 7L)));
+
+    var response =
+        service.query(
+            Geography.NEIGHBORHOOD,
+            new EpidemiologyFilterRequest(null, null, null, null, null, "3301009", "D1"));
+
+    assertEquals(
+        List.of("CNES_BAIRRO:KNOWN", "CNES_BAIRRO:UNMAPPED"),
+        response.items().stream().map(TerritoryItemResponse::code).toList());
   }
 }
