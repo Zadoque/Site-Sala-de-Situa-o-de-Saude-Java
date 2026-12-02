@@ -177,3 +177,19 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Projeção restante: 440m sem otimização versus 305m com a estratégia; margem teórica de 51m ante 356m disponíveis. A previsão depende especialmente da hipótese não medida de 120m para M4 e da duração PIT; se não couber, manter qualidade/gates e declarar o que não coube.
 - Próxima ação: iniciar M3 pela menor mudança com fronteira clara e verificar callers/testes afetados; seguir para M4 em grupos, sem reabrir S-003/G-013/G-017.
+
+### Checkpoint CP-008 — M3 concluído (2026-12-02)
+
+- Hora: 01:12 BRT; total desde 23:39:09 = 1h33m; restante até 06:57:09 = 5h45m. `2cf9cdc`/`8ba143b` já estão publicados; lote M3 segue em validação e será publicado neste checkpoint.
+- M3 levou cerca de 11m de tempo de parede desde CP-007, incluindo ajustes e uma integração com configuração temporária. Foram realocados três contratos/helpers sem mudar assinaturas; `PublicSearchController` agora só faz binding/delegação, e a orquestração é coberta por quatro unitários. Evidência: 70 unitários + 1 IT PostgreSQL passaram; tempo agregado de execução dos comandos foi ~103s, excluindo falhas de setup.
+- M4 permanece em 235 itens sem revisão semântica concluída (100 profundos + 135 em grupos); os três contratos movidos e PublicSearchService foram classificados no inventário. Não são adicionados à contagem de arquivos já revisados em profundidade.
+
+| Marco restante | Quantidade pendente | Produtividade observada | Projeção | Gargalo | Alternativa otimizada e projeção |
+|---|---|---|---:|---|---|
+| M4 | 100 profundos + 135 agrupáveis | nenhuma taxa por arquivo ainda; M3 não é comparável a leitura semântica | 240m | SQL, autorização, concorrência e fluxo pedem leitura contextual | agrupar por dependência/feature, aprofundar todos os de alto risco; **120m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 regras/casos em 13,85s no último comando direcionado | 40m | generalizar regra e controlar falsos positivos | implementar em camadas e rodar ArchUnit por incremento; **30m** |
+| M6 | 5 gates/grupos (Verify, JaCoCo, PIT, contratos/cache/OpenAPI, Graphify final) | comandos Maven direcionados levam 45–62s mais inicialização; PIT final não medido | 100m | duração de PIT e suíte integral desconhecida | serializar build, usar serviços existentes e rodar artefatos uma vez; **110m** |
+| M7 | 1 reconciliação/publicação final | não medido | 20m | depende dos gates | ledger/diff e push atômicos; **20m** |
+
+- Projeção restante revisada: 400m sem otimização e 280m após otimização, diante de ~345m disponíveis (65m de margem). O ganho de tempo observado em M3 não foi transferido a M4 como produtividade de leitura; a meta de 120m para 235 itens segue hipótese a validar. Priorizar segurança/qualidade se a amostra M4 mostrar que a hipótese falha.
+- Próxima ação: iniciar auditoria semântica agrupada M4 pelas features de maior risco, com Graphify como índice e revisão efetiva dos fluxos; preservar M5/M6 e os gates obrigatórios.

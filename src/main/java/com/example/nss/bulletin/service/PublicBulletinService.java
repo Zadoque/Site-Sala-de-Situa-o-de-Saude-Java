@@ -1,6 +1,6 @@
 package com.example.nss.bulletin.service;
 
-import com.example.nss.bulletin.api.PublicBulletinQuery;
+import com.example.nss.bulletin.service.PublicBulletinQuery;
 import com.example.nss.bulletin.dto.mapper.PublicBulletinMapper;
 import com.example.nss.bulletin.dto.response.PublicBulletinPageResponse;
 import com.example.nss.bulletin.dto.response.PublicBulletinResponse;

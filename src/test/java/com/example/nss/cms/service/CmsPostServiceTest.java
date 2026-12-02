@@ -8,7 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.audit.api.AuditEventRecorder;
+import com.example.nss.audit.service.AuditEventRecorder;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.exception.CmsVersionConflictException;

@@ -1,4 +1,4 @@
-package com.example.nss.shared.csv;
+package com.example.nss.shared.service;
 
 public final class CsvCellEncoder {
   private CsvCellEncoder() {}

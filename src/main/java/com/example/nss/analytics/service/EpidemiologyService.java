@@ -16,7 +16,7 @@ import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.PublicationMetadataRow;
 import com.example.nss.analytics.repository.TerritoryCatalog;
-import com.example.nss.shared.csv.CsvCellEncoder;
+import com.example.nss.shared.service.CsvCellEncoder;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

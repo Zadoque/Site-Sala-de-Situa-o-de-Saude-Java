@@ -92,8 +92,8 @@ class LayeredArchitectureTest {
   private static boolean publicContract(String sourceFeature, JavaClass target) {
     String targetPackage = target.getPackageName();
     return sourceFeature.equals("cms")
-        && (targetPackage.startsWith("com.example.nss.audit.api")
-            || targetPackage.startsWith("com.example.nss.bulletin.api")
+        && (target.getName().equals("com.example.nss.audit.service.AuditEventRecorder")
+            || target.getName().equals("com.example.nss.bulletin.service.PublicBulletinQuery")
             || targetPackage.startsWith("com.example.nss.bulletin.dto.response"));
   }
 

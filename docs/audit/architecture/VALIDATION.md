@@ -81,3 +81,10 @@
 - `./mvnw -B -DskipITs -Dtest=LayeredArchitectureTest test`: **32 passaram**; incluiu regras de localização, presença de política e política de classe restritiva.
 - `./mvnw -B -Dit.test=AuthControllerContractIT,PublicAccessRequestControllerIT,AdminUserAuthorizationIT,EpidemiologyControllerIntegrationIT test-compile failsafe:integration-test failsafe:verify`: repetição final **31 passaram, 0 falhas**.
 - A primeira execução dos ITs teve 5 falhas relacionadas a `/api/v1/auth/csrf`: o endpoint estava liberado no filtro, mas herdava `denyAll()` da classe. Foi adicionada regra `permitAll()` ao método; a repetição passou.
+
+### M3 — organização de fronteiras e busca pública
+
+- Movidos `AuditEventRecorder` para `audit.service`, `PublicBulletinQuery` para `bulletin.service` e `CsvCellEncoder` para `shared.service`; callers e teste do encoder foram atualizados. O contrato interfeature do audit continua interface-only; regra ArchUnit agora permite as duas interfaces pelo nome de tipo, não o pacote service inteiro.
+- A orquestração de `PublicSearchController` foi movida para `PublicSearchService`; seleção de `all/posts/bulletins`, normalização de `type`, filtros e paginação mantidos. Quatro unitários verificam composição, fontes não consultadas e type inválido.
+- `./mvnw -B -DskipITs -Dtest=PublicSearchServiceTest,CmsPostServiceTest,PublicBulletinServiceTest,CsvCellEncoderTest,EpidemiologyServiceTest,AnimalEpidemiologyServiceTest,LayeredArchitectureTest test`: **70 passaram**.
+- Com chaves JWT/outbox Base64 aleatórias de 64 bytes geradas temporariamente por `secrets` da biblioteca padrão Python, `./mvnw -B -Dit.test=PublicSearchPostgresIT test-compile failsafe:integration-test failsafe:verify`: **1 teste de integração passou** (5 requisições/assertivas de contrato no mesmo teste). Tentativas sem segredo falharam antes do contexto Spring; não representam falha funcional.

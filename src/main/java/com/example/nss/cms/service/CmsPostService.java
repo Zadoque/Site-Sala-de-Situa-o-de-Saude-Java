@@ -1,6 +1,6 @@
 package com.example.nss.cms.service;
 
-import com.example.nss.audit.api.AuditEventRecorder;
+import com.example.nss.audit.service.AuditEventRecorder;
 import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;

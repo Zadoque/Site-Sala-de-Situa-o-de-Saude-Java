@@ -1,7 +1,7 @@
 package com.example.nss.audit.service;
 
 import com.example.nss.audit.repository.AuditRepository;
-import com.example.nss.audit.api.AuditEventRecorder;
+import com.example.nss.audit.service.AuditEventRecorder;
 import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.security.AuthorizationDeniedRecorder;
 import java.util.UUID;

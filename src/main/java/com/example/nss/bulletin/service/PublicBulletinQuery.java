@@ -1,4 +1,4 @@
-package com.example.nss.bulletin.api;
+package com.example.nss.bulletin.service;
 
 import com.example.nss.bulletin.dto.response.PublicBulletinPageResponse;
 

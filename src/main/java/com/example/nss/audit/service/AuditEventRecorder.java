@@ -1,4 +1,4 @@
-package com.example.nss.audit.api;
+package com.example.nss.audit.service;
 
 import com.example.nss.shared.audit.RequestAuditContext;
 import java.util.UUID;
