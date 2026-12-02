@@ -287,3 +287,19 @@ Faixa das etapas: 15.5–26h; com cerca de 2h de margem, **18–28h**. Não incl
 
 - Total restante: 390m conservador e 270m otimizado, ante 292m disponíveis (22m de reserva hipotética). A meta de 8h ainda é alcançável apenas se a hipótese M4 se sustentar; nenhum critério/gate foi retirado. A faixa não quantificada de 18–28h continua sem suporte de medições homogêneas.
 - Próximo passo: seguir M4 em outra feature de alto risco, sem retestar as suítes já concluídas e sem reabrir M3 ou achados encerrados.
+
+### Checkpoint CP-015 — claims JWT e principal de autenticação (2026-12-02)
+
+- Hora: 02:09 BRT; cerca de 288m até o limite original 06:57:09. Graphify guiou a cadeia `JwtService`/`CustomUserDetailsService`/principal; o código atual, `UserRepository`, chamadores e testes existentes foram conferidos. Revisão semântica de quatro arquivos de alto risco: `JwtService`, `VersionedUserDetails`, `CustomUserDetailsService` e `RefreshSession` (modelo transitório Redis). `RefreshSessionService` e `JwtAuthenticationFilter` já tinham revisão focada e não foram reabertos.
+- Claims: access valida assinatura, tipo, expiração, id, geração da sessão e versões de autorização/conta; step-up também vincula usuário e geração e retorna falso em claims inválidas. O serviço recusa geração vazia e falha no startup para segredo Base64 inválido/fraco. O principal exige conta persistida, desabilita conta inativa e une account type, papéis ativos e grants ativos. Refresh guarda token hash no Redis, gira token atomicamente por Lua e vincula à credencial/versionamento atual.
+- Sem defeito novo reproduzido. `JwtServiceTest` (9 casos), `CustomUserDetailsServiceTest` (3 casos), filtro (registrados previamente em VALIDATION.md) e IT Redis foram consultados; nenhum foi reexecutado nesta revisão.
+- Fila M4 atualizada: 91 profundas + 127 agrupáveis. Quatro arquivos profundos concluídos; esta revisão levou aproximadamente 4m de parede, que não é taxa generalizável.
+
+| Marco restante | Quantidade objetiva | Produtividade observada | Tempo projetado | Gargalo | Estratégia alternativa e tempo após otimização |
+|---|---|---|---:|---|---|
+| M4 | 91 profundas + 127 agrupáveis | grupo de quatro arquivos de fronteira JWT em ~4m; amostra pequena e testes não reexecutados | 220m | dependências de domínio e autorização em arquivos heterogêneos | Graphify para callers, `rg` para usos e leitura por fluxo/risco: **106m (hipótese)** |
+| M5 | 13 categorias G-014 | ArchUnit 32 casos em 13,85s | 40m | exceções e cobertura entre módulos | regras por package/type em lote: **30m** |
+| M6 | 5 grupos de gates | Verify 3m54 agregado; PIT final sem medida | 100m | duração PIT e suíte integral | serializar, reutilizar caches/serviços, uma execução por gate: **110m** |
+| M7 | 1 reconciliação final | não medido | 20m | depende dos gates | reconciliar ledger/diff e publicação atômica: **20m** |
+
+- Total: 380m conservador e 266m otimizado ante ~288m disponíveis (22m de reserva hipotética). Continuar a verificar a hipótese M4 sem retirar gates ou critérios.
