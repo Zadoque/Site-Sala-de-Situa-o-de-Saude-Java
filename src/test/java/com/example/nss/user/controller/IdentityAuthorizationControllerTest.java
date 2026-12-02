@@ -24,7 +24,6 @@ class IdentityAuthorizationControllerTest {
 
     when(service.assignRole(
             42L,
-            "admin@nss.test",
             "ANALISTA_DADOS",
             "motivo",
             "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa"))

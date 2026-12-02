@@ -1,12 +1,15 @@
 package com.example.nss.institutional.service;
 
-import com.example.nss.institutional.repository.InstitutionalAboutRepository;
 import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
+import com.example.nss.institutional.repository.InstitutionalAboutRepository;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -31,20 +34,30 @@ public class AboutService {
   }
 
   @Transactional
-  public JsonNode publish(JsonNode content, long expectedRevision, String principal) {
+  @PreAuthorize("hasRole('CHEFE_GERAL')")
+  public JsonNode publish(JsonNode content, long expectedRevision) {
     if (!validContent(content)) {
       throw new IllegalArgumentException("página institucional inválida");
     }
     repository.lock();
     Integer current = repository.latestRevision();
-    if (current.longValue() != expectedRevision)
-      throw new InstitutionalVersionConflictException();
-    long actor = repository.userId(principal);
+    if (current.longValue() != expectedRevision) throw new InstitutionalVersionConflictException();
+    long actor = repository.userId(authenticatedPrincipal());
     int revision = current + 1;
     repository.supersedePublished();
     repository.insert(UUID.randomUUID(), revision, content.toString(), actor);
     cacheEpochs.bump("institutional");
     return withRevision(content, revision);
+  }
+
+  private String authenticatedPrincipal() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || "anonymousUser".equals(authentication.getPrincipal()))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Autenticação necessária para publicar conteúdo institucional");
+    return authentication.getName();
   }
 
   private boolean validContent(JsonNode content) {

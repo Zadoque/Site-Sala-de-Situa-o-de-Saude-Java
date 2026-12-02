@@ -7,15 +7,23 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.institutional.dto.mapper.InstitutionalMapper;
+import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.institutional.repository.InstitutionalLegalRepository;
 import com.example.nss.institutional.repository.LegalRevisionRow;
-import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.shared.service.CacheEpochService;
 import java.time.OffsetDateTime;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 class LegalServiceTest {
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
+
   @Test
   void mapsPublishedDocument() {
     var repository = mock(InstitutionalLegalRepository.class);
@@ -54,6 +62,9 @@ class LegalServiceTest {
 
   @Test
   void publishesValidatedRevisionAndBumpsLegalEpoch() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("chief@example.com", null, "ROLE_CHEFE_GERAL"));
     var repository = mock(InstitutionalLegalRepository.class);
     var epochs = mock(CacheEpochService.class);
     when(repository.userId("chief@example.com")).thenReturn(17L);
@@ -61,7 +72,7 @@ class LegalServiceTest {
 
     var response =
         new LegalService(repository, epochs, new InstitutionalMapper())
-            .publish("privacy-policy", "<p>Atualizada</p>", "approval-4", "chief@example.com");
+            .publish("privacy-policy", "<p>Atualizada</p>", "approval-4");
 
     assertEquals(true, response.accepted());
     assertEquals(4, response.revision());
@@ -85,13 +96,10 @@ class LegalServiceTest {
         new LegalService(repository, mock(CacheEpochService.class), new InstitutionalMapper());
 
     assertThrows(
-        IllegalArgumentException.class,
-        () -> service.publish("Invalid Slug", "<p>ok</p>", "id", "chief@example.com"));
+        IllegalArgumentException.class, () -> service.publish("Invalid Slug", "<p>ok</p>", "id"));
     assertThrows(
-        IllegalArgumentException.class,
-        () -> service.publish("privacy-policy", "  ", "id", "chief@example.com"));
+        IllegalArgumentException.class, () -> service.publish("privacy-policy", "  ", "id"));
     assertThrows(
-        IllegalArgumentException.class,
-        () -> service.publish("privacy-policy", "<p>ok</p>", " ", "chief@example.com"));
+        IllegalArgumentException.class, () -> service.publish("privacy-policy", "<p>ok</p>", " "));
   }
 }

@@ -24,6 +24,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -54,6 +56,7 @@ class IdentityAuthorizationPostgresIT {
 
   @BeforeEach
   void authorizationSchema() {
+    SecurityContextHolder.clearContext();
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS identity");
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS operational");
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS audit");
@@ -221,15 +224,17 @@ class IdentityAuthorizationPostgresIT {
         "INSERT INTO identity.user_roles(user_id, role_id, status, assigned_by, reason) SELECT ?, id, 'ACTIVE', ?, 'fixture' FROM identity.roles WHERE code='CHEFE_GERAL'",
         target.getId(),
         actor.getId());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken(actor.getEmail(), "n/a", "ROLE_CHEFE_GERAL"));
 
     authorization.revokeRole(
-        target.getId(), actor.getId(), "CHEFE_GERAL", "rotação", UUID.randomUUID().toString());
+        target.getId(), "CHEFE_GERAL", "rotação", UUID.randomUUID().toString());
 
     assertThrows(
         LastChiefProtectedException.class,
         () ->
             authorization.revokeRole(
-                actor.getId(),
                 actor.getId(),
                 "CHEFE_GERAL",
                 "rotação",

@@ -2,7 +2,7 @@
 
 ## Estado observado
 
-A configuração global e os filtros de servlet/Spring Security estão em `shared/config` e `shared/security/filter`. O filtro depende de contratos compartilhados de verificação de token e carregamento de principal; a implementação JWT e o provedor de identidade permanecem em `user`. `HumanAnalyticsAuthorization` e `AnimalAnalyticsAuthorization` ficam nas features que definem seus escopos e agora são aplicadas na fronteira dos services analíticos. `AuthRateLimiter`, o contrato/implementação de geração de tokens e os helpers genéricos de endereço/email estão em `shared.security`; handlers locais convertem exceções próprias sem acoplar exceções de domínio a HTTP. G-010 foi implementado: a regra ArchUnit e 82 testes unitários direcionados passam; as integrações PostgreSQL que validam auditoria/publicação permanecem pendentes.
+A configuração global e os filtros de servlet/Spring Security estão em `shared/config` e `shared/security/filter`. O filtro depende de contratos compartilhados de verificação de token e carregamento de principal; a implementação JWT e o provedor de identidade permanecem em `user`. `HumanAnalyticsAuthorization` e `AnimalAnalyticsAuthorization` ficam nas features que definem seus escopos e agora são aplicadas na fronteira dos services analíticos. Publicação institucional exige `CHEFE_GERAL` também nos métodos de `AboutService` e `LegalService`; o publicador é lido do `SecurityContext`, não recebido como string do controller. `AuthRateLimiter`, o contrato/implementação de geração de tokens e os helpers genéricos de endereço/email estão em `shared.security`; handlers locais convertem exceções próprias sem acoplar exceções de domínio a HTTP. G-010 foi implementado: a regra ArchUnit e 82 testes unitários direcionados passam; as integrações PostgreSQL que validam auditoria/publicação permanecem pendentes.
 
 ## Decisões de auditoria
 
@@ -19,3 +19,7 @@ A configuração global e os filtros de servlet/Spring Security estão em `share
 ## Cadeia alvo
 
 HTTP → Servlet container → Spring Security filter chain → autenticação JWT e validação de conta/sessão → SecurityContext → autorização geral → DispatcherServlet/controller → autorização contextual no limite do caso de uso → service → repository/PostgreSQL.
+
+## Autorização de papéis e grants de identidade
+
+`IdentityAuthorizationService` deriva o ator do `SecurityContext`; controllers não escolhem a identidade que será auditada. A política é revalidada antes de consultar idempotência: papel exige autoridade administrativa persistida; grants exigem administrador/Chefe Geral ou agente com `map.animal.view` e vínculo ativo compartilhado com a clínica. Um usuário com papel administrativo e papel de agente mantém o escopo administrativo. Revogação de grant permanece administrativa. PostgreSQL segue como fonte para papéis, vínculos, auditoria e idempotência. Cobertura do service e PostgreSQL dirigida passou; precedência completa de authorities RFC e negação por padrão da configuração global continuam pendentes.

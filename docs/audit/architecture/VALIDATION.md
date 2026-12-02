@@ -53,3 +53,16 @@
 
 - `./mvnw -B -DskipITs -Dtest=AuditQueryServiceTest,AuditWriteServiceTest,LayeredArchitectureTest test`: **34 passed**. Includes explicit CHEFE_GERAL third-party access and ADMIN denial; role check occurs before user-id lookup and event query.
 - No integration with PostgreSQL for audit was rerun in this lot; service unit coverage verifies authorization branch and repository calls.
+
+### M1 institutional publication boundary (2026-12-02)
+
+- `./mvnw -B -DskipITs -Dtest=AboutServiceTest,LegalServiceTest test`: **9 passed**.
+- With test-only `JWT_SECRET` and `NSS_OUTBOX_PAYLOAD_SECRET`, `./mvnw -B -Dit.test=InstitutionalAboutPostgresIT test-compile failsafe:integration-test failsafe:verify`: **4 passed** using PostgreSQL Testcontainers. Direct service calls as `ROLE_USER` were denied before database mutation; existing authorized publication/versioning flows still passed.
+- Not a global validation gate; Maven Verify, JaCoCo, PIT and full RBAC/grants remain pending.
+
+### M1 — identidade, papéis e grants (2026-12-02)
+
+- `./mvnw -B -DskipITs -Dtest=IdentityAuthorizationServiceTest,IdentityAuthorizationControllerTest test`: **24 passed** (23 service + 1 controller).
+- Com segredos efêmeros de teste em `JWT_SECRET` e `NSS_OUTBOX_PAYLOAD_SECRET`, `./mvnw -B -Dit.test=IdentityAuthorizationPostgresIT,JwtAuthorizationRevocationPostgresIT test-compile failsafe:integration-test failsafe:verify`: **5 passed** (4 + 1), PostgreSQL via Testcontainers.
+- `./mvnw -B -DskipITs -Dtest=LayeredArchitectureTest,IdentityAuthorizationServiceTest,IdentityAuthorizationControllerTest,AboutServiceTest,LegalServiceTest test`: **63 passed** (30 ArchUnit + 23 identity service + 1 controller + 9 institutional service; suítes repetidas no comando, total 63 casos distintos).
+- Os testes cobrem ator sem autoridade, ator sem autenticação, múltiplos papéis, escopo de agente, identidade do ator derivada do contexto e reautorização antes do replay de idempotência. ArchUnit 30/30 passou. Maven Verify, JaCoCo, PIT, G-013 completo e G-017 permanecem pendentes.

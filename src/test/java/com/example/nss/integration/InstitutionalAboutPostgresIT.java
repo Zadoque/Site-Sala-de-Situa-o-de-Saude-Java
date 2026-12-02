@@ -6,9 +6,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.nss.institutional.service.AboutService;
+import com.example.nss.institutional.service.LegalService;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +19,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +40,8 @@ class InstitutionalAboutPostgresIT {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired UserRepository users;
+  @Autowired AboutService aboutService;
+  @Autowired LegalService legalService;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -61,6 +69,11 @@ class InstitutionalAboutPostgresIT {
     jdbc.update("DELETE FROM institutional.about_revisions");
     jdbc.update("DELETE FROM institutional.legal_revisions");
     jdbc.update("UPDATE operational.cache_epochs SET epoch=1 WHERE namespace='institutional'");
+  }
+
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
   }
 
   @Test
@@ -174,6 +187,24 @@ class InstitutionalAboutPostgresIT {
         jdbc.queryForObject(
             "SELECT epoch FROM operational.cache_epochs WHERE namespace='institutional'",
             Long.class));
+  }
+
+  @Test
+  void directPublicationServiceCallsRequireChiefRole() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("ordinary@nss.test", null, "ROLE_USER"));
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        AccessDeniedException.class, () -> aboutService.publish(null, 0));
+    org.junit.jupiter.api.Assertions.assertThrows(
+        AccessDeniedException.class,
+        () -> legalService.publish("privacy-policy", "<p>Text</p>", "approval"));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0,
+        jdbc.queryForObject("SELECT count(*) FROM institutional.about_revisions", Integer.class));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0,
+        jdbc.queryForObject("SELECT count(*) FROM institutional.legal_revisions", Integer.class));
   }
 
   @Test

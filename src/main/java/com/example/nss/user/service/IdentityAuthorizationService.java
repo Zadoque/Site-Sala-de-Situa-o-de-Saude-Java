@@ -12,6 +12,9 @@ import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,16 +26,11 @@ public class IdentityAuthorizationService {
 
   @Transactional
   public UserAuthorizationSummary assignRole(
-      long target, String actorEmail, String role, String reason, String idempotencyKey) {
-    return assignRole(target, users.entityByEmail(actorEmail).getId(), role, reason, idempotencyKey);
-  }
-
-  @Transactional
-  public UserAuthorizationSummary assignRole(
-      long target, long actor, String role, String reason, String idempotencyKey) {
+      long target, String role, String reason, String idempotencyKey) {
+    long actor = authenticatedActor();
     String route = "role:assign:" + target;
-    if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
     authorizeRoleMutation(actor, role);
+    if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
     lockChiefRoleIfNeeded(role);
     lockTarget(target);
     int changed = repository.assignRole(target, actor, normalizeRole(role), reason.trim());
@@ -44,10 +42,11 @@ public class IdentityAuthorizationService {
 
   @Transactional
   public UserAuthorizationSummary revokeRole(
-      long target, long actor, String role, String reason, String idempotencyKey) {
+      long target, String role, String reason, String idempotencyKey) {
+    long actor = authenticatedActor();
     String route = "role:revoke:" + target + ":" + role;
-    if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
     authorizeRoleMutation(actor, role);
+    if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
     if ("CHEFE_GERAL".equals(normalizeRole(role))) {
       lockChiefRoleIfNeeded(role);
       if (repository.activeChiefCount() <= 1) throw new LastChiefProtectedException();
@@ -61,33 +60,29 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
-  public UserAuthorizationSummary revokeRole(
-      long target, String actorEmail, String role, String reason, String idempotencyKey) {
-    return revokeRole(target, users.entityByEmail(actorEmail).getId(), role, reason, idempotencyKey);
-  }
-
-  @Transactional
   public UserAuthorizationSummary assignGrant(
       long target,
-      long actor,
       String permission,
       String reason,
       UUID clinicId,
       String idempotencyKey) {
+    long actor = authenticatedActor();
     String route = "grant:assign:" + target;
-    if (claim(actor, route, idempotencyKey, permission + "\u0000" + reason + "\u0000" + clinicId))
-      return summary(target);
     String normalized = permission.trim().toLowerCase(Locale.ROOT);
     if (!List.of("map.human.view", "map.animal.view").contains(normalized))
       throw new IllegalArgumentException("permissão inválida");
     boolean agent = repository.isActiveAgent(actor);
-    if (agent
-        && (!"map.animal.view".equals(normalized)
+    boolean administrator = repository.mayRevokeGrant(actor);
+    if (!administrator
+        && (!agent
+            || !"map.animal.view".equals(normalized)
             || clinicId == null
             || !repository.isActiveClinicMember(actor, clinicId)
             || !repository.isActiveClinicMember(target, clinicId)))
       throw new AccessDeniedException(
-          "Agente só pode conceder map.animal.view dentro de clínica ativa");
+          "Sem permissão para conceder este grant no escopo solicitado");
+    if (claim(actor, route, idempotencyKey, permission + "\u0000" + reason + "\u0000" + clinicId))
+      return summary(target);
     lockTarget(target);
     repository.assignGrant(target, actor, normalized, clinicId, reason.trim());
     audit(actor, target, "GRANT_ASSIGNED", "GRANT", normalized, reason);
@@ -96,48 +91,18 @@ public class IdentityAuthorizationService {
   }
 
   @Transactional
-  public UserAuthorizationSummary assignGrant(
+  public UserAuthorizationSummary revokeGrant(
       long target,
-      String actorEmail,
       String permission,
       String reason,
       UUID clinicId,
       String idempotencyKey) {
-    return assignGrant(
-        target, users.entityByEmail(actorEmail).getId(), permission, reason, clinicId, idempotencyKey);
-  }
-
-  @Transactional
-  public UserAuthorizationSummary revokeGrant(
-      long target, long actor, String permission, String reason, String idempotencyKey) {
-    return revokeGrant(target, actor, permission, reason, null, idempotencyKey);
-  }
-
-  @Transactional
-  public UserAuthorizationSummary revokeGrant(
-      long target,
-      String actorEmail,
-      String permission,
-      String reason,
-      UUID clinicId,
-      String idempotencyKey) {
-    return revokeGrant(
-        target, users.entityByEmail(actorEmail).getId(), permission, reason, clinicId, idempotencyKey);
-  }
-
-  @Transactional
-  public UserAuthorizationSummary revokeGrant(
-      long target,
-      long actor,
-      String permission,
-      String reason,
-      UUID clinicId,
-      String idempotencyKey) {
+    long actor = authenticatedActor();
     String route = "grant:revoke:" + target + ":" + permission + ":" + clinicId;
-    if (claim(actor, route, idempotencyKey, permission + "\u0000" + reason + "\u0000" + clinicId))
-      return summary(target);
     if (!repository.mayRevokeGrant(actor))
       throw new AccessDeniedException("Sem permissão para revogar grant");
+    if (claim(actor, route, idempotencyKey, permission + "\u0000" + reason + "\u0000" + clinicId))
+      return summary(target);
     lockTarget(target);
     int changed =
         repository.revokeGrant(
@@ -214,5 +179,15 @@ public class IdentityAuthorizationService {
 
   private String normalizeRole(String role) {
     return role.trim().toUpperCase(Locale.ROOT);
+  }
+
+  private long authenticatedActor() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken) {
+      throw new AccessDeniedException("Usuário autenticado obrigatório");
+    }
+    return users.entityByEmail(authentication.getName()).getId();
   }
 }

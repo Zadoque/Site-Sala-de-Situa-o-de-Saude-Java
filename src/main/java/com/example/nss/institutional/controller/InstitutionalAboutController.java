@@ -3,7 +3,6 @@ package com.example.nss.institutional.controller;
 import com.example.nss.institutional.service.AboutService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
@@ -15,9 +14,8 @@ public class InstitutionalAboutController {
 
   @PutMapping
   @PreAuthorize("hasRole('CHEFE_GERAL')")
-  public JsonNode publish(
-      @RequestHeader("If-Match") String etag, @RequestBody JsonNode content, Authentication auth) {
-    return service.publish(content, parseVersion(etag), auth.getName());
+  public JsonNode publish(@RequestHeader("If-Match") String etag, @RequestBody JsonNode content) {
+    return service.publish(content, parseVersion(etag));
   }
 
   private long parseVersion(String etag) {

@@ -31,7 +31,6 @@ public class IdentityAuthorizationController {
     return mapper.toUserSummaryResponse(
         service.assignRole(
             userId,
-            authentication.getName(),
             input.role(),
             input.reason(),
             key));
@@ -48,7 +47,7 @@ public class IdentityAuthorizationController {
       Authentication authentication) {
     stepUpProofs.requireValid(proof, authentication.getName());
     return mapper.toUserSummaryResponse(
-        service.revokeRole(userId, authentication.getName(), role, reason, key));
+        service.revokeRole(userId, role, reason, key));
   }
 
   @PostMapping("/grants")
@@ -56,12 +55,10 @@ public class IdentityAuthorizationController {
   public UserSummaryResponse grant(
       @PathVariable long userId,
       @RequestHeader("Idempotency-Key") String key,
-      @Valid @RequestBody GrantChangeRequest input,
-      Authentication authentication) {
+      @Valid @RequestBody GrantChangeRequest input) {
     return mapper.toUserSummaryResponse(
         service.assignGrant(
             userId,
-            authentication.getName(),
             input.permission(),
             input.reason(),
             input.clinicId(),
@@ -75,10 +72,9 @@ public class IdentityAuthorizationController {
       @PathVariable String permission,
       @RequestHeader("Idempotency-Key") String key,
       @RequestParam(defaultValue = "revogação administrativa") String reason,
-      @RequestParam(required = false) java.util.UUID clinicId,
-      Authentication authentication) {
+      @RequestParam(required = false) java.util.UUID clinicId) {
     return mapper.toUserSummaryResponse(
-        service.revokeGrant(userId, authentication.getName(), permission, reason, clinicId, key));
+        service.revokeGrant(userId, permission, reason, clinicId, key));
   }
 
   private void verifyStepUp(String proof, Authentication authentication) {

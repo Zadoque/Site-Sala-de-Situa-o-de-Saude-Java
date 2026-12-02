@@ -6,19 +6,27 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
 import com.example.nss.institutional.exception.InstitutionalNotFoundException;
+import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
 import com.example.nss.institutional.repository.AboutRevisionRow;
 import com.example.nss.institutional.repository.InstitutionalAboutRepository;
 import com.example.nss.shared.service.CacheEpochService;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class AboutServiceTest {
   private final ObjectMapper json = new ObjectMapper();
+
+  @AfterEach
+  void clearSecurityContext() {
+    SecurityContextHolder.clearContext();
+  }
 
   @Test
   void returnsPublishedContentWithRevision() {
@@ -48,13 +56,16 @@ class AboutServiceTest {
 
   @Test
   void publishesValidContentAtExpectedRevision() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("chief@example.com", null, "ROLE_CHEFE_GERAL"));
     var repository = mock(InstitutionalAboutRepository.class);
     var epochs = mock(CacheEpochService.class);
     when(repository.latestRevision()).thenReturn(3);
     when(repository.userId("chief@example.com")).thenReturn(17L);
     JsonNode content = json("{\"mission\":\"Missão nova\",\"institutions\":[],\"team\":[]}");
 
-    JsonNode response = service(repository, epochs).publish(content, 3, "chief@example.com");
+    JsonNode response = service(repository, epochs).publish(content, 3);
 
     assertEquals(4, response.path("revision").asInt());
     verify(repository).lock();
@@ -77,10 +88,7 @@ class AboutServiceTest {
         InstitutionalVersionConflictException.class,
         () ->
             service(repository, mock(CacheEpochService.class))
-                .publish(
-                    json("{\"mission\":\"ok\",\"institutions\":[],\"team\":[]}"),
-                    3,
-                    "chief@example.com"));
+                .publish(json("{\"mission\":\"ok\",\"institutions\":[],\"team\":[]}"), 3));
   }
 
   @Test
@@ -118,10 +126,8 @@ class AboutServiceTest {
                 "{\"mission\":\"ok\",\"institutions\":[],\"team\":[{\"displayName\":\"x\",\"role\":\"x\",\"socialLinks\":[1]}]}"));
 
     for (JsonNode content : invalid)
-      assertThrows(
-          IllegalArgumentException.class, () -> service.publish(content, 0, "chief@example.com"));
-    assertThrows(
-        IllegalArgumentException.class, () -> service.publish(null, 0, "chief@example.com"));
+      assertThrows(IllegalArgumentException.class, () -> service.publish(content, 0));
+    assertThrows(IllegalArgumentException.class, () -> service.publish(null, 0));
   }
 
   private AboutService service(

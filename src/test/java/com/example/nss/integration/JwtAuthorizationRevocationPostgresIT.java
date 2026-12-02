@@ -19,6 +19,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -90,6 +92,8 @@ class JwtAuthorizationRevocationPostgresIT {
     actor.setAtivo(true);
     actor.setPassword("$argon2id$v=19$m=65536,t=3,p=1$test$test");
     actor = users.saveAndFlush(actor);
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken(actor.getEmail(), "n/a", "ROLE_ADMIN"));
     User user = new User();
     user.setEmail("revocation-" + UUID.randomUUID() + "@nss.test");
     user.setNome("Revocation Test");
@@ -101,7 +105,6 @@ class JwtAuthorizationRevocationPostgresIT {
         "INSERT INTO identity.roles(code,name) VALUES ('OPERADOR_TESTE','Operador de teste')");
     authorization.assignRole(
         user.getId(),
-        actor.getId(),
         "OPERADOR_TESTE",
         "teste de atribuição",
         UUID.randomUUID().toString());
@@ -113,7 +116,6 @@ class JwtAuthorizationRevocationPostgresIT {
 
     authorization.revokeRole(
         user.getId(),
-        actor.getId(),
         "OPERADOR_TESTE",
         "teste de revogação",
         UUID.randomUUID().toString());
@@ -130,7 +132,6 @@ class JwtAuthorizationRevocationPostgresIT {
     long beforeGrant = authorizationVersion(user.getId());
     authorization.assignGrant(
         user.getId(),
-        actor.getId(),
         "map.human.view",
         "teste de grant",
         null,
@@ -145,9 +146,9 @@ class JwtAuthorizationRevocationPostgresIT {
     long beforeGrantRevocation = authorizationVersion(user.getId());
     authorization.revokeGrant(
         user.getId(),
-        actor.getId(),
         "map.human.view",
         "teste de revogação de grant",
+        null,
         UUID.randomUUID().toString());
     org.junit.jupiter.api.Assertions.assertEquals(
         beforeGrantRevocation + 1, authorizationVersion(user.getId()));
@@ -159,14 +160,12 @@ class JwtAuthorizationRevocationPostgresIT {
     UUID clinicB = UUID.randomUUID();
     authorization.assignGrant(
         user.getId(),
-        actor.getId(),
         "map.animal.view",
         "escopo A",
         clinicA,
         UUID.randomUUID().toString());
     authorization.assignGrant(
         user.getId(),
-        actor.getId(),
         "map.animal.view",
         "escopo B",
         clinicB,
@@ -179,7 +178,6 @@ class JwtAuthorizationRevocationPostgresIT {
         "fixture de revogação");
     authorization.revokeGrant(
         user.getId(),
-        actor.getId(),
         "map.animal.view",
         "revogar apenas A",
         clinicA,
