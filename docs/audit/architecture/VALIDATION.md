@@ -147,3 +147,9 @@
 
 - `MunicipalUploadService` e dependências relacionadas revisados estaticamente; nenhum teste foi executado neste checkpoint. Evidência existente reaproveitada: `MunicipalUploadServiceTest`, `MunicipalUploadPostgresIT` 5/5 e ArchUnit aprovados em execução anterior. A cobertura existente inclui escopo antes de replay, quota, deduplicação, quarentena, limpeza de arquivo após erro de persistência e contenção de leitura.
 - Limitação residual: não foi injetada falha exclusiva do commit JDBC depois da movimentação atômica do arquivo. Nenhum gate foi classificado como aprovado por essa leitura estática.
+
+## Checkpoint CP-024 (2026-12-02 03:44 BRT)
+
+- `CmsAssetServiceTest` **3/3**, `CmsAssetReferenceServiceTest` **3/3** e `CmsAssetReferenceControllerTest` **1/1** passaram (**7/7**) após mover exigência de papel e identidade de executor para os casos de uso.
+- Os testes unitários cobrem upload sem role negado antes de buscar/gravar owner, writer sem ownership incapaz de anexar a draft alheio e chief autorizado a anexar. Controllers deixam de enviar principal ou boolean `chief` ao service; rotas, DTOs e `@PreAuthorize` são mantidos.
+- Não foi executado novo IT PostgreSQL para o upload neste lote; `CmsAssetRepositoryPostgresIT` de S-004 e seus cenários concorrentes ficam como evidência anterior e não foram reabertos.

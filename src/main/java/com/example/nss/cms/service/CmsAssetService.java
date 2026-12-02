@@ -11,10 +11,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.Set;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,8 +31,9 @@ public class CmsAssetService {
   @Value("${nss.cms-asset-root:/data/cms-assets}")
   private String assetRoot;
 
-  public AssetResponse upload(
-      byte[] bytes, String altText, String license, String credit, String principal) {
+  public AssetResponse upload(byte[] bytes, String altText, String license, String credit) {
+    Authentication authentication =
+        requireRole("ROLE_ADMIN", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
     if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES)
       throw new ServiceFailure(ServiceFailure.Kind.PAYLOAD_TOO_LARGE, "imagem excede 10 MiB");
     String mime = sniff(bytes);
@@ -37,9 +42,7 @@ public class CmsAssetService {
       image = ImageIO.read(new ByteArrayInputStream(bytes));
     } catch (IOException e) {
       throw new ServiceFailure(
-          ServiceFailure.Kind.CONTENT_INVALID,
-          "apenas JPEG/PNG decodificáveis são aceitos",
-          e);
+          ServiceFailure.Kind.CONTENT_INVALID, "apenas JPEG/PNG decodificáveis são aceitos", e);
     }
     if (image == null) throw invalid();
     String hash = sha256(bytes);
@@ -52,7 +55,7 @@ public class CmsAssetService {
     try {
       Files.createDirectories(root);
       Files.write(target, bytes);
-      Long owner = repository.findOwnerId(principal);
+      Long owner = repository.findOwnerId(authentication.getName());
       repository.insert(
           id,
           owner,
@@ -97,6 +100,19 @@ public class CmsAssetService {
 
   private String clean(String value) {
     return value == null || value.isBlank() ? null : value.trim();
+  }
+
+  private Authentication requireRole(String... roles) {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    Set<String> required = Set.of(roles);
+    if (authentication == null
+        || !authentication.isAuthenticated()
+        || authentication instanceof AnonymousAuthenticationToken
+        || authentication.getAuthorities().stream()
+            .noneMatch(authority -> required.contains(authority.getAuthority())))
+      throw new org.springframework.security.access.AccessDeniedException(
+          "Papel editorial obrigatório");
+    return authentication;
   }
 
   private String sha256(byte[] value) {

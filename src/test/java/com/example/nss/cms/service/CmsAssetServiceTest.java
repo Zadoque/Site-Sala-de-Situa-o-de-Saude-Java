@@ -3,6 +3,8 @@ package com.example.nss.cms.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.cms.dto.mapper.AssetMapper;
@@ -12,10 +14,26 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 class CmsAssetServiceTest {
+  @BeforeEach
+  void authenticateWriter() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("writer@example.com", null, "ROLE_ESCRITOR"));
+  }
+
+  @AfterEach
+  void clearAuthentication() {
+    SecurityContextHolder.clearContext();
+  }
+
   @Test
   void storesDecodedPngWithHashAndDimensions() throws Exception {
     var root = Files.createTempDirectory("nss-cms-assets-");
@@ -27,13 +45,7 @@ class CmsAssetServiceTest {
     field.setAccessible(true);
     field.set(service, root.toString());
 
-    var result =
-        service.upload(
-            bytes,
-            "logo",
-            null,
-            null,
-            "writer@example.com");
+    var result = service.upload(bytes, "logo", null, null);
 
     assertEquals("image/png", result.mimeType());
     assertEquals(2, result.widthPx());
@@ -46,9 +58,20 @@ class CmsAssetServiceTest {
     var service = new CmsAssetService(mock(CmsAssetRepository.class), new AssetMapper());
     var file = new MockMultipartFile("file", "x.jpg", "image/jpeg", "not-an-image".getBytes());
 
+    assertThrows(ServiceFailure.class, () -> service.upload(file.getBytes(), null, null, null));
+  }
+
+  @Test
+  void rejectsDirectUploadWithoutAnEditorialRoleBeforePersistence() throws Exception {
+    SecurityContextHolder.clearContext();
+    var repository = mock(CmsAssetRepository.class);
+    var service = new CmsAssetService(repository, new AssetMapper());
+
     assertThrows(
-        ServiceFailure.class,
-        () -> service.upload(file.getBytes(), null, null, null, "writer@example.com"));
+        org.springframework.security.access.AccessDeniedException.class,
+        () -> service.upload(png(), "logo", null, null));
+
+    verify(repository, never()).findOwnerId("writer@example.com");
   }
 
   private byte[] png() throws Exception {

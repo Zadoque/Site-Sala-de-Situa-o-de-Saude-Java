@@ -6,7 +6,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,21 +26,7 @@ public class CmsAssetReferenceController {
   public void attach(
       @PathVariable UUID assetId,
       @PathVariable UUID revisionId,
-      @RequestBody AssetReferenceRequest input,
-      Authentication auth) {
-    boolean chief =
-        auth.getAuthorities().stream()
-            .anyMatch(
-                a ->
-                    a.getAuthority().equals("ROLE_ADMIN")
-                        || a.getAuthority().equals("ROLE_ESCRITOR_CHEFE"));
-    service.attach(
-        assetId,
-        revisionId,
-        input.altText(),
-        input.caption(),
-        input.credit(),
-        auth.getName(),
-        chief);
+      @RequestBody AssetReferenceRequest input) {
+    service.attach(assetId, revisionId, input.altText(), input.caption(), input.credit());
   }
 }
