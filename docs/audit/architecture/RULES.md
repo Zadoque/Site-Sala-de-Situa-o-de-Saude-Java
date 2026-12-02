@@ -31,4 +31,10 @@ Fonte de verdade para a auditoria desta branch. Mantém MVC e monólito modular 
 - Configuração global não contém regras de negócio. Componentes de segurança específicos seguem no módulo que fornece dados/políticas.
 - REST, OpenAPI v1.7, autenticação, autorização e interpretação epidemiológica atuais são preservados.
 
+## Integrações SQL interschema — ownership (G-015/IND-007)
+
+- `public.users` pertence ao domínio `user` (migration 0001); `identity.roles`, `identity.user_roles`, `identity.user_grants` e `identity.access_requests` ao domínio de identidade (0003); `audit.user_activity_events` à auditoria (0003); `veterinary.clinic_memberships` ao domínio veterinário (0004).
+- FKs entre esses schemas são deliberadas. `AuditRepository` lê usuário/papéis para identificar o ator e grava eventos próprios; `IdentityAuthorizationRepository` lê vínculos clínicos para ReBAC e persiste papel/grant/auditoria no mesmo fluxo transacional; `GrantScopeRepository` é leitura compartilhada de grants ativos para políticas analytics/veterinary.
+- Essas integrações permanecem no mesmo PostgreSQL e não devem ser removidas ou separadas se quebrarem atomicidade, autorização ou invalidar o vínculo. Relações SQL não aparecem necessariamente no Graphify; confirme nas migrations e nos repositories.
+
 Exceções serão listadas em `FINDINGS.csv`, com evidência e justificativa específica.
