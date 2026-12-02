@@ -2,16 +2,21 @@
 
 ## Antes
 
-- Repositório: backend Java NSS em `/home/dock/dev/NSS/Site-Sala-de-Situa-o-de-Saude-Java`; branch `feat/national-coverage-validation`; HEAD local `7929bc987053edf82176956c5bd08dd6b5a1c5e9`.
-- O grafo atual `graphify-out/graph.json` foi confirmado pelo MCP Graphify como atualizado no commit de referência e restrito a este repositório backend.
-- 2.805 nós, 9.118 relações, 122 comunidades; estimativa de 85% relações extraídas e 15% inferidas segundo estatística Graphify. Não confundir biblioteca referenciada com implementação percorrida.
-- Projeção exploratória apenas de arquivos Java de produção: 265 arquivos, 472 pares relacionados, 13 componentes (com componente principal de 230 arquivos, cinco subgrafos conectados e sete nós isolados). Essa projeção foi corrigida para recuperar 47 referências FQCN locais e não é base de comparação arquitetural final.
-- Evidência Graphify atual inclui `SecurityConfig`, `GrantScopeAuthorization` e relações de imports; relação inferida não é prova sem confirmação no Java.
+- Backend Java NSS, baseline commit `7929bc987053edf82176956c5bd08dd6b5a1c5e9`, grafo mantido em `graphify-out/graph.json` e consultado via MCP.
+- 2.805 nós, 9.118 relações, 122 comunidades; 85% extraídas e 15% inferidas, conforme estatísticas arquivadas.
+- O grafo serviu como índice de navegação. Relações inferidas não foram tratadas como violações sem confirmação no código.
 
 ## Depois
 
-Pendente até implementação final. Regenerar somente o backend na mesma branch; comparar relações AST elegíveis, dependências proibidas, ciclos, fluxos entre features e dependências de `shared`, mantendo distinguíveis relações extraídas e inferidas.
+- Commit analisado `9d8515d9d75f100e0a96da22553350003601f331`; repositório e escopo: somente backend Java.
+- Graphify `0.9.114`; comando: `uvx --from 'graphifyy[mcp,sql]==0.9.114' graphify extract /home/dock/dev/NSS/Site-Sala-de-Situa-o-de-Saude-Java --code-only`, seguido de `graphify cluster-only` no mesmo diretório. Extração incremental levou aproximadamente 48s; clusterização menos de 2s.
+- Resultado MCP: 3.254 nós, 10.857 relações, 158 comunidades; 84% extraídas, 16% inferidas, 0% ambíguas. HEAD reportado pelo Graphify coincide com o commit analisado.
+- Extração reprocessou 210 arquivos de código, reutilizou 191 inalterados e removeu 38 arquivos excluídos; ignorou 21 arquivos não classificados, um arquivo potencialmente sensível e o script Redis sem símbolos. `--code-only` não executa extração LLM de documentação.
+- Comparação das contagens é descritiva: a atualização/reextração do código alterou nós e comunidades; aumento não significa melhoria nem quebra. O baseline preservado e o grafo final cobrem o mesmo repositório backend, mas não há garantia de igualdade da versão/configuração de cada execução histórica.
 
-## Estado do checkpoint intermediário
+## Dependências e confirmação
 
-Este documento continua descrevendo o grafo baseline. O Graphify não foi regenerado neste checkpoint; novos contratos, DTOs de request e tipos realocados ainda não estão refletidos. Atualizar e comparar uma vez após concluir a auditoria/refatoração, conforme `PROGRESS.md`.
+- Navegação Graphify focal para `AccessRequestService` localizou service, controller e símbolos de autorização; a resposta foi truncada e não foi usada como prova completa. `rg`, código atual e testes confirmam que a autorização ocorre no service antes do repository. O baseline ajudou a orientar navegação; o grafo final registra o estado de `9d8515d`.
+- `LayeredArchitectureTest` passou 38/38 no Verify final. As regras ArchUnit fiscalizam fronteiras/ciclos descritos em `RULES.md`; não foram identificadas exceções arquiteturais novas neste lote. O número de testes não é tratado como prova de cada relação Graphify.
+- Clusterização terminou com rótulos `Community N`: o CLI reportou ausência de backend LLM/API key. Isso afeta nomes descritivos, não a extração nem os clusters. Não foi acessado nem configurado segredo para rotulagem.
+- Grafo final validado em `/home/dock/dev/NSS/Site-Sala-de-Situa-o-de-Saude-Java/graphify-out/graph.json`; backup do baseline preservado fora do repositório em `/tmp/nss-graphify-baseline-preserved/`.

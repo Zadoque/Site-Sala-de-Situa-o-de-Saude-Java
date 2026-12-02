@@ -1,5 +1,13 @@
 # Política de segurança e decisões
 
+## Reconciliação final CP-044 (2026-12-02)
+
+- S-001…S-004 permanecem corrigidos conforme os testes e revisões registrados; nenhuma vulnerabilidade confirmada nova foi aberta nesta rodada.
+- G-011 inclui agora `AccessRequestService.pending()`: a autorização é derivada do `SecurityContext`, com os mesmos papéis administrativos do controller; `AccessRequestServiceTest` comprova negação de agente antes do acesso ao repository. O Verify final passou no código `719e404`.
+- G-022 restringe a resposta de distrito e avança o namespace de cache Redis de v2 para v3, impedindo que entradas anteriores à correção sejam reutilizadas. Teste unitário 5/5 e integração Redis final 1/1 aprovados.
+- Limitações documentais, sem nova vulnerabilidade confirmada: G-002 ainda não cobre em testes HTTP todos os contratos específicos de handlers por feature; a configuração de segurança e análise de rotas permanecem registradas nas seções abaixo. Geração automatizada OpenAPI não existe no `pom.xml`; o contrato estático v1.7 foi preservado.
+- Gates de segurança/qualidade relevantes no Verify final: ArchUnit 38/38, Checkstyle 0, PMD e Spotless global aprovados. A ausência de falha não encerra a pendência contratual G-002.
+
 ## Estado observado
 
 A configuração global e os filtros de servlet/Spring Security estão em `shared/config` e `shared/security/filter`. O filtro depende de contratos compartilhados de verificação de token e carregamento de principal; a implementação JWT e o provedor de identidade permanecem em `user`. `HumanAnalyticsAuthorization` e `AnimalAnalyticsAuthorization` ficam nas features que definem seus escopos e agora são aplicadas na fronteira dos services analíticos. Publicação institucional exige `CHEFE_GERAL` também nos métodos de `AboutService` e `LegalService`; o publicador é lido do `SecurityContext`, não recebido como string do controller. `AuthRateLimiter`, o contrato/implementação de geração de tokens e os helpers genéricos de endereço/email estão em `shared.security`; handlers locais convertem exceções próprias sem acoplar exceções de domínio a HTTP. G-010 foi implementado: a regra ArchUnit e 82 testes unitários direcionados passam; as integrações PostgreSQL que validam auditoria/publicação permanecem pendentes.

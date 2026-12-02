@@ -1,5 +1,14 @@
 # Validação
 
+## Estado final desta sessão — CP-044 (2026-12-02 08:34 BRT)
+
+- Código validado: `719e404`; docs posteriores em `9d8515d` não alteram código. Verify completo em 5m28s: Surefire 365, Failsafe 132, zero falhas/erros/skips. `AnalyticsResponseCacheRedisIT` opt-in passou 1/1 com DB14 isolado e vazio ao término. Log: `/tmp/nss-verify-final-719e.log`.
+- JaCoCo: linhas 4.366/4.836 = 90,281%; branches 1.466/1.936 = 75,723%; métodos 1.082/1.186 = 91,231%; todos os thresholds passaram. Checkstyle: 0 violações; PMD passou; Spotless global passou; ArchUnit 38/38 passou.
+- PIT oficial do POM: 92 mutações, 84 mortas (91%), 8 sem cobertura, 0 sobreviventes; força de teste 100%, cobertura mutada 209/217 (96%). Thresholds e escopo não foram alterados.
+- Verify final executado após autorização `pending()` e namespace Redis v3, então as correções residuais estão cobertas pela suíte; testes focados também passaram: `AccessRequestServiceTest` 15/15 e `AnalyticsResponseCacheTest` 5/5.
+- OpenAPI: não há plugin/dependência de geração no `pom.xml`; não foi alegada geração automática. Contrato estático v1.7 foi revisado para os campos opcionais G-024; rotas e DTOs foram reconciliados por inspeção. G-002 ainda carece de testes contratuais específicos para todos os handlers de feature.
+- Graphify final em `9d8515d`, backend-only: 3.254 nós, 10.857 relações, 158 comunidades, 84% extraídas/16% inferidas. Comparação descritiva em `GRAPH_COMPARISON.md`; labels LLM permaneceram placeholders sem backend configurado.
+
 ## Baseline anterior à refatoração
 
 - `./mvnw -B test`: passou, 263 testes, 0 falhas/erros/skips.
