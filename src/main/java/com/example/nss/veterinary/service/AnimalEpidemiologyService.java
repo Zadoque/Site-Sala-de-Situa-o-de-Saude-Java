@@ -137,7 +137,8 @@ public class AnimalEpidemiologyService {
     long eligible = historicalRepository.total(competence, null);
     long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
     long unknownAge = historicalRepository.unknownAgeTotal(competence, null);
-    String coverageStatus = eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL";
+    String coverageStatus =
+        eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL";
     StringBuilder csv =
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,geographicLevel,geographicBasis,municipalityIbgeCode,notificationsTotal,coverageStatus,eligibleRecords,mappedRecords,unknownTerritoryRecords,unknownAgeRecords,disclaimer\n");
@@ -203,7 +204,8 @@ public class AnimalEpidemiologyService {
     long eligible = repository.clinicalTotal(competence, null);
     long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
     long unknownAge = repository.clinicalUnknownAgeTotal(competence, null);
-    String coverageStatus = eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL";
+    String coverageStatus =
+        eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL";
     StringBuilder csv =
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,coverageStatus,eligibleRecords,mappedRecords,unknownTerritoryRecords,unknownAgeRecords,disclaimer\n");

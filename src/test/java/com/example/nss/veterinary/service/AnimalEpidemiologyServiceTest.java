@@ -270,8 +270,7 @@ class AnimalEpidemiologyServiceTest {
     when(historical.total("2020", null)).thenReturn(2L);
     when(historical.unknownAgeTotal("2020", null)).thenReturn(1L);
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("ESPORO_HISTORICAL_GABRIEL"))
-        .thenReturn(Optional.of(snapshot(258, 258)));
+    when(metadata.current("ESPORO_HISTORICAL_GABRIEL")).thenReturn(Optional.of(snapshot(258, 258)));
 
     var csv =
         new String(
@@ -285,7 +284,8 @@ class AnimalEpidemiologyServiceTest {
 
     assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
     assertTrue(
-        csv.contains(",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,0,1,"));
+        csv.contains(
+            ",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,0,1,"));
   }
 
   @Test
@@ -323,8 +323,7 @@ class AnimalEpidemiologyServiceTest {
 
     assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
     assertTrue(csv.contains("coverageStatus,eligibleRecords,mappedRecords"));
-    assertTrue(
-        csv.contains("VET_WEB_VERIFIED,'=fingerprint,'=1+1,2,AVAILABLE,2,2,0,1,"));
+    assertTrue(csv.contains("VET_WEB_VERIFIED,'=fingerprint,'=1+1,2,AVAILABLE,2,2,0,1,"));
   }
 
   private AnimalMetadataSnapshot snapshot() {
