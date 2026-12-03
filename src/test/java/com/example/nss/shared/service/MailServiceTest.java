@@ -85,6 +85,70 @@ class MailServiceTest {
   }
 
   @Test
+  void sendsTextImmediatelyWhenNoTransactionIsActive() {
+    JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
+
+    new MailService(sender).sendTextAfterCommit("user@example.com", "Subject", "Body");
+
+    verify(sender).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+  }
+
+  @Test
+  void sendsTemplateAfterCommitAndSwallowsTransportFailure() {
+    JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
+    MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()));
+    org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(mime);
+    MailService service = new MailService(sender);
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      service.sendTemplateAfterCommit(
+          "user@example.com",
+          EmailTemplateCatalog.Key.ACCESS_APPROVED,
+          Map.of("permissions", "map.view"));
+      org.mockito.Mockito.verifyNoInteractions(sender);
+      TransactionSynchronizationUtils.invokeAfterCommit(
+          TransactionSynchronizationManager.getSynchronizations());
+      verify(sender).send(mime);
+
+      doThrow(new RuntimeException("transport failed"))
+          .when(sender)
+          .send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
+      service.sendTemplateAfterCommit(
+          "user@example.com",
+          EmailTemplateCatalog.Key.ACCESS_APPROVED,
+          Map.of("permissions", "map.view"));
+      TransactionSynchronizationUtils.invokeAfterCommit(
+          TransactionSynchronizationManager.getSynchronizations());
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
+  }
+
+  @Test
+  void sendsTemplateImmediatelyAndWrapsRequiredDeliveryFailure() {
+    JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
+    MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()));
+    org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(mime);
+    MailService service = new MailService(sender);
+    service.sendTemplateAfterCommit(
+        "user@example.com",
+        EmailTemplateCatalog.Key.ACCESS_APPROVED,
+        Map.of("permissions", "map.view"));
+    verify(sender).send(mime);
+
+    doThrow(new RuntimeException("smtp details"))
+        .when(sender)
+        .send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
+    org.junit.jupiter.api.Assertions.assertThrows(
+        MailDeliveryException.class,
+        () ->
+            service.sendTemplateRequired(
+                "user@example.com",
+                EmailTemplateCatalog.Key.ACCESS_APPROVED,
+                Map.of("permissions", "map.view")));
+  }
+
+  @Test
   void reportsRequiredDeliveryFailureWithoutExposingTransportDetails() {
     JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
     MailService service = new MailService(sender);
