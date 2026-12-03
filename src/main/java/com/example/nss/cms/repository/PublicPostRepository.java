@@ -44,7 +44,7 @@ public class PublicPostRepository {
       OffsetDateTime publishedFrom,
       OffsetDateTime publishedThrough) {
     return jdbc.query(
-        "SELECT p.id, p.slug, r.title, r.body_json::text AS body, r.published_at "
+        "SELECT p.id, p.slug, r.title, r.summary, r.subtitle, r.cover_asset_id, r.body_json::text AS body, r.published_at "
             + "FROM cms.posts p JOIN cms.post_revisions r "
             + "ON r.id = p.current_published_revision_id "
             + "WHERE r.state = 'PUBLISHED' AND (CAST(? AS text) IS NULL OR to_tsvector('portuguese', r.title || ' ' || r.body_json::text) "
@@ -55,6 +55,9 @@ public class PublicPostRepository {
                 rs.getObject("id", UUID.class),
                 rs.getString("slug"),
                 rs.getString("title"),
+                rs.getString("summary"),
+                rs.getString("subtitle"),
+                rs.getObject("cover_asset_id", UUID.class),
                 rs.getString("body"),
                 rs.getObject("published_at", java.time.OffsetDateTime.class)),
         query,
@@ -69,7 +72,7 @@ public class PublicPostRepository {
 
   public PublicPostRow bySlug(String slug) {
     return jdbc.queryForObject(
-        "SELECT p.id, p.slug, r.title, r.body_json::text AS body, r.published_at "
+        "SELECT p.id, p.slug, r.title, r.summary, r.subtitle, r.cover_asset_id, r.body_json::text AS body, r.published_at "
             + "FROM cms.posts p JOIN cms.post_revisions r "
             + "ON r.id = p.current_published_revision_id "
             + "WHERE p.slug = ? AND r.state = 'PUBLISHED'",
@@ -78,6 +81,9 @@ public class PublicPostRepository {
                 rs.getObject("id", UUID.class),
                 rs.getString("slug"),
                 rs.getString("title"),
+                rs.getString("summary"),
+                rs.getString("subtitle"),
+                rs.getObject("cover_asset_id", UUID.class),
                 rs.getString("body"),
                 rs.getObject("published_at", java.time.OffsetDateTime.class)),
         slug);

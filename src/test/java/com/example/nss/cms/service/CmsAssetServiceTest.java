@@ -54,6 +54,45 @@ class CmsAssetServiceTest {
   }
 
   @Test
+  void reencodesPngAndRemovesEmbeddedTextMetadata() throws Exception {
+    var root = Files.createTempDirectory("nss-cms-assets-");
+    var repository = mock(CmsAssetRepository.class);
+    when(repository.findOwnerId("writer@example.com")).thenReturn(42L);
+    var service = new CmsAssetService(repository, new AssetMapper());
+    var field = CmsAssetService.class.getDeclaredField("assetRoot");
+    field.setAccessible(true);
+    field.set(service, root.toString());
+
+    service.upload(pngWithTextMetadata(), "logo", null, null);
+
+    String stored =
+        new String(
+            Files.readAllBytes(Files.list(root).findFirst().orElseThrow()),
+            java.nio.charset.StandardCharsets.ISO_8859_1);
+    org.junit.jupiter.api.Assertions.assertFalse(stored.contains("Author"));
+    org.junit.jupiter.api.Assertions.assertFalse(stored.contains("private metadata"));
+  }
+
+  @Test
+  void acceptsAndReencodesWebp() throws Exception {
+    var source = new ByteArrayOutputStream();
+    org.junit.jupiter.api.Assertions.assertTrue(
+        ImageIO.write(new BufferedImage(2, 1, BufferedImage.TYPE_INT_RGB), "webp", source));
+    var root = Files.createTempDirectory("nss-cms-assets-");
+    var repository = mock(CmsAssetRepository.class);
+    when(repository.findOwnerId("writer@example.com")).thenReturn(42L);
+    var service = new CmsAssetService(repository, new AssetMapper());
+    var field = CmsAssetService.class.getDeclaredField("assetRoot");
+    field.setAccessible(true);
+    field.set(service, root.toString());
+
+    var result = service.upload(source.toByteArray(), "logo", null, null);
+
+    assertEquals("image/webp", result.mimeType());
+    assertEquals(1, Files.list(root).count());
+  }
+
+  @Test
   void rejectsContentWithAnUntrustedSignature() {
     var service = new CmsAssetService(mock(CmsAssetRepository.class), new AssetMapper());
     var file = new MockMultipartFile("file", "x.jpg", "image/jpeg", "not-an-image".getBytes());
@@ -79,5 +118,25 @@ class CmsAssetServiceTest {
     var output = new ByteArrayOutputStream();
     ImageIO.write(image, "png", output);
     return output.toByteArray();
+  }
+
+  private byte[] pngWithTextMetadata() throws Exception {
+    byte[] original = png();
+    byte[] data = "Author\0private metadata".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    byte[] type = "tEXt".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+    crc.update(type);
+    crc.update(data);
+    java.nio.ByteBuffer chunk = java.nio.ByteBuffer.allocate(data.length + 12);
+    chunk.putInt(data.length).put(type).put(data).putInt((int) crc.getValue());
+    int idat = 8;
+    while (idat < original.length
+        && !new String(original, idat + 4, 4, java.nio.charset.StandardCharsets.US_ASCII)
+            .equals("IDAT")) idat += 12 + java.nio.ByteBuffer.wrap(original, idat, 4).getInt();
+    byte[] result = new byte[original.length + chunk.array().length];
+    System.arraycopy(original, 0, result, 0, idat);
+    System.arraycopy(chunk.array(), 0, result, idat, chunk.array().length);
+    System.arraycopy(original, idat, result, idat + chunk.array().length, original.length - idat);
+    return result;
   }
 }

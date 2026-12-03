@@ -67,7 +67,7 @@ class CmsPublicationPostgresIT {
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS cms.posts (id UUID PRIMARY KEY, slug VARCHAR(150) NOT NULL UNIQUE, created_by BIGINT NOT NULL, title VARCHAR(260) NOT NULL, current_draft_revision_id UUID, current_published_revision_id UUID, version BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     jdbc.execute(
-        "CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, reviewed_by BIGINT, published_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ, published_at TIMESTAMPTZ, reason TEXT, version BIGINT NOT NULL DEFAULT 0)");
+        "CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, summary VARCHAR(500), subtitle VARCHAR(260), cover_asset_id UUID, credit_mode VARCHAR(40) NOT NULL DEFAULT 'NSS_UENF', body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, reviewed_by BIGINT, published_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ, published_at TIMESTAMPTZ, reason TEXT, version BIGINT NOT NULL DEFAULT 0)");
     jdbc.update(
         "INSERT INTO operational.cache_epochs(namespace, epoch) VALUES ('posts', 0) ON CONFLICT (namespace) DO NOTHING");
     jdbc.update("DELETE FROM audit.user_activity_events");
@@ -84,7 +84,7 @@ class CmsPublicationPostgresIT {
     admin = users.saveAndFlush(admin);
     assignRole(reviewer, "ESCRITOR_CHEFE");
     String body =
-        "{\"title\":\"Boletim editorial\",\"slug\":\"boletim-editorial\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Conteúdo público\"}]}]}}";
+        "{\"title\":\"Boletim editorial\",\"slug\":\"boletim-editorial\",\"creditMode\":\"NSS_UENF\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Conteúdo público\"}]}]}}";
 
     var created =
         mockMvc
@@ -171,7 +171,7 @@ class CmsPublicationPostgresIT {
         .perform(
             org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
                     "/api/v1/posts/" + postId)
-                .with(user(new VersionedUserDetails(admin)))
+                .with(user(new VersionedUserDetails(admin, java.util.List.of("ADMINISTRADOR"))))
                 .header("If-Match", "" + publishedVersion)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
@@ -206,7 +206,7 @@ class CmsPublicationPostgresIT {
     assertEquals(
         1,
         jdbc.queryForObject(
-            "SELECT count(*) FROM audit.user_activity_events WHERE event_code='AUTHORIZATION_DENIED' AND actor_user_id=? AND role_snapshot='ADMIN' AND resource_type='HTTP' AND resource_id LIKE '/api/v1/posts/%'",
+            "SELECT count(*) FROM audit.user_activity_events WHERE event_code='AUTHORIZATION_DENIED' AND actor_user_id=? AND role_snapshot='ADMINISTRADOR' AND resource_type='HTTP' AND resource_id LIKE '/api/v1/posts/%'",
             Integer.class, admin.getId()));
 
     long correctionVersion = publishedVersion;
@@ -381,7 +381,7 @@ class CmsPublicationPostgresIT {
     User reviewer = persist("concurrent-reviewer@nss.test", "Concurrent reviewer");
     Published published = publishInitial(writer, reviewer);
     String body =
-        "{\"title\":\"Correção concorrente\",\"slug\":\"concurrent-post\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"correção\"}]}]}}";
+        "{\"title\":\"Correção concorrente\",\"slug\":\"concurrent-post\",\"creditMode\":\"NSS_UENF\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"correção\"}]}]}}";
     CountDownLatch start = new CountDownLatch(1);
     ExecutorService pool = Executors.newFixedThreadPool(2);
     Future<Integer> first = pool.submit(() -> correct(start, reviewer, published, body));
@@ -416,7 +416,7 @@ class CmsPublicationPostgresIT {
 
   private Published publishInitial(User writer, User reviewer) throws Exception {
     String body =
-        "{\"title\":\"Concurrent original\",\"slug\":\"concurrent-post\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"original\"}]}]}}";
+        "{\"title\":\"Concurrent original\",\"slug\":\"concurrent-post\",\"creditMode\":\"NSS_UENF\",\"content\":{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"original\"}]}]}}";
     var created =
         mockMvc
             .perform(

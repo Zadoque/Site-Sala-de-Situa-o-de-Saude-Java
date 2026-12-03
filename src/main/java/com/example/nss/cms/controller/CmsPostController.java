@@ -4,8 +4,11 @@ import com.example.nss.cms.dto.request.PostRequest;
 import com.example.nss.cms.dto.request.PostReviewRequest;
 import com.example.nss.cms.dto.request.PostSubmissionRequest;
 import com.example.nss.cms.dto.request.PostUnpublishRequest;
+import com.example.nss.cms.dto.response.PostPageResponse;
 import com.example.nss.cms.dto.response.PostResponse;
-import com.example.nss.cms.service.CmsPostService;
+import com.example.nss.cms.service.CmsPostAuthoringService;
+import com.example.nss.cms.service.CmsPostQueryService;
+import com.example.nss.cms.service.CmsPostWorkflowService;
 import com.example.nss.shared.audit.RequestAuditContext;
 import com.example.nss.shared.security.filter.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,22 +24,40 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/posts")
 @RequiredArgsConstructor
 public class CmsPostController {
-  private final CmsPostService service;
+  private final CmsPostQueryService query;
+  private final CmsPostAuthoringService authoring;
+  private final CmsPostWorkflowService workflow;
+
+  @GetMapping
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','ESCRITOR','ESCRITOR_CHEFE')")
+  public PostPageResponse page(
+      @RequestParam(required = false) String state,
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return query.page(state, search, page, size);
+  }
+
+  @GetMapping("/{postId}")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','ESCRITOR','ESCRITOR_CHEFE')")
+  public PostResponse get(@PathVariable UUID postId) {
+    return query.get(postId);
+  }
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasAnyRole('ESCRITOR','ESCRITOR_CHEFE')")
   public PostResponse create(@Valid @RequestBody PostRequest input, HttpServletRequest request) {
-    return service.create(input, auditContext(request));
+    return authoring.create(input, auditContext(request));
   }
 
   @PostMapping("/{postId}/submit")
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasAnyRole('ESCRITOR','ESCRITOR_CHEFE')")
   public PostResponse submit(
       @PathVariable UUID postId,
       @RequestBody PostSubmissionRequest input,
       HttpServletRequest request) {
-    return service.submit(postId, input.version(), auditContext(request));
+    return workflow.submit(postId, input.version(), auditContext(request));
   }
 
   @PatchMapping("/{postId}")
@@ -47,24 +68,24 @@ public class CmsPostController {
       @Valid @RequestBody PostRequest input,
       HttpServletRequest request) {
     long version = Long.parseLong(etag.replace("\"", ""));
-    return service.edit(postId, version, input, auditContext(request));
+    return authoring.edit(postId, version, input, auditContext(request));
   }
 
   @PostMapping("/{postId}/review")
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasRole('ESCRITOR_CHEFE')")
   public PostResponse review(
       @PathVariable UUID postId, @RequestBody PostReviewRequest input, HttpServletRequest request) {
-    return service.review(
+    return workflow.review(
         postId, input.version(), input.decision(), input.reason(), auditContext(request));
   }
 
   @PostMapping("/{postId}/unpublish")
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasRole('ESCRITOR_CHEFE')")
   public PostResponse unpublish(
       @PathVariable UUID postId,
       @Valid @RequestBody PostUnpublishRequest input,
       HttpServletRequest request) {
-    return service.unpublish(postId, input.version(), input.reason(), auditContext(request));
+    return workflow.unpublish(postId, input.version(), input.reason(), auditContext(request));
   }
 
   private RequestAuditContext auditContext(HttpServletRequest request) {

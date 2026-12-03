@@ -38,6 +38,24 @@ class CmsAssetReferenceServiceTest {
   }
 
   @Test
+  void cannotChangeReferencesWhileRevisionIsInReview() {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("writer@example.com", null, "ROLE_ESCRITOR"));
+    CmsAssetReferenceRepository repository = mock(CmsAssetReferenceRepository.class);
+    when(repository.findActorId("writer@example.com")).thenReturn(7L);
+    when(repository.findRevision(org.mockito.ArgumentMatchers.any()))
+        .thenReturn(new CmsAssetReferenceRepository.Revision(7L, "IN_REVIEW"));
+
+    assertThrows(
+        ServiceFailure.class,
+        () ->
+            new CmsAssetReferenceService(repository)
+                .attach(UUID.randomUUID(), UUID.randomUUID(), "alt", "caption", "credit"));
+    verify(repository, never()).assetExists(org.mockito.ArgumentMatchers.any());
+  }
+
+  @Test
   void writerCannotFakeChiefToAttachAssetToAnotherWritersRevision() {
     UUID assetId = UUID.randomUUID();
     UUID revisionId = UUID.randomUUID();
@@ -76,5 +94,28 @@ class CmsAssetReferenceServiceTest {
         .attach(assetId, revisionId, " alt ", " caption ", " credit ");
 
     verify(repository).attach(assetId, revisionId, "credit", "caption", "alt");
+  }
+
+  @Test
+  void limitsDistinctReferencesToTenPerLockedRevision() {
+    UUID assetId = UUID.randomUUID();
+    UUID revisionId = UUID.randomUUID();
+    CmsAssetReferenceRepository repository = mock(CmsAssetReferenceRepository.class);
+    when(repository.findActorId("chief@example.com")).thenReturn(9L);
+    when(repository.findRevision(revisionId))
+        .thenReturn(new CmsAssetReferenceRepository.Revision(7L, "DRAFT"));
+    when(repository.assetExists(assetId)).thenReturn(true);
+    when(repository.referenced(assetId, revisionId)).thenReturn(false);
+    when(repository.referenceCount(revisionId)).thenReturn(10);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("chief@example.com", null, "ROLE_ESCRITOR_CHEFE"));
+
+    assertThrows(
+        ServiceFailure.class,
+        () ->
+            new CmsAssetReferenceService(repository)
+                .attach(assetId, revisionId, "alt", "caption", "credit"));
+    verify(repository, never()).attach(assetId, revisionId, "credit", "caption", "alt");
   }
 }

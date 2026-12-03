@@ -314,7 +314,7 @@ Os principais grupos de endpoints são:
 | `/api/v1/municipal/uploads` | Upload municipal, validação, consulta e download. |
 | `/api/public/cache/epochs` | Versões de conteúdo para invalidação pelos clientes. |
 
-O contrato estático mantido pelo projeto é [`openapi-nss-v1.7-backend.yaml`](documentation/contracts/openapi-nss-v1.7-backend.yaml). O POM não inclui Swagger UI, plugin para gerar um artefato OpenAPI em cada build nem publicação automática. Springdoc é dependência de teste: `OpenApiGenerationIT` solicita `/v3/api-docs` em um contexto de teste e grava `target/generated-openapi/openapi-nss-v1.7.json`. Para gerar e comparar localmente esse documento, o teste de integração pode ser executado assim, após configurar o ambiente de testes descrito abaixo:
+O contrato OpenAPI normativo fica no NSS-deployment (`../nss-deployment/contracts/openapi-nss-v1.7.yaml`). A cópia em `documentation/contracts/openapi-nss-v1.7-backend.yaml` é um registro histórico e não é fonte normativa. Springdoc é dependência de teste: `OpenApiGenerationIT` solicita `/v3/api-docs` em um contexto de teste, grava `target/generated-openapi/openapi-nss-v1.7.json` e compara as rotas e schemas cobertos com o contrato central. O POM não inclui Swagger UI nem publicação automática do artefato.
 
 ```bash
 ./mvnw -Dit.test=OpenApiGenerationIT test-compile failsafe:integration-test failsafe:verify
@@ -439,7 +439,7 @@ Esses números são um retrato daquele commit, não valores continuamente atuali
 
 ## Documentação complementar
 
-- [Contrato OpenAPI NSS v1.7](documentation/contracts/openapi-nss-v1.7-backend.yaml)
+- [Contrato OpenAPI NSS v1.7](../nss-deployment/contracts/openapi-nss-v1.7.yaml)
 - [AGENTS.md — regras do repositório](AGENTS.md)
 - [RULES.md — matriz de dependências](docs/audit/architecture/RULES.md)
 - [HANDOFF.md — estado e limitações da auditoria](docs/audit/architecture/HANDOFF.md)

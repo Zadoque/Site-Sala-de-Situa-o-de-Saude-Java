@@ -11,6 +11,9 @@ import static org.mockito.Mockito.when;
 import com.example.nss.audit.service.AuditEventRecorder;
 import com.example.nss.cms.dto.mapper.PostMapper;
 import com.example.nss.cms.dto.request.PostRequest;
+import com.example.nss.cms.dto.response.PostResponse;
+import com.example.nss.cms.entity.CreditMode;
+import com.example.nss.cms.exception.CmsPostNotFoundException;
 import com.example.nss.cms.exception.CmsVersionConflictException;
 import com.example.nss.cms.repository.CmsPostRepository;
 import com.example.nss.cms.repository.CmsPostRepository.PublishedPostRow;
@@ -36,8 +39,12 @@ class CmsPostServiceTest {
   private final PostMapper mapper = mock(PostMapper.class);
   private final CacheEpochService cacheEpochs = mock(CacheEpochService.class);
   private final AuditEventRecorder auditWriter = mock(AuditEventRecorder.class);
-  private final CmsPostService service =
-      new CmsPostService(repository, mapper, cacheEpochs, auditWriter);
+  private final CmsPostQueryService query = new CmsPostQueryService(repository, mapper);
+  private final CmsAuditSupport audit = new CmsAuditSupport(repository, auditWriter);
+  private final CmsPostAuthoringService authoring =
+      new CmsPostAuthoringService(repository, query, auditWriter, audit);
+  private final CmsPostWorkflowService workflow =
+      new CmsPostWorkflowService(repository, mapper, query, cacheEpochs, auditWriter, audit);
   private final ObjectMapper json = new ObjectMapper();
 
   @BeforeEach
@@ -56,10 +63,21 @@ class CmsPostServiceTest {
     when(repository.actorId("writer@test")).thenReturn(9L);
     when(repository.find(any())).thenReturn(row(postId, "DRAFT", 1));
 
-    service.create(request("New Article", null), AUDIT_CONTEXT);
+    authoring.create(request("New Article", null), AUDIT_CONTEXT);
 
     verify(repository).createPost(any(), eq("new-article"), eq(9L), eq("New Article"));
-    verify(repository).createDraft(any(), any(), eq("New Article"), any(), any(), eq(9L));
+    verify(repository)
+        .createDraft(
+            any(),
+            any(),
+            eq("New Article"),
+            any(),
+            any(),
+            any(),
+            eq("NSS_UENF"),
+            any(),
+            any(),
+            eq(9L));
     verify(repository).setCurrentDraft(any(), any());
     org.mockito.Mockito.verify(auditWriter)
         .recordCmsSuccess(
@@ -74,14 +92,90 @@ class CmsPostServiceTest {
   }
 
   @Test
+  void administratorRoleDoesNotGrantEditorialWriteOrReview() throws Exception {
+    authenticate("admin@test", "ROLE_ADMINISTRADOR");
+
+    assertThrows(
+        AccessDeniedException.class,
+        () -> authoring.create(request("New Article", null), AUDIT_CONTEXT));
+    assertThrows(
+        AccessDeniedException.class, () -> workflow.submit(UUID.randomUUID(), 1, AUDIT_CONTEXT));
+    assertThrows(
+        AccessDeniedException.class,
+        () -> workflow.review(UUID.randomUUID(), 1, "PUBLISH", "reason", AUDIT_CONTEXT));
+
+    verify(repository, never()).actorId(any());
+  }
+
+  @Test
   void submitRejectsStaleRevisionBeforeChangingVersion() {
     UUID postId = UUID.randomUUID();
     when(repository.actorId("writer@test")).thenReturn(9L);
     when(repository.submitDraft(postId, 2, 9L)).thenReturn(0);
 
-    assertThrows(CmsVersionConflictException.class, () -> service.submit(postId, 2, AUDIT_CONTEXT));
+    assertThrows(
+        CmsVersionConflictException.class, () -> workflow.submit(postId, 2, AUDIT_CONTEXT));
 
     verify(repository, never()).incrementVersion(postId, 2);
+  }
+
+  @Test
+  void submitRejectsImageWithoutRevisionReference() throws Exception {
+    UUID postId = UUID.randomUUID();
+    UUID revisionId = UUID.randomUUID();
+    UUID assetId = UUID.randomUUID();
+    when(repository.actorId("writer@test")).thenReturn(9L);
+    var draft =
+        new CmsPostRow(
+            postId,
+            "Title",
+            "title",
+            null,
+            null,
+            assetId,
+            "DRAFT",
+            null,
+            1,
+            revisionId,
+            1,
+            9L,
+            "Writer",
+            null,
+            null,
+            null,
+            null,
+            "NSS_UENF",
+            "{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[{\"type\":\"image\",\"attrs\":{\"assetId\":\""
+                + assetId
+                + "\",\"label\":\"Label\",\"caption\":\"Caption\",\"alt\":\"Alt\",\"credit\":\"NSS\"}}]}");
+    when(repository.draftForSubmit(postId, 1, 9L)).thenReturn(java.util.Optional.of(draft));
+    when(mapper.toResponse(draft))
+        .thenReturn(
+            new PostResponse(
+                postId,
+                "Title",
+                "title",
+                null,
+                null,
+                assetId,
+                "DRAFT",
+                null,
+                1,
+                revisionId,
+                1,
+                9L,
+                "Writer",
+                null,
+                null,
+                null,
+                null,
+                CreditMode.NSS_UENF,
+                json.readTree(draft.body())));
+    when(repository.hasAssetReference(revisionId, assetId)).thenReturn(false);
+
+    assertThrows(IllegalArgumentException.class, () -> workflow.submit(postId, 1, AUDIT_CONTEXT));
+
+    verify(repository, never()).submitDraft(postId, 1, 9L);
   }
 
   @Test
@@ -102,7 +196,7 @@ class CmsPostServiceTest {
 
     assertThrows(
         AccessDeniedException.class,
-        () -> service.edit(postId, 4, request("Title", "slug"), AUDIT_CONTEXT));
+        () -> authoring.edit(postId, 4, request("Title", "slug"), AUDIT_CONTEXT));
 
     verify(repository, never()).lockPublishedForCorrection(postId, 4);
   }
@@ -115,9 +209,42 @@ class CmsPostServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> service.review(postId, 1, "APPROVE", "reason", AUDIT_CONTEXT));
+        () -> workflow.review(postId, 1, "APPROVE", "reason", AUDIT_CONTEXT));
 
     verify(repository, never()).findInReview(postId, 1);
+  }
+
+  @Test
+  void pagesOnlyTheWritersOwnPostsAndAppliesRequestedFilters() {
+    authenticate("writer@test", "ROLE_ESCRITOR");
+    when(repository.actorId("writer@test")).thenReturn(9L);
+    when(repository.count("DRAFT", "source", 9L, false)).thenReturn(1L);
+    when(repository.page("DRAFT", "source", 2, 20, 9L, false)).thenReturn(List.of());
+    when(mapper.toPage(List.of(), 2, 20, 1L))
+        .thenReturn(
+            new com.example.nss.cms.dto.response.PostPageResponse(List.of(), 2, 20, 1, 1, false));
+
+    var result = query.page("DRAFT", "source", 2, 20);
+
+    org.junit.jupiter.api.Assertions.assertEquals(1, result.totalElements());
+    org.junit.jupiter.api.Assertions.assertEquals(1, result.totalPages());
+    org.junit.jupiter.api.Assertions.assertFalse(result.hasNext());
+    verify(repository).page("DRAFT", "source", 2, 20, 9L, false);
+  }
+
+  @Test
+  void rejectsUnsupportedPageStateBeforeQuerying() {
+    assertThrows(IllegalArgumentException.class, () -> query.page("UNKNOWN", null, 0, 20));
+    verify(repository, never()).actorId(any());
+  }
+
+  @Test
+  void missingOrInaccessiblePostIsNotFound() {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("writer@test")).thenReturn(9L);
+    when(repository.findAuthorized(postId, 9L, false)).thenReturn(java.util.Optional.empty());
+
+    assertThrows(CmsPostNotFoundException.class, () -> query.get(postId));
   }
 
   @Test
@@ -126,7 +253,7 @@ class CmsPostServiceTest {
 
     assertThrows(
         AccessDeniedException.class,
-        () -> service.review(postId, 1, "PUBLISH", "reason", AUDIT_CONTEXT));
+        () -> workflow.review(postId, 1, "PUBLISH", "reason", AUDIT_CONTEXT));
 
     verify(repository, never()).actorId(any());
     verify(repository, never()).findInReview(postId, 1);
@@ -144,7 +271,7 @@ class CmsPostServiceTest {
 
     assertThrows(
         CmsVersionConflictException.class,
-        () -> service.review(postId, 3, " publish ", "reason", AUDIT_CONTEXT));
+        () -> workflow.review(postId, 3, " publish ", "reason", AUDIT_CONTEXT));
 
     verify(cacheEpochs, never()).bump("posts");
   }
@@ -160,7 +287,7 @@ class CmsPostServiceTest {
     when(repository.revisionChecksum(revision)).thenReturn("checksum");
     when(repository.find(postId)).thenReturn(row(postId, "CHANGES_REQUESTED", 4));
 
-    service.review(postId, 3, "REQUEST_CHANGES", "clarify source", AUDIT_CONTEXT);
+    workflow.review(postId, 3, "REQUEST_CHANGES", "clarify source", AUDIT_CONTEXT);
 
     verify(repository).updateRevisionDecision(revision, "CHANGES_REQUESTED", 9L, "clarify source");
     verify(auditWriter)
@@ -188,7 +315,7 @@ class CmsPostServiceTest {
     when(repository.revisionChecksum(revision)).thenReturn("new-checksum");
     when(repository.find(postId)).thenReturn(row(postId, "PUBLISHED", 4));
 
-    service.review(postId, 3, "PUBLISH", "approved", AUDIT_CONTEXT);
+    workflow.review(postId, 3, "PUBLISH", "approved", AUDIT_CONTEXT);
 
     verify(repository).supersedePublished(postId);
     verify(repository).publishRevision(revision, 9L, "approved");
@@ -215,14 +342,20 @@ class CmsPostServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> service.edit(postId, 4, request("Title", "changed"), AUDIT_CONTEXT));
+        () -> authoring.edit(postId, 4, request("Title", "changed"), AUDIT_CONTEXT));
 
     verify(repository, never()).lockPublishedForCorrection(postId, 4);
   }
 
   private PostRequest request(String title, String slug) throws Exception {
     return new PostRequest(
-        title, null, json.readTree("{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[]}"), slug);
+        title,
+        null,
+        null,
+        json.readTree("{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[]}"),
+        slug,
+        null,
+        CreditMode.NSS_UENF);
   }
 
   private void authenticate(String email, String role) {
@@ -233,6 +366,25 @@ class CmsPostServiceTest {
   }
 
   private CmsPostRow row(UUID id, String state, long version) {
-    return new CmsPostRow(id, "Title", "title", state, OffsetDateTime.now(), version, "{}");
+    return new CmsPostRow(
+        id,
+        "Title",
+        "title",
+        null,
+        null,
+        null,
+        state,
+        OffsetDateTime.now(),
+        version,
+        UUID.randomUUID(),
+        1,
+        9L,
+        "Writer",
+        null,
+        null,
+        null,
+        null,
+        "NSS_UENF",
+        "{}");
   }
 }

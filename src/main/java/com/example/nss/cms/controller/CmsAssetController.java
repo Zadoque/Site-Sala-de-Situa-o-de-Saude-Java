@@ -23,7 +23,7 @@ public class CmsAssetController {
 
   @PostMapping(consumes = "multipart/form-data")
   @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','ESCRITOR','ESCRITOR_CHEFE')")
   public AssetResponse upload(
       @RequestParam MultipartFile file,
       @RequestParam(required = false) String altText,

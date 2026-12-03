@@ -48,7 +48,7 @@ class PublicSearchPostgresIT {
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS cms.posts (id UUID PRIMARY KEY, slug VARCHAR(150) NOT NULL UNIQUE, created_by BIGINT NOT NULL, title VARCHAR(260) NOT NULL, current_published_revision_id UUID, version BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())");
     jdbc.execute(
-        "CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, published_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now())");
+        "CREATE TABLE IF NOT EXISTS cms.post_revisions (id UUID PRIMARY KEY, post_id UUID NOT NULL, revision_number INTEGER NOT NULL, title VARCHAR(260) NOT NULL, body_json JSONB NOT NULL, content_sha256 CHAR(64) NOT NULL, state VARCHAR(24) NOT NULL, created_by BIGINT NOT NULL, published_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT now(), summary VARCHAR(500), subtitle VARCHAR(300), cover_asset_id UUID, credit_mode VARCHAR(40) NOT NULL DEFAULT 'NSS_UENF')");
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS bulletins.issues (id UUID PRIMARY KEY, disease_code VARCHAR(12) NOT NULL, scope_type VARCHAR(16) NOT NULL, competence CHAR(7) NOT NULL, scope_code VARCHAR(12) NOT NULL, source_dataset VARCHAR(40) NOT NULL, current_published_revision_id UUID, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), version BIGINT NOT NULL DEFAULT 0)");
     jdbc.execute(

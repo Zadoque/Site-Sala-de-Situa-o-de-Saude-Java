@@ -22,7 +22,7 @@ public class CmsAssetReferenceController {
 
   @PostMapping("/{assetId}/references/{revisionId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @PreAuthorize("hasAnyRole('ADMIN','ESCRITOR','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','ESCRITOR','ESCRITOR_CHEFE')")
   public void attach(
       @PathVariable UUID assetId,
       @PathVariable UUID revisionId,

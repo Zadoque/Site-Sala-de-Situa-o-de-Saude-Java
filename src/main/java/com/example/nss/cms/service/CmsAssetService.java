@@ -6,6 +6,7 @@ import com.example.nss.cms.repository.CmsAssetRepository;
 import com.example.nss.shared.exception.ServiceFailure;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +15,8 @@ import java.util.HexFormat;
 import java.util.Set;
 import java.util.UUID;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -25,6 +28,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CmsAssetService {
   private static final long MAX_BYTES = 10L * 1024 * 1024;
+  private static final long MAX_PIXELS = 40_000_000L;
   private final CmsAssetRepository repository;
   private final AssetMapper mapper;
 
@@ -33,42 +37,45 @@ public class CmsAssetService {
 
   public AssetResponse upload(byte[] bytes, String altText, String license, String credit) {
     Authentication authentication =
-        requireRole("ROLE_ADMIN", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
+        requireRole("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
     if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES)
       throw new ServiceFailure(ServiceFailure.Kind.PAYLOAD_TOO_LARGE, "imagem excede 10 MiB");
-    String mime = sniff(bytes);
-    BufferedImage image;
-    try {
-      image = ImageIO.read(new ByteArrayInputStream(bytes));
-    } catch (IOException e) {
-      throw new ServiceFailure(
-          ServiceFailure.Kind.CONTENT_INVALID, "apenas JPEG/PNG decodificáveis são aceitos", e);
-    }
-    if (image == null) throw invalid();
-    String hash = sha256(bytes);
+    SanitizedImage sanitized = sanitize(bytes);
+    String hash = sha256(sanitized.bytes());
     UUID id = UUID.randomUUID();
-    String extension = "image/png".equals(mime) ? ".png" : ".jpg";
+    String extension =
+        switch (sanitized.mime()) {
+          case "image/png" -> ".png";
+          case "image/webp" -> ".webp";
+          default -> ".jpg";
+        };
     Path root = Path.of(assetRoot).toAbsolutePath().normalize();
     Path target = root.resolve(id + extension).normalize();
     if (!target.startsWith(root))
       throw new ServiceFailure(ServiceFailure.Kind.STORAGE_FAILURE, "armazenamento inválido");
     try {
       Files.createDirectories(root);
-      Files.write(target, bytes);
+      Files.write(target, sanitized.bytes());
       Long owner = repository.findOwnerId(authentication.getName());
       repository.insert(
           id,
           owner,
           target.getFileName().toString(),
           hash,
-          mime,
-          bytes.length,
-          image.getWidth(),
-          image.getHeight(),
+          sanitized.mime(),
+          sanitized.bytes().length,
+          sanitized.width(),
+          sanitized.height(),
           clean(altText),
           clean(license),
           clean(credit));
-      return mapper.toResponse(id, hash, mime, bytes.length, image.getWidth(), image.getHeight());
+      return mapper.toResponse(
+          id,
+          hash,
+          sanitized.mime(),
+          sanitized.bytes().length,
+          sanitized.width(),
+          sanitized.height());
     } catch (ServiceFailure e) {
       try {
         Files.deleteIfExists(target);
@@ -85,17 +92,53 @@ public class CmsAssetService {
     }
   }
 
-  private String sniff(byte[] b) {
-    if (b.length >= 8 && (b[0] & 0xff) == 0x89 && b[1] == 0x50 && b[2] == 0x4e && b[3] == 0x47)
-      return "image/png";
-    if (b.length >= 3 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8 && (b[2] & 0xff) == 0xff)
-      return "image/jpeg";
-    throw invalid();
+  private SanitizedImage sanitize(byte[] bytes) {
+    try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+      if (input == null) throw invalid();
+      var readers = ImageIO.getImageReaders(input);
+      if (!readers.hasNext()) throw invalid();
+      ImageReader reader = readers.next();
+      try {
+        reader.setInput(input, true, true);
+        int width = reader.getWidth(0);
+        int height = reader.getHeight(0);
+        if (width < 1 || height < 1 || (long) width * height > MAX_PIXELS)
+          throw new ServiceFailure(
+              ServiceFailure.Kind.PAYLOAD_TOO_LARGE, "dimensões excedem 40 megapixels");
+        String format = reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
+        String mime =
+            switch (format) {
+              case "jpg", "jpeg" -> "image/jpeg";
+              case "png" -> "image/png";
+              case "webp" -> "image/webp";
+              default -> throw invalid();
+            };
+        BufferedImage image = reader.read(0);
+        if (image == null) throw invalid();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        String writerFormat = "image/jpeg".equals(mime) ? "jpeg" : format;
+        if (!ImageIO.write(image, writerFormat, output)) throw invalid();
+        byte[] sanitized = output.toByteArray();
+        if (sanitized.length == 0 || sanitized.length > MAX_BYTES)
+          throw new ServiceFailure(
+              ServiceFailure.Kind.PAYLOAD_TOO_LARGE, "imagem reprocessada excede 10 MiB");
+        return new SanitizedImage(sanitized, mime, width, height);
+      } finally {
+        reader.dispose();
+      }
+    } catch (ServiceFailure exception) {
+      throw exception;
+    } catch (IOException | RuntimeException exception) {
+      throw new ServiceFailure(
+          ServiceFailure.Kind.CONTENT_INVALID, "imagem inválida ou não suportada", exception);
+    }
   }
+
+  private record SanitizedImage(byte[] bytes, String mime, int width, int height) {}
 
   private ServiceFailure invalid() {
     return new ServiceFailure(
-        ServiceFailure.Kind.CONTENT_INVALID, "apenas JPEG/PNG decodificáveis são aceitos");
+        ServiceFailure.Kind.CONTENT_INVALID, "apenas JPEG, PNG ou WebP decodificáveis são aceitos");
   }
 
   private String clean(String value) {
