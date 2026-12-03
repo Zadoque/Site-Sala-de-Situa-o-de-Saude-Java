@@ -5,13 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.shared.notification.MailService;
-import com.example.nss.user.application.RefreshSessionService;
-import com.example.nss.user.domain.AccountType;
-import com.example.nss.user.domain.FirstAccessToken;
-import com.example.nss.user.domain.User;
-import com.example.nss.user.infrastructure.repository.FirstAccessTokenRepository;
-import com.example.nss.user.infrastructure.repository.UserRepository;
+import com.example.nss.shared.service.MailService;
+import com.example.nss.user.entity.AccountType;
+import com.example.nss.user.entity.FirstAccessToken;
+import com.example.nss.user.entity.User;
+import com.example.nss.user.repository.FirstAccessTokenRepository;
+import com.example.nss.user.repository.UserRepository;
+import com.example.nss.user.service.RefreshSessionService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -63,8 +63,8 @@ class FirstAccessIntegrationIT {
   void completesPasswordResetAndRevokesThePersistedSessions() throws Exception {
     User user = persistUser("password-reset-http@nss.test", true);
     user.setPassword("old-password");
-    users.saveAndFlush(user);
-    String refreshToken = refreshSessions.issue(user);
+    user = users.saveAndFlush(user);
+    String refreshToken = refreshSessions.issue(user, true);
     createToken(user, "password-reset-http-token", "PASSWORD_RESET");
 
     mockMvc
@@ -99,10 +99,35 @@ class FirstAccessIntegrationIT {
     assertEquals("PASSWORD_RESET", token.getPurpose());
     assertEquals("PENDING", token.getStatus());
     org.mockito.Mockito.verify(mail)
-        .sendTextAfterCommit(
+        .sendTemplateAfterCommit(
             org.mockito.ArgumentMatchers.eq("password-request-http@nss.test"),
-            org.mockito.ArgumentMatchers.contains("Redefinição"),
-            org.mockito.ArgumentMatchers.any());
+            org.mockito.ArgumentMatchers.eq(
+                com.example.nss.shared.service.EmailTemplateCatalog.Key.PASSWORD_RESET),
+            org.mockito.ArgumentMatchers.argThat(
+                values -> values.get("actionUrl").contains("/redefinir-senha?token=")));
+  }
+
+  @Test
+  void rejectsExpiredFirstAccessAndPasswordResetTokens() throws Exception {
+    User firstAccess = persistUser("expired-first-access@nss.test", false);
+    createToken(firstAccess, "expired-first-access-token", "FIRST_ACCESS", -1);
+    mockMvc
+        .perform(
+            post("/api/v1/auth/first-access")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"email\":\"expired-first-access@nss.test\",\"name\":\"Expired\",\"password\":\"Password123!\",\"token\":\"expired-first-access-token\"}"))
+        .andExpect(status().isBadRequest());
+
+    User reset = persistUser("expired-password-reset@nss.test", true);
+    createToken(reset, "expired-password-reset-token", "PASSWORD_RESET", -1);
+    mockMvc
+        .perform(
+            post("/api/v1/auth/password-reset/complete")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"email\":\"expired-password-reset@nss.test\",\"token\":\"expired-password-reset-token\",\"password\":\"NewPassword123!\"}"))
+        .andExpect(status().isBadRequest());
   }
 
   private User persistUser(String email, boolean active) {
@@ -126,13 +151,17 @@ class FirstAccessIntegrationIT {
   }
 
   private void createToken(User user, String rawToken, String purpose) {
+    createToken(user, rawToken, purpose, 300);
+  }
+
+  private void createToken(User user, String rawToken, String purpose, long seconds) {
     FirstAccessToken token = new FirstAccessToken();
     token.setUser(user);
     token.setTokenHash(hash(rawToken));
     token.setStatus("PENDING");
     token.setPurpose(purpose);
     token.setSentAt(Instant.now());
-    token.setExpiresAt(Instant.now().plusSeconds(300));
+    token.setExpiresAt(Instant.now().plusSeconds(seconds));
     tokens.saveAndFlush(token);
   }
 

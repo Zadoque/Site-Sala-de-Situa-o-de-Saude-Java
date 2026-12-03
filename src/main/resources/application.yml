@@ -12,8 +12,7 @@ spring:
     name: sala-de-situacao
 
   datasource:
-    # Banco operacional do Java. O PostgreSQL analítico é configurado
-    # separadamente em analytics.datasource e nunca deve ser migrado pelo Flyway.
+    # O NSS-database prepara o schema antes de iniciar o Java.
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/nss}
     username: ${SPRING_DATASOURCE_USERNAME:nss}
     password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:}}
@@ -26,11 +25,7 @@ spring:
   data:
     redis:
       url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
-
-  flyway:
-    enabled: true
-    user: ${SPRING_FLYWAY_USER:${SPRING_DATASOURCE_USERNAME:nss}}
-    password: ${SPRING_FLYWAY_PASSWORD:${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:}}}
+      timeout: ${AUTH_SESSION_REDIS_TIMEOUT:500ms}
 
   mail:
     host: ${MAIL_HOST:localhost}
@@ -49,13 +44,19 @@ spring:
           connectiontimeout: ${MAIL_CONNECTION_TIMEOUT:5000}
           timeout: ${MAIL_TIMEOUT:5000}
           writetimeout: ${MAIL_WRITE_TIMEOUT:5000}
+  servlet:
+    multipart:
+      max-file-size: 104857600B
+      max-request-size: 115343360B
 
 api:
   mail:
     from: ${MAIL_FROM:}
   first-access:
     frontend-url: ${FIRST_ACCESS_FRONTEND_URL:http://localhost:5173}
-    expiration: ${FIRST_ACCESS_EXPIRATION:604800}
+    expiration: ${FIRST_ACCESS_EXPIRATION:259200}
+  password-reset:
+    expiration: ${PASSWORD_RESET_EXPIRATION:3600}
   bootstrap-admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:}
@@ -69,7 +70,26 @@ api:
       login-maximum: ${AUTH_RATE_LIMIT_LOGIN_MAXIMUM:5}
       reset-maximum: ${AUTH_RATE_LIMIT_RESET_MAXIMUM:3}
       window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:900}
-      maximum-entries: ${AUTH_RATE_LIMIT_MAXIMUM_ENTRIES:10000}
+      redis-url: ${AUTH_RATE_LIMIT_REDIS_URL:${SPRING_DATA_REDIS_URL:redis://localhost:6379}}
+      key-secret: ${AUTH_RATE_LIMIT_KEY_SECRET:${JWT_SECRET}}
+      redis-timeout-ms: ${AUTH_RATE_LIMIT_REDIS_TIMEOUT_MS:200}
+      global-per-minute: ${AUTH_RATE_LIMIT_GLOBAL_PER_MINUTE:6000}
+      ip-per-minute: ${AUTH_RATE_LIMIT_IP_PER_MINUTE:60}
+
+nss:
+  outbox:
+    enabled: ${NSS_OUTBOX_ENABLED:false}
+    poll-ms: ${NSS_OUTBOX_POLL_MS:5000}
+    payload-secret: ${NSS_OUTBOX_PAYLOAD_SECRET}
+  municipal-upload-root: ${NSS_MUNICIPAL_UPLOAD_ROOT:/data/municipal-uploads}
+  cms-asset-root: ${NSS_CMS_ASSET_ROOT:/data/cms-assets}
+  cms-orphan-cleanup-enabled: ${NSS_CMS_ORPHAN_CLEANUP_ENABLED:false}
+  cms-orphan-retention-days: ${NSS_CMS_ORPHAN_RETENTION_DAYS:30}
+  cms-orphan-cleanup-cron: ${NSS_CMS_ORPHAN_CLEANUP_CRON:0 20 3 * * *}
+  brand-asset-root: ${NSS_BRAND_ASSET_ROOT:/data/institutional-assets}
+  bulletins:
+    worker-enabled: ${NSS_BULLETINS_WORKER_ENABLED:false}
+    review-recipient: ${NSS_BULLETINS_REVIEW_RECIPIENT:}
 
 management:
   endpoints:
@@ -87,6 +107,12 @@ management:
       enabled: false
 
 analytics:
+  cache:
+    enabled: ${ANALYTICS_CACHE_ENABLED:false}
+    redis-url: ${ANALYTICS_CACHE_REDIS_URL:redis://localhost:6380}
+    timeout-ms: ${ANALYTICS_CACHE_TIMEOUT_MS:200}
+    ttl-seconds: ${ANALYTICS_CACHE_TTL_SECONDS:600}
+    revision: ${ANALYTICS_CACHE_REVISION:v1}
   datasource:
     url: ${ANALYTICS_DATASOURCE_URL:jdbc:postgresql://localhost:5432/situacao_saude}
     username: ${ANALYTICS_DATASOURCE_USERNAME:nss}
@@ -102,7 +128,11 @@ jwt:
   # Never use a development fallback. Tests provide this value through
   # application-test.yml and local development must configure JWT_SECRET.
   secret: ${JWT_SECRET}
-  expiration: ${JWT_EXPIRATION:3600000}
+  expiration: ${JWT_EXPIRATION:900000}
 
 server:
   shutdown: graceful
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: "${AUTH_TRUSTED_PROXY_REGEX:(?!)}"

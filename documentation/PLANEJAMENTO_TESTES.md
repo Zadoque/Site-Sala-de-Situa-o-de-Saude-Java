@@ -271,9 +271,9 @@ autenticação e sessões de refresh.
 - validar JWT de usuário desativado;
 - executar `clean verify` e PIT no mesmo ciclo.
 
-Os testes `RefreshSessionIntegrationIT` e `JwtAuthenticationIntegrationIT`
-exercitam a cadeia HTTP com `RefreshSessionService`, `RefreshSessionRepository`,
-`JwtService` e `JwtAuthenticationFilter` reais. A cobertura de integração
+Os testes `RefreshSessionIntegrationIT`, `RefreshSessionRedisIT` e
+`JwtAuthenticationIntegrationIT` exercitam a cadeia HTTP e os scripts Redis
+com `RefreshSessionService`, `JwtService` e `JwtAuthenticationFilter` reais. A cobertura de integração
 subiu de 69,90% para 77,83% em linhas, de 43,65% para 49,60% em branches e
 de 70,59% para 75,00% em métodos.
 

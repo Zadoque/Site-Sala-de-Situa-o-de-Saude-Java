@@ -6,15 +6,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.user.domain.AccountType;
-import com.example.nss.user.domain.User;
-import com.example.nss.user.infrastructure.repository.UserRepository;
+import com.example.nss.user.entity.AccountType;
+import com.example.nss.user.entity.User;
+import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
+import com.example.nss.user.service.RefreshSessionService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -33,27 +37,56 @@ class AuthenticationFlowPostgresIT {
       "ZmFrZS1wcm9kLXNlY3JldC1sb25nLWVub3VnaC1mb3ItaHMyNTYtMzI=";
 
   @Container
-  static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+  static final PostgreSQLContainer POSTGRES =
+      new PostgreSQLContainer("postgres:16-alpine").withInitScript("fixtures/nss-schema/app.sql");
 
   @Autowired MockMvc mockMvc;
   @Autowired UserRepository users;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired JwtService jwtService;
+  @Autowired RefreshSessionService refreshSessions;
+  @Autowired RedisConnectionFactory redisConnectionFactory;
+  @Autowired JdbcTemplate jdbc;
 
-  @MockitoBean com.example.nss.shared.notification.MailService mail;
+  @MockitoBean com.example.nss.shared.service.MailService mail;
+
+  @BeforeEach
+  void clearSharedRedisState() {
+    redisConnectionFactory.getConnection().serverCommands().flushDb();
+  }
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
-    registry.add("spring.flyway.user", POSTGRES::getUsername);
-    registry.add("spring.flyway.password", POSTGRES::getPassword);
     registry.add("spring.docker.compose.enabled", () -> false);
     registry.add("analytics.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("analytics.datasource.username", POSTGRES::getUsername);
     registry.add("analytics.datasource.password", POSTGRES::getPassword);
     registry.add("jwt.secret", () -> JWT_SECRET);
+  }
+
+  @Test
+  void accountVersionRejectsTokenAfterReactivationInPostgres() throws Exception {
+    persistUser("versioned@nss.test", "Versioned", AccountType.USER, true, "Password123!");
+    User user = users.findByEmailIgnoreCase("versioned@nss.test").orElseThrow();
+    Long issuedAccountVersion = user.getAccountVersion();
+    String oldToken = accessToken(user);
+    user.setAtivo(false);
+    user = users.saveAndFlush(user);
+    user.setAtivo(true);
+    users.saveAndFlush(user);
+    User fresh = users.findById(user.getId()).orElseThrow();
+    org.junit.jupiter.api.Assertions.assertNotEquals(
+        issuedAccountVersion, fresh.getAccountVersion());
+
+    mockMvc
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + oldToken))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken(fresh)))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -77,7 +110,7 @@ class AuthenticationFlowPostgresIT {
             login.getResponse().getContentAsString(), "$.accessToken");
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + accessToken))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.email").value("admin-login@nss.test"))
         .andExpect(jsonPath("$.name").value("Admin Login"))
@@ -91,7 +124,7 @@ class AuthenticationFlowPostgresIT {
     String token = login("regular-login@nss.test", "Password123!");
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.permissions").isEmpty());
     mockMvc
@@ -129,15 +162,17 @@ class AuthenticationFlowPostgresIT {
   void rejectsExpiredAndTamperedTokensOnProtectedEndpoints() throws Exception {
     User expiredUser = new User();
     expiredUser.setId(999L);
+    expiredUser.setAccountVersion(0L);
     expiredUser.setEmail("expired@nss.test");
-    String expired = new JwtService(JWT_SECRET, -1).generateToken(expiredUser);
+    String expired =
+        new JwtService(JWT_SECRET, -1).generateToken(expiredUser, "expired-test-session");
 
     mockMvc
-        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + expired))
+        .perform(get("/api/v1/users/me").header("Authorization", "Bearer " + expired))
         .andExpect(status().isUnauthorized());
     mockMvc
         .perform(
-            get("/api/v1/auth/me")
+            get("/api/v1/users/me")
                 .header("Authorization", "Bearer " + expired.substring(0, expired.length() - 2)))
         .andExpect(status().isUnauthorized());
   }
@@ -158,6 +193,11 @@ class AuthenticationFlowPostgresIT {
     return token;
   }
 
+  private String accessToken(User user) {
+    refreshSessions.issue(user, true);
+    return jwtService.generateToken(user, refreshSessions.currentGeneration(user.getId()));
+  }
+
   private User persistUser(
       String email, String name, AccountType accountType, boolean active, String password) {
     User user = new User();
@@ -168,6 +208,14 @@ class AuthenticationFlowPostgresIT {
     user.setAccountType(accountType);
     user.setAtivo(active);
     User saved = users.saveAndFlush(user);
+    if (accountType == AccountType.ADMIN) {
+      jdbc.update(
+          "INSERT INTO identity.roles(code,name) VALUES ('ADMINISTRADOR','Administrador') ON CONFLICT (code) DO NOTHING");
+      jdbc.update(
+          "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='ADMINISTRADOR' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+          saved.getId(),
+          saved.getId());
+    }
     assertNotNull(saved.getId());
     return saved;
   }
