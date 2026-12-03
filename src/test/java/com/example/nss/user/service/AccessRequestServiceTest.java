@@ -390,6 +390,95 @@ class AccessRequestServiceTest {
         .enqueueDecision(any(), anyString(), anyString(), anyString());
   }
 
+  @Test
+  void approvesRequestCreatesApplicantAssignsPermissionsAndIssuesFirstAccess() {
+    UUID requestId = UUID.randomUUID();
+    UUID key = UUID.randomUUID();
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+    User actor = new User();
+    actor.setId(1L);
+    User applicant = new User();
+    applicant.setId(2L);
+    when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
+    when(repository.requestedPermissions(requestId))
+        .thenReturn(List.of("map.human.view", "map.animal.view"));
+    when(repository.findRecipient(requestId)).thenReturn("applicant@nss.test");
+    when(repository.claimDecision(anyString(), anyString(), eq(key), anyString())).thenReturn(true);
+    when(repository.updateDecision(
+            requestId,
+            "APPROVED",
+            "APPROVE",
+            "approved",
+            List.of("map.human.view", "map.animal.view")))
+        .thenReturn(1);
+    when(userRepository.findByEmailIgnoreCase("applicant@nss.test")).thenReturn(Optional.empty());
+    when(userRepository.saveAndFlush(any(User.class))).thenReturn(applicant);
+    when(repository.findStatus(requestId))
+        .thenReturn(
+            new AccessRequestStatus(
+                requestId,
+                "APPROVED",
+                Instant.now(),
+                Instant.now(),
+                "Applicant",
+                "applicant@nss.test",
+                "reason long enough",
+                List.of("map.human.view", "map.animal.view"),
+                List.of("map.human.view", "map.animal.view")));
+
+    var result =
+        service()
+            .decide(
+                requestId,
+                new AccessDecisionRequest(
+                    " approve ",
+                    "approved",
+                    List.of("MAP.HUMAN.VIEW", "map.human.view", "map.animal.view")),
+                key.toString(),
+                "proof");
+
+    assertEquals("APPROVED", result.status());
+    org.mockito.Mockito.verify(repository).linkUser(requestId, applicant.getId());
+    org.mockito.Mockito.verify(repository)
+        .assignRole(requestId, "USUARIO_COMUM", "reviewer@nss.test");
+    org.mockito.Mockito.verify(repository)
+        .assignGrant(requestId, "map.human.view", "reviewer@nss.test", "approved");
+    org.mockito.Mockito.verify(repository)
+        .assignGrant(requestId, "map.animal.view", "reviewer@nss.test", "approved");
+    org.mockito.Mockito.verify(firstAccess).issueForAdmin(applicant);
+    org.mockito.Mockito.verify(repository).completeDecision(anyString(), anyString(), eq(key));
+    org.mockito.Mockito.verify(repository).auditDecision(requestId, "APPROVE");
+  }
+
+  @Test
+  void rejectsUnsupportedDecisionAndMalformedIdempotencyKey() {
+    UUID requestId = UUID.randomUUID();
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+    User actor = new User();
+    when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            service()
+                .decide(
+                    requestId, new AccessDecisionRequest("maybe", "reason", null), "bad", "proof"));
+    when(repository.requestedPermissions(requestId)).thenReturn(List.of());
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            service()
+                .decide(
+                    requestId,
+                    new AccessDecisionRequest("approve", "reason", null),
+                    "bad",
+                    "proof"));
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findRecipient(requestId);
+  }
+
   private AccessRequestRequest request(String email) {
     return new AccessRequestRequest(
         "Test User",
