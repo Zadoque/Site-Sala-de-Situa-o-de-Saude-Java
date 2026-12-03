@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.institutional.dto.request.TeamMemberRequest;
 import com.example.nss.institutional.dto.request.TeamRequest;
 import com.example.nss.institutional.service.InstitutionalTeamService;
 import com.example.nss.institutional.service.LegalService;
@@ -24,9 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -114,7 +113,8 @@ class InstitutionalTeamPostgresIT {
         .andExpect(jsonPath("$.revision").value(1));
 
     mockMvc
-        .perform(get("/api/v1/institutional/team").with(user(chief.getEmail()).roles("CHEFE_GERAL")))
+        .perform(
+            get("/api/v1/institutional/team").with(user(chief.getEmail()).roles("CHEFE_GERAL")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.team.length()").value(2))
         .andExpect(jsonPath("$.team[1].id").value("former"));
@@ -125,7 +125,8 @@ class InstitutionalTeamPostgresIT {
                 .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
                 .header("If-Match", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"team\":[{\"id\":\"coord\",\"displayName\":\"Ana\",\"role\":\"Coordenação\",\"visible\":true}]}"))
+                .content(
+                    "{\"team\":[{\"id\":\"coord\",\"displayName\":\"Ana\",\"role\":\"Coordenação\",\"visible\":true}]}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revision").value(2));
 

@@ -4,7 +4,6 @@ import com.example.nss.institutional.dto.mapper.TeamMapper;
 import com.example.nss.institutional.dto.request.TeamMemberRequest;
 import com.example.nss.institutional.dto.request.TeamRequest;
 import com.example.nss.institutional.dto.response.TeamResponse;
-import com.example.nss.institutional.exception.InstitutionalNotFoundException;
 import com.example.nss.institutional.exception.InstitutionalVersionConflictException;
 import com.example.nss.institutional.repository.InstitutionalTeamRepository;
 import com.example.nss.shared.service.CacheEpochService;
@@ -34,8 +33,7 @@ public class InstitutionalTeamService {
   public TeamResponse publicTeam() {
     TeamResponse team = currentTeam();
     return new TeamResponse(
-        team.team().stream().filter(member -> member.visible()).toList(),
-        team.revision());
+        team.team().stream().filter(member -> member.visible()).toList(), team.revision());
   }
 
   @PreAuthorize("hasRole('CHEFE_GERAL')")

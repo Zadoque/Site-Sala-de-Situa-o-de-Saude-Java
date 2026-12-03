@@ -130,18 +130,19 @@ class CmsAssetServiceTest {
 
     assertEquals("image/png", result.mimeType());
     verify(repository).findOwnerId("chief@example.com");
-    verify(repository).insert(
-        org.mockito.ArgumentMatchers.any(),
-        org.mockito.ArgumentMatchers.eq(43L),
-        org.mockito.ArgumentMatchers.anyString(),
-        org.mockito.ArgumentMatchers.anyString(),
-        org.mockito.ArgumentMatchers.eq("image/png"),
-        org.mockito.ArgumentMatchers.anyLong(),
-        org.mockito.ArgumentMatchers.eq(2),
-        org.mockito.ArgumentMatchers.eq(1),
-        org.mockito.ArgumentMatchers.eq("Retrato da equipe"),
-        org.mockito.ArgumentMatchers.isNull(),
-        org.mockito.ArgumentMatchers.isNull());
+    verify(repository)
+        .insert(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.eq(43L),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.eq("image/png"),
+            org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.eq(2),
+            org.mockito.ArgumentMatchers.eq(1),
+            org.mockito.ArgumentMatchers.eq("Retrato da equipe"),
+            org.mockito.ArgumentMatchers.isNull(),
+            org.mockito.ArgumentMatchers.isNull());
   }
 
   private byte[] png() throws Exception {

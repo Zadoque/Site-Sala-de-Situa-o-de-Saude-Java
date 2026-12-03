@@ -158,7 +158,11 @@ class ClinicInvitationPostgresIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(inviteBody))
         .andExpect(status().isAccepted());
-    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM messaging.outbox WHERE event_key='CLINIC_INVITATION'", Integer.class));
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM messaging.outbox WHERE event_key='CLINIC_INVITATION'",
+            Integer.class));
 
     String acceptanceKey = UUID.randomUUID().toString();
 

@@ -117,7 +117,8 @@ class AuthApplicationServiceTest {
   void chiefReceivesTheManagementPermissionAllowedByTheAccessRequestContract() {
     var authorities =
         java.util.List.of(
-            new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CHEFE_GERAL"));
+            new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                "ROLE_CHEFE_GERAL"));
 
     assertTrue(service.permissions(authorities).contains("USER_MANAGEMENT"));
   }

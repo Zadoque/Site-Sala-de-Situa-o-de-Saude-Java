@@ -1,7 +1,7 @@
 package com.example.nss.integration;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -130,14 +130,17 @@ class MailpitDeliveryIT {
     String clinicMessageId = null;
     for (var message : messages) {
       String recipient = message.path("To").path(0).path("Address").asText();
-      if (recipient.equals("applicant@nss.test")) verificationMessageId = message.path("ID").asText();
-      if (recipient.equals("representative@nss.test")) clinicMessageId = message.path("ID").asText();
+      if (recipient.equals("applicant@nss.test"))
+        verificationMessageId = message.path("ID").asText();
+      if (recipient.equals("representative@nss.test"))
+        clinicMessageId = message.path("ID").asText();
     }
     assertNotNull(verificationMessageId);
     assertNotNull(clinicMessageId);
     String verificationText = messageText(verificationMessageId);
     String clinicText = messageText(clinicMessageId);
-    assertTrue(verificationText.contains(FRONTEND_URL + "/confirmar-acesso?token=" + verificationToken));
+    assertTrue(
+        verificationText.contains(FRONTEND_URL + "/confirmar-acesso?token=" + verificationToken));
     assertTrue(verificationText.contains("NSS-123456789ABC"));
     assertTrue(clinicText.contains(FRONTEND_URL + "/aceitar-convite#token=" + clinicToken));
     assertTrue(!verificationText.contains("localhost") && !clinicText.contains("localhost"));

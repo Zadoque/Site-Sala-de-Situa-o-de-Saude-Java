@@ -42,7 +42,7 @@ class InstitutionalTeamServiceTest {
             new TeamRevisionRow(
                 "{\"team\":["
                     + "{\"id\":\"coord\",\"displayName\":\"Ana\",\"role\":\"Coordenação\",\"visible\":true},"
-                    + "{\"id\":\"former\",\"displayName\":\"Bia\",\"role\":\"Pesquisadora\",\"visible\":false}]}" ,
+                    + "{\"id\":\"former\",\"displayName\":\"Bia\",\"role\":\"Pesquisadora\",\"visible\":false}]}",
                 7));
 
     var response = service(repository, mock(CacheEpochService.class)).publicTeam();
@@ -59,7 +59,7 @@ class InstitutionalTeamServiceTest {
         .thenReturn(
             new TeamRevisionRow(
                 "{\"mission\":\"não expor\",\"team\":["
-                    + "{\"id\":\"former\",\"displayName\":\"Bia\",\"role\":\"Pesquisadora\",\"visible\":false}]}" ,
+                    + "{\"id\":\"former\",\"displayName\":\"Bia\",\"role\":\"Pesquisadora\",\"visible\":false}]}",
                 3));
 
     var response = service(repository, mock(CacheEpochService.class)).administrativeTeam();
@@ -110,7 +110,8 @@ class InstitutionalTeamServiceTest {
     var stored = org.mockito.ArgumentCaptor.forClass(String.class);
     verify(repository).insert(any(), eq(4), stored.capture(), eq(17L));
     JsonNode content = json.readTree(stored.getValue());
-    assertEquals(List.of("team"), content.propertyStream().map(java.util.Map.Entry::getKey).toList());
+    assertEquals(
+        List.of("team"), content.propertyStream().map(java.util.Map.Entry::getKey).toList());
     assertEquals("coord", content.path("team").get(0).path("id").asText());
     verify(epochs).bump("institutional");
   }
@@ -147,13 +148,15 @@ class InstitutionalTeamServiceTest {
     var withMissingImage =
         new TeamRequest(
             List.of(
-                new TeamMemberRequest("coord", "Ana", "Coordenação", null, image, List.of(), true)));
+                new TeamMemberRequest(
+                    "coord", "Ana", "Coordenação", null, image, List.of(), true)));
 
     assertThrows(IllegalArgumentException.class, () -> service.publish(withMissingImage, 0));
     verify(repository).lock();
     verify(repository).latestRevision();
     verify(repository).imageAssetExists(image);
-    verify(repository, org.mockito.Mockito.never()).insert(any(), any(Integer.class), any(), any(Long.class));
+    verify(repository, org.mockito.Mockito.never())
+        .insert(any(), any(Integer.class), any(), any(Long.class));
   }
 
   private InstitutionalTeamService service(

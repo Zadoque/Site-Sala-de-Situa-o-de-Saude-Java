@@ -162,28 +162,48 @@ public class ClinicRepository {
   public boolean claimIdempotency(long actor, String route, UUID key, String fingerprint) {
     return !jdbc.query(
             "INSERT INTO operational.idempotency_records(principal_key,route_key,idempotency_key,request_sha256,status,expires_at) VALUES (?, ?, ?, ?, 'PROCESSING', now()+interval '24 hours') ON CONFLICT (principal_key,route_key,idempotency_key) DO UPDATE SET request_sha256=EXCLUDED.request_sha256,status='PROCESSING',http_status=NULL,resource_ref=NULL,completed_at=NULL,expires_at=EXCLUDED.expires_at WHERE operational.idempotency_records.expires_at <= now() RETURNING 1",
-            (rs, row) -> rs.getInt(1), Long.toString(actor), route, key, fingerprint)
+            (rs, row) -> rs.getInt(1),
+            Long.toString(actor),
+            route,
+            key,
+            fingerprint)
         .isEmpty();
   }
 
   public String completedIdempotencyFingerprint(long actor, String route, UUID key) {
-    return jdbc.query(
+    return jdbc
+        .query(
             "SELECT request_sha256 FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=? AND status='COMPLETED'",
-            (rs, row) -> rs.getString(1), Long.toString(actor), route, key)
-        .stream().findFirst().orElse(null);
+            (rs, row) -> rs.getString(1),
+            Long.toString(actor),
+            route,
+            key)
+        .stream()
+        .findFirst()
+        .orElse(null);
   }
 
   public UUID completedIdempotencyResource(long actor, String route, UUID key) {
-    return jdbc.query(
+    return jdbc
+        .query(
             "SELECT resource_ref FROM operational.idempotency_records WHERE principal_key=? AND route_key=? AND idempotency_key=? AND status='COMPLETED'",
-            (rs, row) -> rs.getString(1), Long.toString(actor), route, key)
-        .stream().findFirst().map(UUID::fromString).orElse(null);
+            (rs, row) -> rs.getString(1),
+            Long.toString(actor),
+            route,
+            key)
+        .stream()
+        .findFirst()
+        .map(UUID::fromString)
+        .orElse(null);
   }
 
   public void completeIdempotency(long actor, String route, UUID key, UUID resource) {
     jdbc.update(
         "UPDATE operational.idempotency_records SET status='COMPLETED', http_status=200, resource_ref=?, completed_at=now() WHERE principal_key=? AND route_key=? AND idempotency_key=? AND status='PROCESSING'",
-        resource == null ? null : resource.toString(), Long.toString(actor), route, key);
+        resource == null ? null : resource.toString(),
+        Long.toString(actor),
+        route,
+        key);
   }
 
   public void acceptInvitation(ClinicInvitation invitation, long userId) {

@@ -144,7 +144,11 @@ class CmsAssetRepositoryPostgresIT {
         hidden);
     jdbc.update(
         "INSERT INTO institutional.about_revisions(content_json,state) VALUES (?::jsonb,'PUBLISHED')",
-        "{\"team\":[{\"id\":\"shown\",\"photoAssetId\":\"" + visible + "\",\"visible\":true},{\"id\":\"hidden\",\"photoAssetId\":\"" + hidden + "\",\"visible\":false}]}" );
+        "{\"team\":[{\"id\":\"shown\",\"photoAssetId\":\""
+            + visible
+            + "\",\"visible\":true},{\"id\":\"hidden\",\"photoAssetId\":\""
+            + hidden
+            + "\",\"visible\":false}]}");
 
     assertEquals(0, repository.findExpiredOrphans(30).size());
     var publicAssets = new PublicAssetRepository(jdbc);

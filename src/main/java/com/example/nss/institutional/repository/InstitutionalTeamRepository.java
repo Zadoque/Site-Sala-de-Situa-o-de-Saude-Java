@@ -1,6 +1,5 @@
 package com.example.nss.institutional.repository;
 
-import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -26,7 +25,8 @@ public class InstitutionalTeamRepository {
 
   public int latestRevision() {
     return jdbc.queryForObject(
-        "SELECT COALESCE(MAX(revision_number),0) FROM institutional.about_revisions", Integer.class);
+        "SELECT COALESCE(MAX(revision_number),0) FROM institutional.about_revisions",
+        Integer.class);
   }
 
   public long userId(String email) {
@@ -38,8 +38,7 @@ public class InstitutionalTeamRepository {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM cms.assets WHERE id=? AND mime_type LIKE 'image/%')",
-            Boolean.class,
-            id));
+            Boolean.class, id));
   }
 
   public void supersedePublished() {

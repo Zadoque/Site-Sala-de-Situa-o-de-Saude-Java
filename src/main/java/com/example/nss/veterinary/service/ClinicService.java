@@ -156,7 +156,13 @@ public class ClinicService {
     }
     String route = "POST:/api/v1/clinics/" + clinicId + "/invitations";
     String normalizedEmail = email.trim().toLowerCase(java.util.Locale.ROOT);
-    String fingerprint = sha256(String.join("\u0000", clinicId.toString(), normalizedEmail, reason == null ? "" : reason.trim()));
+    String fingerprint =
+        sha256(
+            String.join(
+                "\u0000",
+                clinicId.toString(),
+                normalizedEmail,
+                reason == null ? "" : reason.trim()));
     if (!repository.claimIdempotency(actor, route, key, fingerprint)) {
       if (fingerprint.equals(repository.completedIdempotencyFingerprint(actor, route, key))) return;
       throw new com.example.nss.shared.exception.IdempotencyConflictException();
@@ -195,7 +201,8 @@ public class ClinicService {
       String previous = repository.completedIdempotencyFingerprint(user, route, key);
       if (hash.equals(previous)) {
         UUID replayClinic = repository.completedIdempotencyResource(user, route, key);
-        if (replayClinic != null) return mapper.toResponse(repository.find(replayClinic, user, false));
+        if (replayClinic != null)
+          return mapper.toResponse(repository.find(replayClinic, user, false));
       }
       throw new com.example.nss.shared.exception.IdempotencyConflictException();
     }
