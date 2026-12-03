@@ -38,7 +38,11 @@ import org.yaml.snakeyaml.Yaml;
 @ActiveProfiles("test")
 @Import(OpenApiGenerationIT.ContractMetadata.class)
 class OpenApiGenerationIT {
-  private static final Path CONTRACT = Path.of("../nss-deployment/contracts/openapi-nss-v1.7.yaml");
+  private static final Path CONTRACT =
+      Path.of(
+          System.getenv()
+              .getOrDefault(
+                  "NSS_DEPLOYMENT_CONTRACT", "../nss-deployment/contracts/openapi-nss-v1.7.yaml"));
   private static final Path GENERATED = Path.of("target/generated-openapi/openapi-nss-v1.7.json");
 
   @Autowired private MockMvc mockMvc;

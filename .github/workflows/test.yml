@@ -64,6 +64,11 @@ jobs:
           repository: Zadoque/NSS-database
           ref: 53df081ebd70174e8e4648ea9bcae6405fb28636
           path: nss-database
+      - uses: actions/checkout@v4
+        with:
+          repository: Zadoque/NSS-deployment
+          ref: d43d4c15a993c1a83f257bfaee0c1f6979d76162
+          path: nss-deployment
       - name: Build and validate the official database baseline
         working-directory: nss-database
         run: |
@@ -82,6 +87,8 @@ jobs:
           --env GRAFANA_DB_USER --env GRAFANA_DB_PASSWORD
           nss-database:ci apply
       - name: Run tests and quality gates
+        env:
+          NSS_DEPLOYMENT_CONTRACT: nss-deployment/contracts/openapi-nss-v1.7.yaml
         run: ./mvnw -B verify
       - name: Validate backend JPA mappings against the official schema
         env:
