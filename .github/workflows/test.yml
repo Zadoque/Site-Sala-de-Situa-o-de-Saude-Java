@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Zadoque/NSS-database
-          ref: 53df081ebd70174e8e4648ea9bcae6405fb28636
+          ref: 5540d8e0a706561e8b9c65389e6d41a82af58990
           path: nss-database
       - uses: actions/checkout@v4
         with:
