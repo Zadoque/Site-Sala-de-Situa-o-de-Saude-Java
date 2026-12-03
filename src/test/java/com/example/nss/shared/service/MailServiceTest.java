@@ -149,6 +149,44 @@ class MailServiceTest {
   }
 
   @Test
+  void wrapsMimeMessageConstructionFailureWithoutLeakingDetails() throws Exception {
+    JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
+    MimeMessage mime =
+        new MimeMessage(Session.getInstance(new Properties())) {
+          @Override
+          public void setContent(jakarta.mail.Multipart multipart)
+              throws jakarta.mail.MessagingException {
+            throw new jakarta.mail.MessagingException("transport internals");
+          }
+        };
+    org.mockito.Mockito.when(sender.createMimeMessage()).thenReturn(mime);
+
+    MailDeliveryException exception =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            MailDeliveryException.class,
+            () ->
+                new MailService(sender)
+                    .sendTemplate(
+                        "user@example.com",
+                        EmailTemplateCatalog.Key.ACCESS_REQUEST_RECEIVED,
+                        Map.of("protocol", "NSS-123")));
+
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Não foi possível enviar o e-mail. Verifique a configuração SMTP.", exception.getMessage());
+  }
+
+  @Test
+  void swallowsTextDeliveryFailureAfterCommit() {
+    JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
+    doThrow(new RuntimeException("smtp internals"))
+        .when(sender)
+        .send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+
+    org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+        () -> new MailService(sender).sendTextAfterCommit("user@example.com", "Subject", "Body"));
+  }
+
+  @Test
   void reportsRequiredDeliveryFailureWithoutExposingTransportDetails() {
     JavaMailSender sender = org.mockito.Mockito.mock(JavaMailSender.class);
     MailService service = new MailService(sender);
