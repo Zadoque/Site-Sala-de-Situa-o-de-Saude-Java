@@ -31,7 +31,7 @@ public class VeterinaryNotificationRepository {
   public ExistingVetNotification findBySourceEvent(UUID sourceEvent) {
     return jdbc
         .query(
-            "SELECT id, clinic_id, status, created_at, version, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, territory_basis, municipality_ibge, neighborhood_id FROM veterinary.notifications WHERE source_event_id = ?",
+            "SELECT id, clinic_id, status, created_at, version, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id FROM veterinary.notifications WHERE source_event_id = ?",
             (rs, row) ->
                 new ExistingVetNotification(
                     new VetNotificationRow(
@@ -49,6 +49,7 @@ public class VeterinaryNotificationRepository {
                     (Boolean) rs.getObject("is_mixed_breed"),
                     rs.getObject("notification_date", java.time.LocalDate.class),
                     rs.getString("territory_basis"),
+                    rs.getString("notification_municipality_ibge"),
                     rs.getString("municipality_ibge"),
                     rs.getString("neighborhood_id")),
             sourceEvent)
@@ -65,7 +66,7 @@ public class VeterinaryNotificationRepository {
       String territory,
       UUID sourceEvent) {
     jdbc.update(
-        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
+        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
         id,
         input.clinicId(),
         actor,
@@ -80,6 +81,7 @@ public class VeterinaryNotificationRepository {
             ? input.ageUnknownReason() == null ? "NOT_INFORMED" : input.ageUnknownReason()
             : null,
         territory,
+        input.notificationMunicipalityIbge(),
         input.residenceMunicipalityIbge(),
         input.residenceTerritoryCode(),
         sourceEvent);
@@ -201,7 +203,7 @@ public class VeterinaryNotificationRepository {
       int ageBand,
       String territory) {
     jdbc.update(
-        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, supersedes_notification_id, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
+        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, supersedes_notification_id, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
         id,
         clinicId,
         actor,
@@ -215,6 +217,7 @@ public class VeterinaryNotificationRepository {
         input.notificationDate(),
         input.notificationDate() == null ? "NOT_INFORMED" : null,
         territory,
+        input.notificationMunicipalityIbge(),
         input.residenceMunicipalityIbge(),
         input.residenceTerritoryCode(),
         UUID.randomUUID());

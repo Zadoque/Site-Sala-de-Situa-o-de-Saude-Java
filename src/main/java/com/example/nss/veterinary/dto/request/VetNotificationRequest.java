@@ -18,6 +18,7 @@ public record VetNotificationRequest(
     String ageUnknownReason,
     String breedName,
     boolean mixedBreed,
+    @Pattern(regexp = "[0-9]{7}") String notificationMunicipalityIbge,
     @Pattern(regexp = "[0-9]{7}") String residenceMunicipalityIbge,
     String residenceTerritoryCode,
     String residenceTerritorySource,

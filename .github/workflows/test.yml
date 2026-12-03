@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Zadoque/NSS-database
-          ref: 6bb683e929bbaf497c5befc9936e6745ffab5296
+          ref: 53df081ebd70174e8e4648ea9bcae6405fb28636
           path: nss-database
       - name: Build and validate the official database baseline
         working-directory: nss-database

@@ -293,6 +293,7 @@ class VeterinaryNotificationServiceTest {
         request.mixedBreed(),
         request.notificationDate(),
         "ANIMAL_RESIDENCE_VERIFIED",
+        request.notificationMunicipalityIbge(),
         request.residenceMunicipalityIbge(),
         request.residenceTerritoryCode());
   }
@@ -315,6 +316,7 @@ class VeterinaryNotificationServiceTest {
         null,
         "SRD",
         true,
+        municipality,
         municipality,
         municipality == null ? null : "MUN-" + municipality,
         municipality == null ? null : "VERIFIED",

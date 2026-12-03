@@ -60,9 +60,11 @@ public class AnimalEpidemiologyMapper {
   public AnimalMetadataResponse toMetadata(
       String source,
       String fingerprint,
+      OffsetDateTime publishedAt,
       AnimalCoverageResponse coverage,
       List<Integer> years,
       List<String> municipalityOnlyScopes) {
-    return new AnimalMetadataResponse(source, fingerprint, coverage, years, municipalityOnlyScopes);
+    return new AnimalMetadataResponse(
+        source, fingerprint, publishedAt, coverage, years, municipalityOnlyScopes);
   }
 }

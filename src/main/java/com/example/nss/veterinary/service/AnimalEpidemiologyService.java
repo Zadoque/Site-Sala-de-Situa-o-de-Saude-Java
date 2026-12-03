@@ -18,8 +18,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AnimalEpidemiologyService {
   private static final String HISTORICAL_SOURCE = "ESPORO_HISTORICAL_GABRIEL";
-  private static final String CLINICAL_SOURCE = "VET_NOTIFICATION_CLINICAL";
-  private static final String WEB_SOURCE = "VET_WEB_VERIFIED";
+  private static final String CLINICAL_SOURCE = "VET_WEB_VERIFIED";
   private static final String BASIS = "NOTIFICATION_MUNICIPALITY";
   private static final String LEVEL = "MUNICIPALITY";
 
@@ -44,40 +43,14 @@ public class AnimalEpidemiologyService {
     validateSource(source);
     String date = normalize(competence);
     if (HISTORICAL_SOURCE.equals(source)) return historicalSummary(date, species);
-    if (CLINICAL_SOURCE.equals(source)) return clinicalSummary(date, species);
-
-    List<AnimalMapItemResponse> items =
-        repository.liveSummary(date, species).stream()
-            .map(item -> mapper.toItem(item.municipalityIbgeCode(), item.casesTotal()))
-            .toList();
-    long eligible = repository.liveTotal(date, species);
-    long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
-    return mapper.toResponse(
-        "notifications",
-        "ESPORO",
-        source,
-        "VET_WEB_VERIFIED_LIVE",
-        null,
-        "VET_NOTIFICATION_TERRITORY_V1",
-        BASIS,
-        LEVEL,
-        items,
-        mapper.toCoverage(
-            eligible == mapped ? "AVAILABLE" : "PARTIAL", eligible, mapped, eligible - mapped),
-        "Notificações não equivalem a casos confirmados.");
+    return clinicalSummary(date, species);
   }
 
   @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
   public AnimalMetadataResponse metadata(String source) {
     validateSource(source);
     if (HISTORICAL_SOURCE.equals(source)) return historicalMetadata();
-    if (CLINICAL_SOURCE.equals(source)) return clinicalMetadata();
-    return mapper.toMetadata(
-        source,
-        "VET_WEB_VERIFIED_LIVE",
-        mapper.toCoverage("UNAVAILABLE", 0, 0, 0),
-        List.of(),
-        List.of());
+    return clinicalMetadata();
   }
 
   private AnimalMetadataResponse clinicalMetadata() {
@@ -85,9 +58,10 @@ public class AnimalEpidemiologyService {
     return mapper.toMetadata(
         snapshot.sourceDataset(),
         snapshot.publicationFingerprint(),
+        snapshot.publishedAt(),
         mapper.toCoverage(
             snapshot.totalCases() == 0
-                ? "UNAVAILABLE"
+                ? "NO_DATA"
                 : snapshot.totalCases() == snapshot.mappedCases() ? "AVAILABLE" : "PARTIAL",
             snapshot.totalCases(),
             snapshot.mappedCases(),
@@ -103,22 +77,7 @@ public class AnimalEpidemiologyService {
     validateSource(source);
     String date = normalize(competence);
     if (HISTORICAL_SOURCE.equals(source)) return historicalExport(date);
-    if (CLINICAL_SOURCE.equals(source)) return clinicalExport(date);
-
-    List<AnimalMapItemResponse> items =
-        repository.liveExport(date).stream()
-            .map(item -> mapper.toItem(item.municipalityIbgeCode(), item.casesTotal()))
-            .toList();
-    StringBuilder csv =
-        new StringBuilder(
-            "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,disclaimer\n");
-    for (AnimalMapItemResponse item : items)
-      csv.append("notifications,VET_WEB_VERIFIED,VET_WEB_VERIFIED_LIVE,")
-          .append(CsvCellEncoder.encode(item.municipalityIbgeCode()))
-          .append(',')
-          .append(item.notificationsTotal())
-          .append(",Notificações não equivalem a casos confirmados.\n");
-    return csv.toString().getBytes(StandardCharsets.UTF_8);
+    return clinicalExport(date);
   }
 
   private AnimalEpidemiologyResponse historicalSummary(String competence, Integer species) {
@@ -154,6 +113,7 @@ public class AnimalEpidemiologyService {
     return mapper.toMetadata(
         snapshot.sourceDataset(),
         snapshot.publicationFingerprint(),
+        snapshot.publishedAt(),
         mapper.toCoverage(
             snapshot.totalCases() == 0
                 ? "NO_DATA"
@@ -214,12 +174,12 @@ public class AnimalEpidemiologyService {
         CLINICAL_SOURCE,
         publication.publicationFingerprint(),
         publication.publishedAt(),
-        "VET_NOTIFICATION_CLINICAL_V1",
+        "VET_WEB_VERIFIED_V1",
         BASIS,
         LEVEL,
         items,
         mapper.toCoverage(
-            eligible == mapped ? "AVAILABLE" : "PARTIAL",
+            eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL",
             eligible,
             mapped,
             publication.unknownTerritoryCases(),
@@ -238,7 +198,7 @@ public class AnimalEpidemiologyService {
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,disclaimer\n");
     for (AnimalMapItemResponse item : items)
-      csv.append("notifications,VET_NOTIFICATION_CLINICAL,")
+      csv.append("notifications,VET_WEB_VERIFIED,")
           .append(CsvCellEncoder.encode(fingerprint))
           .append(',')
           .append(CsvCellEncoder.encode(item.municipalityIbgeCode()))
@@ -253,9 +213,7 @@ public class AnimalEpidemiologyService {
   }
 
   private void validateSource(String source) {
-    if (!WEB_SOURCE.equals(source)
-        && !CLINICAL_SOURCE.equals(source)
-        && !HISTORICAL_SOURCE.equals(source)) {
+    if (!CLINICAL_SOURCE.equals(source) && !HISTORICAL_SOURCE.equals(source)) {
       throw new IllegalArgumentException("sourceDataset inválido");
     }
   }

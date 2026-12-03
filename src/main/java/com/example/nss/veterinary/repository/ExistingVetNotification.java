@@ -14,5 +14,6 @@ public record ExistingVetNotification(
     Boolean mixedBreed,
     LocalDate notificationDate,
     String territoryBasis,
+    String notificationMunicipalityIbge,
     String municipalityIbge,
     String neighborhoodId) {}

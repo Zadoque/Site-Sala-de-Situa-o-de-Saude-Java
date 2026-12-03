@@ -198,6 +198,8 @@ public class VeterinaryNotificationService {
         && Objects.equals(existing.mixedBreed(), input.mixedBreed())
         && Objects.equals(existing.notificationDate(), input.notificationDate())
         && Objects.equals(
+            existing.notificationMunicipalityIbge(), input.notificationMunicipalityIbge())
+        && Objects.equals(
             existing.territoryBasis(),
             input.residenceMunicipalityIbge() == null
                 ? "UNKNOWN_TERRITORY"

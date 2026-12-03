@@ -23,16 +23,18 @@ import org.junit.jupiter.api.Test;
 
 class AnimalEpidemiologyServiceTest {
   @Test
-  void liveSummaryReportsPartialCoverageAndNormalizesCompetence() {
+  void verifiedSummaryReadsPublishedGoldAndReportsPartialCoverage() {
     var repository = mock(AnimalEpidemiologyRepository.class);
-    when(repository.liveSummary("2026-10", null))
+    when(repository.clinicalSummary("2026-10", null))
         .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
-    when(repository.liveTotal("2026-10", null)).thenReturn(3L);
+    when(repository.clinicalTotal("2026-10", null)).thenReturn(3L);
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(3, 2)));
     var response =
         new AnimalEpidemiologyService(
                 repository,
                 new AnimalEpidemiologyMapper(),
-                mock(AnimalMetadataRepository.class),
+                metadata,
                 mock(AnimalHistoricalRepository.class))
             .summary("VET_WEB_VERIFIED", " 2026-10 ", null);
 
@@ -42,15 +44,17 @@ class AnimalEpidemiologyServiceTest {
   }
 
   @Test
-  void liveExportEscapesSpreadsheetFormulas() {
+  void verifiedExportEscapesSpreadsheetFormulas() {
     var repository = mock(AnimalEpidemiologyRepository.class);
-    when(repository.liveExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
+    when(repository.clinicalExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(2, 2)));
     var csv =
         new String(
             new AnimalEpidemiologyService(
                     repository,
                     new AnimalEpidemiologyMapper(),
-                    mock(AnimalMetadataRepository.class),
+                    metadata,
                     mock(AnimalHistoricalRepository.class))
                 .export("VET_WEB_VERIFIED", " "),
             StandardCharsets.UTF_8);
@@ -62,14 +66,14 @@ class AnimalEpidemiologyServiceTest {
   @Test
   void clinicalMetadataReportsPublishedCoverage() {
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.of(snapshot(5, 4)));
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(5, 4)));
     var response =
         new AnimalEpidemiologyService(
                 mock(AnimalEpidemiologyRepository.class),
                 new AnimalEpidemiologyMapper(),
                 metadata,
                 mock(AnimalHistoricalRepository.class))
-            .metadata("VET_NOTIFICATION_CLINICAL");
+            .metadata("VET_WEB_VERIFIED");
 
     assertEquals("fingerprint", response.publicationFingerprint());
     assertEquals("PARTIAL", response.coverage().status());
@@ -79,7 +83,7 @@ class AnimalEpidemiologyServiceTest {
   @Test
   void clinicalMetadataFailsWhenNoPublicationIsAvailable() {
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.empty());
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.empty());
 
     var error =
         assertThrows(
@@ -90,7 +94,7 @@ class AnimalEpidemiologyServiceTest {
                         new AnimalEpidemiologyMapper(),
                         metadata,
                         mock(AnimalHistoricalRepository.class))
-                    .metadata("VET_NOTIFICATION_CLINICAL"));
+                    .metadata("VET_WEB_VERIFIED"));
 
     assertEquals(
         "Catálogo de metadata animal clínica ausente ou não publicado", error.getMessage());
@@ -103,32 +107,34 @@ class AnimalEpidemiologyServiceTest {
         .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
     when(repository.clinicalTotal(null, 2)).thenReturn(2L);
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.of(snapshot(2, 2)));
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(2, 2)));
     var response =
         new AnimalEpidemiologyService(
                 repository,
                 new AnimalEpidemiologyMapper(),
                 metadata,
                 mock(AnimalHistoricalRepository.class))
-            .summary("VET_NOTIFICATION_CLINICAL", null, 2);
+            .summary("VET_WEB_VERIFIED", null, 2);
 
     assertEquals("AVAILABLE", response.coverage().status());
     assertEquals("fingerprint", response.publicationFingerprint());
-    assertEquals("VET_NOTIFICATION_CLINICAL", response.sourceDataset());
+    assertEquals("VET_WEB_VERIFIED", response.sourceDataset());
   }
 
   @Test
-  void liveSummaryReportsAvailableWhenAllEligibleRecordsMap() {
+  void verifiedSummaryReportsAvailableWhenAllEligibleRecordsMap() {
     var repository = mock(AnimalEpidemiologyRepository.class);
-    when(repository.liveSummary(null, null))
+    when(repository.clinicalSummary(null, null))
         .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
-    when(repository.liveTotal(null, null)).thenReturn(2L);
+    when(repository.clinicalTotal(null, null)).thenReturn(2L);
+    var metadata = mock(AnimalMetadataRepository.class);
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(2, 2)));
 
     var response =
         new AnimalEpidemiologyService(
                 repository,
                 new AnimalEpidemiologyMapper(),
-                mock(AnimalMetadataRepository.class),
+                metadata,
                 mock(AnimalHistoricalRepository.class))
             .summary("VET_WEB_VERIFIED", null, null);
 
@@ -139,7 +145,7 @@ class AnimalEpidemiologyServiceTest {
   @Test
   void metadataDistinguishesUnavailablePartialAndAvailablePublications() {
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("VET_NOTIFICATION_CLINICAL"))
+    when(metadata.current("VET_WEB_VERIFIED"))
         .thenReturn(Optional.of(snapshot(0, 0)), Optional.of(snapshot(5, 5)));
     when(metadata.current("ESPORO_HISTORICAL_GABRIEL"))
         .thenReturn(
@@ -151,8 +157,8 @@ class AnimalEpidemiologyServiceTest {
             metadata,
             mock(AnimalHistoricalRepository.class));
 
-    assertEquals("UNAVAILABLE", service.metadata("VET_NOTIFICATION_CLINICAL").coverage().status());
-    assertEquals("AVAILABLE", service.metadata("VET_NOTIFICATION_CLINICAL").coverage().status());
+    assertEquals("NO_DATA", service.metadata("VET_WEB_VERIFIED").coverage().status());
+    assertEquals("AVAILABLE", service.metadata("VET_WEB_VERIFIED").coverage().status());
     assertEquals("NO_DATA", service.metadata("ESPORO_HISTORICAL_GABRIEL").coverage().status());
     assertEquals("PARTIAL", service.metadata("ESPORO_HISTORICAL_GABRIEL").coverage().status());
     assertEquals("AVAILABLE", service.metadata("ESPORO_HISTORICAL_GABRIEL").coverage().status());
@@ -186,7 +192,7 @@ class AnimalEpidemiologyServiceTest {
         .thenReturn(List.of(new AnimalMapAggregate("1234567", 1)));
     when(repository.clinicalTotal(null, null)).thenReturn(2L);
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("VET_NOTIFICATION_CLINICAL")).thenReturn(Optional.of(snapshot(2, 2)));
+    when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(2, 2)));
 
     var response =
         new AnimalEpidemiologyService(
@@ -194,7 +200,7 @@ class AnimalEpidemiologyServiceTest {
                 new AnimalEpidemiologyMapper(),
                 metadata,
                 mock(AnimalHistoricalRepository.class))
-            .summary("VET_NOTIFICATION_CLINICAL", null, null);
+            .summary("VET_WEB_VERIFIED", null, null);
 
     assertEquals("PARTIAL", response.coverage().status());
   }
@@ -280,11 +286,11 @@ class AnimalEpidemiologyServiceTest {
     var repository = mock(AnimalEpidemiologyRepository.class);
     when(repository.clinicalExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("VET_NOTIFICATION_CLINICAL"))
+    when(metadata.current("VET_WEB_VERIFIED"))
         .thenReturn(
             Optional.of(
                 new AnimalMetadataSnapshot(
-                    "VET_NOTIFICATION_CLINICAL",
+                    "VET_WEB_VERIFIED",
                     "=fingerprint",
                     "MUNICIPALITY",
                     "NOTIFICATION_MUNICIPALITY",
@@ -303,11 +309,11 @@ class AnimalEpidemiologyServiceTest {
                     new AnimalEpidemiologyMapper(),
                     metadata,
                     mock(AnimalHistoricalRepository.class))
-                .export("VET_NOTIFICATION_CLINICAL", null),
+                .export("VET_WEB_VERIFIED", null),
             StandardCharsets.UTF_8);
 
     assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
-    assertTrue(csv.contains("VET_NOTIFICATION_CLINICAL,'=fingerprint,'=1+1,2,"));
+    assertTrue(csv.contains("VET_WEB_VERIFIED,'=fingerprint,'=1+1,2,"));
   }
 
   private AnimalMetadataSnapshot snapshot() {

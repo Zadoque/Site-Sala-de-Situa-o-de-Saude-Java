@@ -3235,6 +3235,9 @@ components:
         breedName: *id004
         mixedBreed:
           type: boolean
+        notificationMunicipalityIbge:
+          type: string
+          pattern: ^[0-9]{7}$
         residenceMunicipalityIbge:
           type: string
           pattern: ^[0-9]{7}$
