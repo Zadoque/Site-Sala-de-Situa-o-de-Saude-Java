@@ -37,7 +37,7 @@ public class CmsAssetService {
 
   public AssetResponse upload(byte[] bytes, String altText, String license, String credit) {
     Authentication authentication =
-        requireRole("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
+        requireRole("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE", "ROLE_CHEFE_GERAL");
     if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES)
       throw new ServiceFailure(ServiceFailure.Kind.PAYLOAD_TOO_LARGE, "imagem excede 10 MiB");
     SanitizedImage sanitized = sanitize(bytes);

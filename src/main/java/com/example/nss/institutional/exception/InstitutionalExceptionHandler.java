@@ -22,7 +22,7 @@ public class InstitutionalExceptionHandler {
     return ErrorResponseFactory.response(
         HttpStatus.CONFLICT,
         "VERSION_CONFLICT",
-        "A página institucional foi alterada; recarregue e tente novamente",
+        "A equipe institucional foi alterada; recarregue e tente novamente",
         request);
   }
 }

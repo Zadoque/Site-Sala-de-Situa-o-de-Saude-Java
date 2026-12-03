@@ -47,14 +47,19 @@ public class CmsAssetRepository {
 
   public List<OrphanAsset> findExpiredOrphans(int retentionDays) {
     return jdbc.query(
-        "SELECT a.id,a.object_key FROM cms.assets a WHERE a.legal_hold=false AND a.created_at < now() - (? * interval '1 day') AND NOT EXISTS (SELECT 1 FROM cms.asset_references r WHERE r.asset_id=a.id) FOR UPDATE OF a",
+        "SELECT a.id,a.object_key FROM cms.assets a WHERE a.legal_hold=false AND a.created_at < now() - (? * interval '1 day') AND NOT EXISTS (SELECT 1 FROM cms.asset_references r WHERE r.asset_id=a.id) AND NOT EXISTS (SELECT 1 FROM institutional.about_revisions r CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.content_json->'team')='array' THEN r.content_json->'team' ELSE '[]'::jsonb END) member(value) WHERE r.state='PUBLISHED' AND member.value->>'photoAssetId'=a.id::text) FOR UPDATE OF a",
         (rs, row) -> new OrphanAsset(rs.getObject(1, UUID.class), rs.getString(2)),
         retentionDays);
   }
 
+  public void lockTeam() {
+    jdbc.queryForObject(
+        "SELECT pg_advisory_xact_lock(hashtext('nss.institutional.team'))", Object.class);
+  }
+
   public void deleteIfOrphan(UUID id) {
     jdbc.update(
-        "DELETE FROM cms.assets WHERE id=? AND legal_hold=false AND NOT EXISTS (SELECT 1 FROM cms.asset_references WHERE asset_id=?)",
+        "DELETE FROM cms.assets a WHERE id=? AND legal_hold=false AND NOT EXISTS (SELECT 1 FROM cms.asset_references WHERE asset_id=?) AND NOT EXISTS (SELECT 1 FROM institutional.about_revisions r CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.content_json->'team')='array' THEN r.content_json->'team' ELSE '[]'::jsonb END) member(value) WHERE r.state='PUBLISHED' AND member.value->>'photoAssetId'=a.id::text)",
         id,
         id);
   }

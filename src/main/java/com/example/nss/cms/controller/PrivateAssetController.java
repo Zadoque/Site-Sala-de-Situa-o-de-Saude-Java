@@ -21,7 +21,7 @@ public class PrivateAssetController {
   private final PrivateAssetService service;
 
   @GetMapping("/{assetId}")
-  @PreAuthorize("hasAnyRole('ADMINISTRADOR','ESCRITOR','ESCRITOR_CHEFE')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','ESCRITOR','ESCRITOR_CHEFE','CHEFE_GERAL')")
   public ResponseEntity<Resource> get(@PathVariable UUID assetId) {
     var asset = service.resource(assetId);
     return ResponseEntity.ok()

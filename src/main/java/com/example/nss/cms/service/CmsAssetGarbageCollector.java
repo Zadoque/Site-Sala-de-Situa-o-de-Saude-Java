@@ -27,6 +27,7 @@ public class CmsAssetGarbageCollector {
   @Transactional
   public void collect() {
     if (!enabled || retentionDays < 30) return;
+    repository.lockTeam();
     var assets = repository.findExpiredOrphans(retentionDays);
     Path root = Path.of(assetRoot).toAbsolutePath().normalize();
     for (var asset : assets) {

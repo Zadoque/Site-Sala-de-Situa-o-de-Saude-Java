@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.institutional.service.AboutService;
+import com.example.nss.institutional.dto.request.TeamMemberRequest;
+import com.example.nss.institutional.dto.request.TeamRequest;
+import com.example.nss.institutional.service.InstitutionalTeamService;
 import com.example.nss.institutional.service.LegalService;
 import com.example.nss.user.entity.AccountType;
 import com.example.nss.user.entity.User;
@@ -24,6 +26,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -32,7 +35,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 @SpringBootTest
 @AutoConfigureMockMvc
-class InstitutionalAboutPostgresIT {
+@ActiveProfiles("test")
+class InstitutionalTeamPostgresIT {
   @Container
   static final PostgreSQLContainer POSTGRES =
       new PostgreSQLContainer("postgres:16-alpine").withInitScript("fixtures/nss-schema/app.sql");
@@ -40,7 +44,7 @@ class InstitutionalAboutPostgresIT {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired UserRepository users;
-  @Autowired AboutService aboutService;
+  @Autowired InstitutionalTeamService teamService;
   @Autowired LegalService legalService;
 
   @DynamicPropertySource
@@ -77,47 +81,57 @@ class InstitutionalAboutPostgresIT {
   }
 
   @Test
-  void publishesVersionedAboutPageAndExposesOnlyCurrentRevision() throws Exception {
-    User chief = persist("about-chief@nss.test", "About chief");
-    String content =
-        "{\"mission\":\"Saúde pública baseada em evidências\",\"institutions\":[{\"name\":\"UENF\",\"level\":1}],\"team\":[{\"displayName\":\"Equipe NSS\",\"role\":\"Coordenação\"}]}";
+  void publishesVersionedTeamAndPubliclyExcludesHiddenMembers() throws Exception {
+    User chief = persist("team-chief@nss.test", "Team chief");
 
-    mockMvc.perform(get("/api/public/about")).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/api/public/team"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.team").isEmpty())
+        .andExpect(jsonPath("$.revision").value(0));
 
     mockMvc
         .perform(
-            put("/api/v1/institutional/about")
+            put("/api/v1/institutional/team")
                 .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
                 .header("If-Match", "0")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(content))
+                .content(
+                    "{\"team\":["
+                        + "{\"id\":\"coord\",\"displayName\":\"Ana\",\"role\":\"Coordenação\",\"visible\":true},"
+                        + "{\"id\":\"former\",\"displayName\":\"Bia\",\"role\":\"Pesquisadora\",\"visible\":false}]}"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.team.length()").value(2))
         .andExpect(jsonPath("$.revision").value(1));
 
     mockMvc
-        .perform(get("/api/public/about"))
+        .perform(get("/api/public/team"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.mission").value("Saúde pública baseada em evidências"))
+        .andExpect(jsonPath("$.team.length()").value(1))
+        .andExpect(jsonPath("$.team[0].id").value("coord"))
+        .andExpect(jsonPath("$.team[?(@.id == 'former')]").doesNotExist())
+        .andExpect(jsonPath("$.mission").doesNotExist())
         .andExpect(jsonPath("$.revision").value(1));
 
-    String revised =
-        content.replace(
-            "Saúde pública baseada em evidências",
-            "Saúde pública territorial baseada em evidências");
+    mockMvc
+        .perform(get("/api/v1/institutional/team").with(user(chief.getEmail()).roles("CHEFE_GERAL")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.team.length()").value(2))
+        .andExpect(jsonPath("$.team[1].id").value("former"));
+
     mockMvc
         .perform(
-            put("/api/v1/institutional/about")
+            put("/api/v1/institutional/team")
                 .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
                 .header("If-Match", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(revised))
+                .content("{\"team\":[{\"id\":\"coord\",\"displayName\":\"Ana\",\"role\":\"Coordenação\",\"visible\":true}]}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.revision").value(2));
 
     mockMvc
-        .perform(get("/api/public/about"))
+        .perform(get("/api/public/team"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.mission").value("Saúde pública territorial baseada em evidências"))
         .andExpect(jsonPath("$.revision").value(2));
     org.junit.jupiter.api.Assertions.assertEquals(
         "SUPERSEDED",
@@ -137,11 +151,11 @@ class InstitutionalAboutPostgresIT {
 
     mockMvc
         .perform(
-            put("/api/v1/institutional/about")
+            put("/api/v1/institutional/team")
                 .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
                 .header("If-Match", "0")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(content))
+                .content("{\"team\":[]}"))
         .andExpect(status().isConflict());
 
     mockMvc
@@ -155,29 +169,29 @@ class InstitutionalAboutPostgresIT {
     String valid = "{\"mission\":\"Missão válida\",\"institutions\":[],\"team\":[]}";
     mockMvc
         .perform(
-            put("/api/v1/institutional/about")
+            put("/api/v1/institutional/team")
                 .with(user("ordinary@nss.test").roles("USER"))
                 .header("If-Match", "0")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(valid))
+                .content("{\"team\":[]}"))
         .andExpect(status().isForbidden());
 
     mockMvc
         .perform(
-            put("/api/v1/institutional/about")
+            put("/api/v1/institutional/team")
                 .with(user("chief@nss.test").roles("CHEFE_GERAL"))
                 .header("If-Match", "0")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"mission\":\"Inválida\",\"institutions\":[{}],\"team\":[{}]}"))
+                .content("{\"team\":[{}]}"))
         .andExpect(status().isBadRequest());
     mockMvc
         .perform(
-            put("/api/v1/institutional/about")
+            put("/api/v1/institutional/team")
                 .with(user("chief@nss.test").roles("CHEFE_GERAL"))
                 .header("If-Match", "0")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"mission\":\"Inválida\",\"institutions\":[{\"name\":\"UENF\",\"level\":1,\"logoAssetId\":42}],\"team\":[]}"))
+                    "{\"team\":[{\"id\":\"same\",\"displayName\":\"Ana\",\"role\":\"Coordenação\",\"visible\":true},{\"id\":\"same\",\"displayName\":\"Bia\",\"role\":\"Pesquisadora\",\"visible\":false}]}"))
         .andExpect(status().isBadRequest());
     org.junit.jupiter.api.Assertions.assertEquals(
         0,
@@ -195,7 +209,8 @@ class InstitutionalAboutPostgresIT {
         .setAuthentication(new TestingAuthenticationToken("ordinary@nss.test", null, "ROLE_USER"));
 
     org.junit.jupiter.api.Assertions.assertThrows(
-        AccessDeniedException.class, () -> aboutService.publish(null, 0));
+        AccessDeniedException.class,
+        () -> teamService.publish(new TeamRequest(java.util.List.of()), 0));
     org.junit.jupiter.api.Assertions.assertThrows(
         AccessDeniedException.class,
         () -> legalService.publish("privacy-policy", "<p>Text</p>", "approval"));

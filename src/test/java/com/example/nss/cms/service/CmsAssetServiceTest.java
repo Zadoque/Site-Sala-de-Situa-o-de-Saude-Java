@@ -113,6 +113,37 @@ class CmsAssetServiceTest {
     verify(repository, never()).findOwnerId("writer@example.com");
   }
 
+  @Test
+  void chiefGeneralCanUploadTeamPhotography() throws Exception {
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("chief@example.com", null, "ROLE_CHEFE_GERAL"));
+    var root = Files.createTempDirectory("nss-team-assets-");
+    var repository = mock(CmsAssetRepository.class);
+    when(repository.findOwnerId("chief@example.com")).thenReturn(43L);
+    var service = new CmsAssetService(repository, new AssetMapper());
+    var field = CmsAssetService.class.getDeclaredField("assetRoot");
+    field.setAccessible(true);
+    field.set(service, root.toString());
+
+    var result = service.upload(png(), "Retrato da equipe", null, null);
+
+    assertEquals("image/png", result.mimeType());
+    verify(repository).findOwnerId("chief@example.com");
+    verify(repository).insert(
+        org.mockito.ArgumentMatchers.any(),
+        org.mockito.ArgumentMatchers.eq(43L),
+        org.mockito.ArgumentMatchers.anyString(),
+        org.mockito.ArgumentMatchers.anyString(),
+        org.mockito.ArgumentMatchers.eq("image/png"),
+        org.mockito.ArgumentMatchers.anyLong(),
+        org.mockito.ArgumentMatchers.eq(2),
+        org.mockito.ArgumentMatchers.eq(1),
+        org.mockito.ArgumentMatchers.eq("Retrato da equipe"),
+        org.mockito.ArgumentMatchers.isNull(),
+        org.mockito.ArgumentMatchers.isNull());
+  }
+
   private byte[] png() throws Exception {
     var image = new BufferedImage(2, 1, BufferedImage.TYPE_INT_RGB);
     var output = new ByteArrayOutputStream();

@@ -24,7 +24,8 @@ public class PrivateAssetService {
 
   public PublicAssetService.Asset resource(UUID assetId) {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-    Set<String> roles = Set.of("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE");
+    Set<String> roles =
+        Set.of("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR", "ROLE_ESCRITOR_CHEFE", "ROLE_CHEFE_GERAL");
     if (auth == null
         || !auth.isAuthenticated()
         || auth instanceof AnonymousAuthenticationToken
@@ -37,7 +38,9 @@ public class PrivateAssetService {
             .anyMatch(
                 a ->
                     Set.of("ROLE_ADMINISTRADOR", "ROLE_ESCRITOR_CHEFE").contains(a.getAuthority()));
-    var asset = repository.findAuthorized(assetId, actor, elevated);
+    boolean teamManager =
+        auth.getAuthorities().stream().anyMatch(a -> "ROLE_CHEFE_GERAL".equals(a.getAuthority()));
+    var asset = repository.findAuthorized(assetId, actor, elevated, teamManager);
     if (asset == null)
       throw new ServiceFailure(ServiceFailure.Kind.MISSING_RESOURCE, "mídia não encontrada");
     Path root = Path.of(assetRoot).toAbsolutePath().normalize();

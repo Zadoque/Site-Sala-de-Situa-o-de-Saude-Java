@@ -83,6 +83,15 @@ class OpenApiGenerationIT {
     assertSchema(baseline, generated, "PostInput", "PostRequest");
     assertSchema(baseline, generated, "Post", "PostResponse");
     assertSchema(baseline, generated, "PublicPost", "PublicPostResponse");
+    assertSchema(baseline, generated, "TeamRequest", "TeamRequest");
+    assertEquals(
+        Set.of("team", "revision"),
+        generated.path("components").path("schemas").path("TeamResponse").path("properties")
+            .properties().stream().map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet()));
+    assertEquals(
+        Set.of("id", "displayName", "role", "description", "photoAssetId", "socialLinks", "visible"),
+        generated.path("components").path("schemas").path("TeamMemberResponse").path("properties")
+            .properties().stream().map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet()));
     assertParameters(
         baseline,
         generated,
