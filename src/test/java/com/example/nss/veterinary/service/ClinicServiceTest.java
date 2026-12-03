@@ -158,8 +158,7 @@ class ClinicServiceTest {
 
     service.invite(id, " User@Example.test ", " reason ", key.toString());
 
-    verify(repository)
-        .enqueueInvitation(any(), eq("User@Example.test"), anyString(), eq("Clinic"));
+    verify(repository).enqueueInvitation(any(), eq("User@Example.test"), anyString(), eq("Clinic"));
     verify(repository).completeIdempotency(eq(1L), contains("invitations"), eq(key), isNull());
   }
 
