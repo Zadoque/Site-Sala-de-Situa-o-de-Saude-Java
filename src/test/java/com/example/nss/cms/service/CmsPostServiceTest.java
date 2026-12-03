@@ -3,6 +3,8 @@ package com.example.nss.cms.service;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -345,6 +347,88 @@ class CmsPostServiceTest {
         () -> authoring.edit(postId, 4, request("Title", "changed"), AUDIT_CONTEXT));
 
     verify(repository, never()).lockPublishedForCorrection(postId, 4);
+  }
+
+  @Test
+  void chiefCreatesCorrectionDraftWithoutChangingPublishedSlug() throws Exception {
+    UUID postId = UUID.randomUUID();
+    authenticate("chief@test", "ROLE_ESCRITOR_CHEFE");
+    when(repository.actorId("chief@test")).thenReturn(9L);
+    when(repository.publishedForEdit(postId, 4))
+        .thenReturn(List.of(new PublishedPostRow("same-slug", "published-checksum")));
+    when(repository.lockPublishedForCorrection(postId, 4)).thenReturn(1);
+    when(repository.nextRevisionNumber(postId)).thenReturn(3);
+    when(repository.find(postId)).thenReturn(row(postId, "DRAFT", 5));
+
+    authoring.edit(postId, 4, request("Correction title", "same-slug"), AUDIT_CONTEXT);
+
+    verify(repository)
+        .createCorrectionDraft(
+            any(),
+            eq(postId),
+            eq(3),
+            eq("Correction title"),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(UUID.class),
+            eq("NSS_UENF"),
+            anyString(),
+            anyString(),
+            eq(9L));
+    verify(repository).updateCorrectionPost(eq(postId), any(), eq("Correction title"), eq(4L));
+    org.mockito.Mockito.verify(auditWriter)
+        .recordCmsSuccess(
+            eq(9L),
+            eq("CMS_POST_CORRECTION_DRAFT"),
+            any(),
+            eq("DRAFT"),
+            anyString(),
+            org.mockito.ArgumentMatchers.isNull(),
+            eq("published-checksum"),
+            eq(AUDIT_CONTEXT));
+  }
+
+  @Test
+  void editsExistingDraftAndRejectsAStaleDraftVersion() throws Exception {
+    UUID postId = UUID.randomUUID();
+    when(repository.actorId("writer@test")).thenReturn(9L);
+    when(repository.publishedForEdit(postId, 3)).thenReturn(List.of());
+    when(repository.updateDraftRevision(
+            eq(postId),
+            eq(3L),
+            eq("Edited title"),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(UUID.class),
+            eq("NSS_UENF"),
+            anyString(),
+            anyString(),
+            eq(false),
+            eq(9L)))
+        .thenReturn(1);
+    when(repository.find(postId)).thenReturn(row(postId, "DRAFT", 4));
+    when(repository.currentDraftAudit(postId))
+        .thenReturn(new CmsPostRepository.RevisionAuditRow(UUID.randomUUID(), "draft-checksum"));
+
+    authoring.edit(postId, 3, request("Edited title", "edited-title"), AUDIT_CONTEXT);
+    verify(repository).updatePostMetadata(postId, 3L, "Edited title", "edited-title");
+
+    when(repository.updateDraftRevision(
+            eq(postId),
+            eq(5L),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(UUID.class),
+            anyString(),
+            anyString(),
+            anyString(),
+            eq(false),
+            eq(9L)))
+        .thenReturn(0);
+    assertThrows(
+        CmsVersionConflictException.class,
+        () -> authoring.edit(postId, 5, request("Edited title", "edited-title"), AUDIT_CONTEXT));
   }
 
   private PostRequest request(String title, String slug) throws Exception {
