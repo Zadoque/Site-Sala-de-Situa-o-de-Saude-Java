@@ -136,6 +136,11 @@ class CmsPostContentSafetyTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> EditorialContentValidator.validateEditorialContent(mapper.readTree(oversized)));
+    String tooManyChildren =
+        "{\"schemaVersion\":1,\"type\":\"doc\",\"content\":[" + "null,".repeat(2000) + "null]}";
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> EditorialContentValidator.validateEditorialContent(mapper.readTree(tooManyChildren)));
   }
 
   @Test
@@ -148,7 +153,9 @@ class CmsPostContentSafetyTest {
           "{\"type\":\"paragraph\",\"attrs\":{\"level\":2}}",
           "{\"type\":\"heading\",\"attrs\":{\"level\":0}}",
           "{\"type\":\"heading\",\"attrs\":{\"level\":7}}",
+          "{\"type\":\"heading\",\"attrs\":{\"level\":\"x\"}}",
           "{\"type\":\"orderedList\",\"attrs\":{\"start\":0}}",
+          "{\"type\":\"orderedList\",\"attrs\":{\"start\":\"x\"}}",
           "{\"type\":\"paragraph\",\"attrs\":{\"colspan\":2}}",
           "{\"type\":\"paragraph\",\"attrs\":{\"href\":\"http://bad.test\"}}",
           "{\"type\":\"paragraph\",\"attrs\":{\"href\":\"relative\"}}",
@@ -159,6 +166,7 @@ class CmsPostContentSafetyTest {
               + "\"}}",
           "{\"type\":\"paragraph\",\"attrs\":{\"href\":\"https://bad.test/%ZZ\"}}",
           "{\"type\":\"paragraph\",\"attrs\":{\"title\":\"" + "x".repeat(301) + "\"}}",
+          "{\"type\":\"paragraph\",\"attrs\":{\"title\":5}}",
           "{\"type\":\"paragraph\",\"attrs\":{\"assetId\":\"bad\"}}",
           "{\"type\":\"text\"}",
           "{\"type\":\"text\",\"text\":\"" + "x".repeat(20_001) + "\"}",
@@ -184,6 +192,23 @@ class CmsPostContentSafetyTest {
         IllegalArgumentException.class,
         () ->
             EditorialContentValidator.validateEditorialContent(
+                doc(
+                    "{\"type\":\"text\",\"text\":\"x\",\"marks\":[{\"type\":\"link\",\"attrs\":[]}] }")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            EditorialContentValidator.validateEditorialContent(
+                doc(
+                    "{\"type\":\"text\",\"text\":\"x\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"title\":8}}]}")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            EditorialContentValidator.validateEditorialContent(
+                doc("{\"type\":\"paragraph\",\"content\":[" + "null,".repeat(500) + "null]}")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            EditorialContentValidator.validateEditorialContent(
                 doc("{\"type\":\"paragraph\",\"content\":{}}")));
     for (String node :
         new String[] {
@@ -203,6 +228,7 @@ class CmsPostContentSafetyTest {
             + id
             + "\",\"label\":\"L\",\"caption\":\"C\",\"alt\":\"A\",\"credit\":\"N\"}}";
     assertEquals(Set.of(UUID.fromString(id)), EditorialContentValidator.imageAssetIds(doc(image)));
+    assertEquals(Set.of(), EditorialContentValidator.imageAssetIds(mapper.readTree("\"text\"")));
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -220,6 +246,10 @@ class CmsPostContentSafetyTest {
                     null,
                     UUID.fromString(id),
                     CreditMode.AUTHOR)));
+    assertDoesNotThrow(
+        () ->
+            EditorialContentValidator.validateContent(
+                new PostRequest("Title", null, null, doc(image), null, null, CreditMode.AUTHOR)));
     assertThrows(
         IllegalArgumentException.class,
         () ->
