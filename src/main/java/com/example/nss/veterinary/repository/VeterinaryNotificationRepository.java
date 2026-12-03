@@ -20,18 +20,20 @@ public class VeterinaryNotificationRepository {
   }
 
   public boolean hasActiveClinic(UUID clinicId, long userId) {
-    return jdbc.queryForObject(
-            "SELECT count(*) FROM veterinary.clinics c JOIN veterinary.clinic_memberships m ON m.clinic_id = c.id AND m.status = 'ACTIVE' WHERE c.id = ? AND c.status = 'ACTIVE' AND m.user_id = ?",
-            Integer.class,
+    return !jdbc.queryForList(
+            "SELECT m.id FROM veterinary.clinics c JOIN veterinary.clinic_memberships m"
+                + " ON m.clinic_id = c.id AND m.status = 'ACTIVE' WHERE c.id = ? "
+                + "AND c.status = 'ACTIVE' AND m.user_id = ? FOR SHARE OF c, m",
+            Long.class,
             clinicId,
             userId)
-        == 1;
+        .isEmpty();
   }
 
   public ExistingVetNotification findBySourceEvent(UUID sourceEvent) {
     return jdbc
         .query(
-            "SELECT id, clinic_id, status, created_at, version, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id FROM veterinary.notifications WHERE source_event_id = ?",
+            "SELECT id, clinic_id, status, created_at, version, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, age_unknown_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, submitted_by FROM veterinary.notifications WHERE source_event_id = ?",
             (rs, row) ->
                 new ExistingVetNotification(
                     new VetNotificationRow(
@@ -48,10 +50,12 @@ public class VeterinaryNotificationRepository {
                     rs.getString("breed_name"),
                     (Boolean) rs.getObject("is_mixed_breed"),
                     rs.getObject("notification_date", java.time.LocalDate.class),
+                    rs.getString("age_unknown_reason"),
                     rs.getString("territory_basis"),
                     rs.getString("notification_municipality_ibge"),
                     rs.getString("municipality_ibge"),
-                    rs.getString("neighborhood_id")),
+                    rs.getString("neighborhood_id"),
+                    rs.getLong("submitted_by")),
             sourceEvent)
         .stream()
         .findFirst()
@@ -66,7 +70,7 @@ public class VeterinaryNotificationRepository {
       String territory,
       UUID sourceEvent) {
     jdbc.update(
-        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
+        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, age_unknown_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
         id,
         input.clinicId(),
         actor,
@@ -77,9 +81,8 @@ public class VeterinaryNotificationRepository {
         input.breedName(),
         input.mixedBreed(),
         input.notificationDate(),
-        input.notificationDate() == null
-            ? input.ageUnknownReason() == null ? "NOT_INFORMED" : input.ageUnknownReason()
-            : null,
+        input.notificationDate() == null ? "NOT_INFORMED" : null,
+        ageReason(input),
         territory,
         input.notificationMunicipalityIbge(),
         input.residenceMunicipalityIbge(),
@@ -110,7 +113,8 @@ public class VeterinaryNotificationRepository {
 
   public boolean isActiveMember(UUID clinicId, long actor) {
     return jdbc.queryForObject(
-        "SELECT EXISTS (SELECT 1 FROM veterinary.clinic_memberships WHERE clinic_id=? AND user_id=? AND status='ACTIVE')",
+        "SELECT EXISTS (SELECT 1 FROM veterinary.clinics c JOIN veterinary.clinic_memberships m"
+            + " ON m.clinic_id=c.id WHERE c.id=? AND c.status='ACTIVE' AND m.user_id=? AND m.status='ACTIVE')",
         Boolean.class,
         clinicId,
         actor);
@@ -123,7 +127,7 @@ public class VeterinaryNotificationRepository {
             Long.class,
             clinicId)
         : jdbc.queryForObject(
-            "SELECT count(*) FROM veterinary.notifications n WHERE n.clinic_id = ? AND EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id = n.clinic_id AND m.user_id = ? AND m.status = 'ACTIVE')",
+            "SELECT count(*) FROM veterinary.notifications n WHERE n.clinic_id = ? AND EXISTS (SELECT 1 FROM veterinary.clinic_memberships m JOIN veterinary.clinics c ON c.id=m.clinic_id AND c.status='ACTIVE' WHERE m.clinic_id = n.clinic_id AND m.user_id = ? AND m.status = 'ACTIVE')",
             Long.class,
             clinicId,
             actor);
@@ -133,13 +137,13 @@ public class VeterinaryNotificationRepository {
       UUID clinicId, long actor, boolean broadScope, int size, long offset) {
     return broadScope
         ? jdbc.query(
-            "SELECT id, clinic_id, status, created_at, version FROM veterinary.notifications WHERE clinic_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            "SELECT id, clinic_id, status, created_at, version FROM veterinary.notifications WHERE clinic_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
             this::map,
             clinicId,
             size,
             offset)
         : jdbc.query(
-            "SELECT n.id, n.clinic_id, n.status, n.created_at, n.version FROM veterinary.notifications n WHERE n.clinic_id = ? AND EXISTS (SELECT 1 FROM veterinary.clinic_memberships m WHERE m.clinic_id = n.clinic_id AND m.user_id = ? AND m.status = 'ACTIVE') ORDER BY n.created_at DESC LIMIT ? OFFSET ?",
+            "SELECT n.id, n.clinic_id, n.status, n.created_at, n.version FROM veterinary.notifications n WHERE n.clinic_id = ? AND EXISTS (SELECT 1 FROM veterinary.clinic_memberships m JOIN veterinary.clinics c ON c.id=m.clinic_id AND c.status='ACTIVE' WHERE m.clinic_id = n.clinic_id AND m.user_id = ? AND m.status = 'ACTIVE') ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?",
             this::map,
             clinicId,
             actor,
@@ -178,6 +182,51 @@ public class VeterinaryNotificationRepository {
         notificationId);
   }
 
+  public String completedReviewFingerprint(long actor, String route, UUID key) {
+    return jdbc
+        .query(
+            "SELECT request_sha256 FROM operational.idempotency_records "
+                + "WHERE principal_key=? AND route_key=? AND idempotency_key=? AND status='COMPLETED'",
+            (rs, row) -> rs.getString(1),
+            Long.toString(actor),
+            route,
+            key)
+        .stream()
+        .findFirst()
+        .orElse(null);
+  }
+
+  public int decide(UUID id, long version, long actor, String decision) {
+    return jdbc.update(
+        "UPDATE veterinary.notifications SET status=?, version=version+1, "
+            + "validated_by=CASE WHEN ?='VALIDATED' THEN ? ELSE NULL END, "
+            + "validated_at=CASE WHEN ?='VALIDATED' THEN now() ELSE NULL END "
+            + "WHERE id=? AND version=? AND status IN ('SUBMITTED','UNDER_REVIEW')",
+        decision,
+        decision,
+        actor,
+        decision,
+        id,
+        version);
+  }
+
+  public void enqueueReview(UUID id, String protocol, String status) {
+    jdbc.update(
+        "INSERT INTO messaging.outbox(id,event_key,template_key,recipient_email,payload,dedupe_key) "
+            + "SELECT ?, 'VET_NOTIFICATION_REVIEWED', 'VET_NOTIFICATION_REVIEW', u.email, "
+            + "jsonb_build_object('values',jsonb_build_object('protocol',CAST(? AS text),'status',CAST(? AS text))), "
+            + "? FROM veterinary.notifications n JOIN public.users u ON u.id=n.submitted_by WHERE n.id=?",
+        UUID.randomUUID(),
+        protocol,
+        status,
+        "vet-notification-review:" + id,
+        id);
+  }
+
+  private String ageReason(VetNotificationRequest input) {
+    return input.ageUnknownReason() == null ? null : input.ageUnknownReason().trim();
+  }
+
   public int cancel(UUID notificationId) {
     return jdbc.update(
         "UPDATE veterinary.notifications SET status = 'CANCELLED', version = version + 1 WHERE id = ? AND status NOT IN ('CANCELLED', 'SUPERSEDED')",
@@ -203,7 +252,7 @@ public class VeterinaryNotificationRepository {
       int ageBand,
       String territory) {
     jdbc.update(
-        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, supersedes_notification_id, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
+        "INSERT INTO veterinary.notifications(id, clinic_id, submitted_by, supersedes_notification_id, disease_code, species_code, sex_code, castration_code, age_band_code, breed_name, is_mixed_breed, notification_date, date_missing_reason, age_unknown_reason, territory_basis, notification_municipality_ibge, municipality_ibge, neighborhood_id, status, source_event_id) VALUES (?, ?, ?, ?, 'ESPORO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED', ?)",
         id,
         clinicId,
         actor,
@@ -216,6 +265,7 @@ public class VeterinaryNotificationRepository {
         input.mixedBreed(),
         input.notificationDate(),
         input.notificationDate() == null ? "NOT_INFORMED" : null,
+        ageReason(input),
         territory,
         input.notificationMunicipalityIbge(),
         input.residenceMunicipalityIbge(),

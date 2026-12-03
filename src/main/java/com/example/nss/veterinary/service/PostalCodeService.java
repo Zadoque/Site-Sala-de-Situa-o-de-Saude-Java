@@ -89,11 +89,7 @@ public class PostalCodeService {
         || authentication.getAuthorities().stream()
             .noneMatch(
                 authority ->
-                    Set.of(
-                            "ROLE_ADMIN",
-                            "ROLE_ADMINISTRADOR",
-                            "ROLE_CHEFE_GERAL",
-                            "ROLE_AGENTE_EPIDEMIOLOGICO")
+                    Set.of("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO")
                         .contains(authority.getAuthority()))) {
       throw new AccessDeniedException("Papel veterinário obrigatório");
     }

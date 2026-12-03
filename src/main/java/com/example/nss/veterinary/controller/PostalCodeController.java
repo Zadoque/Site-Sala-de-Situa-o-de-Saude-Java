@@ -14,7 +14,7 @@ public class PostalCodeController {
   private final PostalCodeService service;
 
   @GetMapping("/{postalCode}")
-  @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public PostalCodeResponse lookup(@PathVariable String postalCode) {
     return service.lookup(postalCode);
   }

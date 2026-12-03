@@ -25,6 +25,7 @@ public class ClinicMapper {
         page.page(),
         page.size(),
         page.totalElements(),
-        totalPages);
+        totalPages,
+        (long) page.page() + 1 < totalPages);
   }
 }

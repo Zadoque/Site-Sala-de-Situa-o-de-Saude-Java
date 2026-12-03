@@ -13,7 +13,9 @@ public record ExistingVetNotification(
     String breedName,
     Boolean mixedBreed,
     LocalDate notificationDate,
+    String ageUnknownReason,
     String territoryBasis,
     String notificationMunicipalityIbge,
     String municipalityIbge,
-    String neighborhoodId) {}
+    String neighborhoodId,
+    long submittedBy) {}

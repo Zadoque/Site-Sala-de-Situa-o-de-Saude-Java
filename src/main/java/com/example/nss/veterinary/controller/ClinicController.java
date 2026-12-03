@@ -25,26 +25,28 @@ public class ClinicController {
   private final ClinicService service;
 
   @PostMapping
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public ResponseEntity<ClinicResponse> create(@Valid @RequestBody ClinicCreateRequest input) {
     return ResponseEntity.status(HttpStatus.CREATED).body(service.create(input));
   }
 
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
+  @PreAuthorize(
+      "hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
   public ClinicPageResponse page(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
     return service.page(page, size);
   }
 
   @GetMapping("/{clinicId}")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
+  @PreAuthorize(
+      "hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
   public ClinicResponse find(@PathVariable UUID clinicId) {
     return service.find(clinicId);
   }
 
   @PostMapping("/{clinicId}/status")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public ClinicResponse status(
       @PathVariable UUID clinicId,
       @RequestHeader("If-Match") String etag,
@@ -54,7 +56,7 @@ public class ClinicController {
 
   @PostMapping("/{clinicId}/agents")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public void assignAgent(
       @PathVariable UUID clinicId, @Valid @RequestBody ClinicAgentAssignRequest input) {
     service.assignAgent(clinicId, input.userId(), input.reason());
@@ -62,20 +64,20 @@ public class ClinicController {
 
   @DeleteMapping("/{clinicId}/agents/{userId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public void revokeAgent(@PathVariable UUID clinicId, @PathVariable long userId) {
     service.revokeAgent(clinicId, userId);
   }
 
   @DeleteMapping("/{clinicId}/members/{userId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public void revokeMember(@PathVariable UUID clinicId, @PathVariable long userId) {
     service.revokeMember(clinicId, userId);
   }
 
   @PostMapping("/{clinicId}/invitations")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public ResponseEntity<InvitationQueuedResponse> invite(
       @PathVariable UUID clinicId, @Valid @RequestBody ClinicInvitationRequest input) {
     service.invite(clinicId, input.email(), input.reason());

@@ -2,6 +2,7 @@ package com.example.nss.veterinary.controller;
 
 import com.example.nss.veterinary.dto.request.VetCorrectionRequest;
 import com.example.nss.veterinary.dto.request.VetNotificationRequest;
+import com.example.nss.veterinary.dto.request.VeterinaryReviewRequest;
 import com.example.nss.veterinary.dto.response.VetNotificationPageResponse;
 import com.example.nss.veterinary.dto.response.VetNotificationResponse;
 import com.example.nss.veterinary.service.VeterinaryNotificationService;
@@ -21,7 +22,7 @@ public class VeterinaryNotificationController {
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('ADMIN','REPRESENTANTE_CLINICA')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','REPRESENTANTE_CLINICA')")
   public VetNotificationResponse submit(
       @Valid @RequestBody VetNotificationRequest input,
       @RequestHeader("Idempotency-Key") String idempotencyKey) {
@@ -29,7 +30,8 @@ public class VeterinaryNotificationController {
   }
 
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
+  @PreAuthorize(
+      "hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO','REPRESENTANTE_CLINICA')")
   public VetNotificationPageResponse page(
       @RequestParam UUID clinicId,
       @RequestParam(defaultValue = "0") int page,
@@ -37,8 +39,17 @@ public class VeterinaryNotificationController {
     return service.page(clinicId, page, size);
   }
 
+  @PostMapping("/{notificationId}/review")
+  @PreAuthorize("hasAnyRole('CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  public VetNotificationResponse review(
+      @PathVariable UUID notificationId,
+      @Valid @RequestBody VeterinaryReviewRequest input,
+      @RequestHeader("Idempotency-Key") String idempotencyKey) {
+    return service.review(notificationId, input, idempotencyKey);
+  }
+
   @PostMapping("/{notificationId}/corrections")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','REPRESENTANTE_CLINICA')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','REPRESENTANTE_CLINICA')")
   public VetNotificationResponse correct(
       @PathVariable UUID notificationId,
       @Valid @RequestBody VetCorrectionRequest input,

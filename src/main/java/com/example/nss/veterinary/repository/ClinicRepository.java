@@ -109,9 +109,8 @@ public class ClinicRepository {
 
   public boolean isBroadManager(long actor) {
     return jdbc.queryForObject(
-        "SELECT EXISTS (SELECT 1 FROM public.users WHERE id=? AND account_type='ADMIN') OR EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code='CHEFE_GERAL')",
+        "SELECT EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code IN ('CHEFE_GERAL','ADMINISTRADOR'))",
         Boolean.class,
-        actor,
         actor);
   }
 

@@ -38,7 +38,7 @@ public class ClinicService {
   @Transactional
   public ClinicResponse create(ClinicCreateRequest input) {
     Authentication authentication =
-        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+        requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     UUID id = UUID.randomUUID();
     Long actor = repository.userId(authentication.getName());
     repository.create(
@@ -59,13 +59,14 @@ public class ClinicService {
       throw new IllegalArgumentException("page/size inválidos");
     Authentication authentication =
         requireRole(
-            "ROLE_ADMIN",
+            "ROLE_ADMINISTRADOR",
             "ROLE_CHEFE_GERAL",
             "ROLE_AGENTE_EPIDEMIOLOGICO",
             "ROLE_REPRESENTANTE_CLINICA");
     Long actor = repository.userId(authentication.getName());
     boolean broad =
-        hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+        hasRole(
+            authentication, "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     long total = repository.count(actor, broad);
     List<ClinicView> items = repository.page(actor, broad, size, (long) page * size);
     return mapper.toPageResponse(new ClinicPage(items, page, size, total));
@@ -75,13 +76,14 @@ public class ClinicService {
   public ClinicResponse find(UUID id) {
     Authentication authentication =
         requireRole(
-            "ROLE_ADMIN",
+            "ROLE_ADMINISTRADOR",
             "ROLE_CHEFE_GERAL",
             "ROLE_AGENTE_EPIDEMIOLOGICO",
             "ROLE_REPRESENTANTE_CLINICA");
     long actor = repository.userId(authentication.getName());
     boolean broad =
-        hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+        hasRole(
+            authentication, "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     if (!broad && !repository.isActiveMember(id, actor))
       throw new org.springframework.security.access.AccessDeniedException(
           "Clínica fora do escopo do usuário");
@@ -90,7 +92,7 @@ public class ClinicService {
 
   @Transactional
   public ClinicResponse changeStatus(UUID id, String status, String reason, String etag) {
-    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
+    Authentication authentication = requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL");
     long version;
     try {
       version = Long.parseLong(etag.replace("\"", ""));
@@ -108,7 +110,7 @@ public class ClinicService {
 
   @Transactional
   public void assignAgent(UUID clinicId, long userId, String reason) {
-    Authentication authentication = requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
+    Authentication authentication = requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL");
     Long actor = repository.userId(authentication.getName());
     int inserted = repository.assignAgent(clinicId, userId, actor);
     if (inserted != 1) throw new ClinicVersionConflictException();
@@ -116,7 +118,7 @@ public class ClinicService {
 
   @Transactional
   public void revokeAgent(UUID clinicId, long userId) {
-    requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
+    requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL");
     int changed = repository.revokeAgent(clinicId, userId);
     if (changed != 1) throw new ClinicVersionConflictException();
   }
@@ -124,8 +126,8 @@ public class ClinicService {
   @Transactional
   public void revokeMember(UUID clinicId, long userId) {
     Authentication authentication =
-        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
-    boolean broad = hasRole(authentication, "ROLE_ADMIN", "ROLE_CHEFE_GERAL");
+        requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+    boolean broad = hasRole(authentication, "ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL");
     if (!broad) {
       Long actor = repository.userId(authentication.getName());
       if (!repository.isActiveMember(clinicId, actor))
@@ -139,7 +141,7 @@ public class ClinicService {
   @Transactional
   public void invite(UUID clinicId, String email, String reason) {
     Authentication authentication =
-        requireRole("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
+        requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     Long actor = repository.userId(authentication.getName());
     boolean broad = repository.isBroadManager(actor);
     boolean member = repository.isActiveMember(clinicId, actor);
