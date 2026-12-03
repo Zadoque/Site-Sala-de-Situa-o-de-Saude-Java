@@ -12,6 +12,8 @@ RUN ./mvnw -B package
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S nss && adduser -S nss -G nss
+RUN mkdir -p /data/cms-assets /data/municipal-uploads /data/institutional-assets \
+  && chown -R nss:nss /data
 COPY --from=build /app/target/*.jar app.jar
 RUN chown nss:nss app.jar
 USER nss

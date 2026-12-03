@@ -108,11 +108,13 @@ class ClinicInvitationPostgresIT {
         inviter.getId());
 
     String inviteBody = "{\"email\":\"" + invitee.getEmail() + "\",\"reason\":\"atendimento\"}";
+    String invitationKey = UUID.randomUUID().toString();
     var created =
         mockMvc
             .perform(
                 post("/api/v1/clinics/" + clinic + "/invitations")
                     .with(user(inviter.getEmail()).roles("AGENTE_EPIDEMIOLOGICO"))
+                    .header("Idempotency-Key", invitationKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(inviteBody))
             .andExpect(status().isAccepted())
@@ -150,8 +152,21 @@ class ClinicInvitationPostgresIT {
 
     mockMvc
         .perform(
+            post("/api/v1/clinics/" + clinic + "/invitations")
+                .with(user(inviter.getEmail()).roles("AGENTE_EPIDEMIOLOGICO"))
+                .header("Idempotency-Key", invitationKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(inviteBody))
+        .andExpect(status().isAccepted());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM messaging.outbox WHERE event_key='CLINIC_INVITATION'", Integer.class));
+
+    String acceptanceKey = UUID.randomUUID().toString();
+
+    mockMvc
+        .perform(
             post("/api/v1/clinics/invitations/accept")
                 .with(user(invitee.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", acceptanceKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}"))
         .andExpect(status().isOk())
@@ -175,6 +190,17 @@ class ClinicInvitationPostgresIT {
         .perform(
             post("/api/v1/clinics/invitations/accept")
                 .with(user(invitee.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", acceptanceKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + token + "\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(clinic.toString()));
+
+    mockMvc
+        .perform(
+            post("/api/v1/clinics/invitations/accept")
+                .with(user(invitee.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}"))
         .andExpect(status().isForbidden());
@@ -191,6 +217,7 @@ class ClinicInvitationPostgresIT {
         .perform(
             post("/api/v1/clinics/invitations/accept")
                 .with(user(invitee.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + expired + "\"}"))
         .andExpect(status().isForbidden());
@@ -274,6 +301,7 @@ class ClinicInvitationPostgresIT {
         .perform(
             post("/api/v1/clinics/invitations/accept")
                 .with(user(invitee.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}"))
         .andExpect(status().isForbidden());
@@ -439,6 +467,7 @@ class ClinicInvitationPostgresIT {
             .perform(
                 post("/api/v1/clinics/" + clinic + "/invitations")
                     .with(user(chief.getEmail()).roles("CHEFE_GERAL"))
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         "{\"email\":\""
@@ -460,6 +489,7 @@ class ClinicInvitationPostgresIT {
         .perform(
             post("/api/v1/clinics/invitations/accept")
                 .with(user(representative.getEmail()).roles("REPRESENTANTE_CLINICA"))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}"))
         .andExpect(status().isOk())

@@ -79,8 +79,10 @@ public class ClinicController {
   @PostMapping("/{clinicId}/invitations")
   @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public ResponseEntity<InvitationQueuedResponse> invite(
-      @PathVariable UUID clinicId, @Valid @RequestBody ClinicInvitationRequest input) {
-    service.invite(clinicId, input.email(), input.reason());
+      @PathVariable UUID clinicId,
+      @Valid @RequestBody ClinicInvitationRequest input,
+      @RequestHeader("Idempotency-Key") String idempotencyKey) {
+    service.invite(clinicId, input.email(), input.reason(), idempotencyKey);
     return ResponseEntity.accepted()
         .body(
             new InvitationQueuedResponse(
@@ -89,7 +91,9 @@ public class ClinicController {
 
   @PostMapping("/invitations/accept")
   @PreAuthorize("isAuthenticated()")
-  public ClinicResponse accept(@Valid @RequestBody InvitationAcceptRequest input) {
-    return service.acceptInvitation(input.token());
+  public ClinicResponse accept(
+      @Valid @RequestBody InvitationAcceptRequest input,
+      @RequestHeader("Idempotency-Key") String idempotencyKey) {
+    return service.acceptInvitation(input.token(), idempotencyKey);
   }
 }

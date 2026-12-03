@@ -139,7 +139,7 @@ public class ClinicService {
   }
 
   @Transactional
-  public void invite(UUID clinicId, String email, String reason) {
+  public void invite(UUID clinicId, String email, String reason, String idempotencyKey) {
     Authentication authentication =
         requireRole("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_AGENTE_EPIDEMIOLOGICO");
     Long actor = repository.userId(authentication.getName());
@@ -148,6 +148,19 @@ public class ClinicService {
     if (!broad && !member)
       throw new org.springframework.security.access.AccessDeniedException(
           "Gestor sem vínculo ativo com a clínica");
+    UUID key;
+    try {
+      key = UUID.fromString(idempotencyKey);
+    } catch (RuntimeException exception) {
+      throw new IllegalArgumentException("Idempotency-Key deve ser UUID", exception);
+    }
+    String route = "POST:/api/v1/clinics/" + clinicId + "/invitations";
+    String normalizedEmail = email.trim().toLowerCase(java.util.Locale.ROOT);
+    String fingerprint = sha256(String.join("\u0000", clinicId.toString(), normalizedEmail, reason == null ? "" : reason.trim()));
+    if (!repository.claimIdempotency(actor, route, key, fingerprint)) {
+      if (fingerprint.equals(repository.completedIdempotencyFingerprint(actor, route, key))) return;
+      throw new com.example.nss.shared.exception.IdempotencyConflictException();
+    }
     byte[] tokenBytes = new byte[32];
     tokenGenerator.nextBytes(tokenBytes);
     String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
@@ -162,19 +175,36 @@ public class ClinicService {
         email.trim(),
         OutboxPayloadCrypto.encrypt(outboxPayloadSecret, token),
         clinicName);
+    repository.completeIdempotency(actor, route, key, null);
   }
 
   @Transactional
-  public ClinicResponse acceptInvitation(String token) {
+  public ClinicResponse acceptInvitation(String token, String idempotencyKey) {
     Authentication authentication = requireAuthenticated();
     String principal = authentication.getName();
     String hash = sha256(token);
+    UUID key;
+    try {
+      key = UUID.fromString(idempotencyKey);
+    } catch (RuntimeException exception) {
+      throw new IllegalArgumentException("Idempotency-Key deve ser UUID", exception);
+    }
+    Long user = repository.userId(principal);
+    String route = "POST:/api/v1/clinics/invitations/accept";
+    if (!repository.claimIdempotency(user, route, key, hash)) {
+      String previous = repository.completedIdempotencyFingerprint(user, route, key);
+      if (hash.equals(previous)) {
+        UUID replayClinic = repository.completedIdempotencyResource(user, route, key);
+        if (replayClinic != null) return mapper.toResponse(repository.find(replayClinic, user, false));
+      }
+      throw new com.example.nss.shared.exception.IdempotencyConflictException();
+    }
     var invitation = repository.lockInvitation(hash, principal);
     if (invitation == null)
       throw new org.springframework.security.access.AccessDeniedException(
           "Convite inválido ou expirado");
-    Long user = repository.userId(principal);
     repository.acceptInvitation(invitation, user);
+    repository.completeIdempotency(user, route, key, invitation.clinicId());
     return mapper.toResponse(repository.find(invitation.clinicId(), user, false));
   }
 

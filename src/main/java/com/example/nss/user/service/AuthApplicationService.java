@@ -131,7 +131,8 @@ public class AuthApplicationService {
 
   public List<String> permissions(Collection<? extends GrantedAuthority> authorities) {
     var permissions = new ArrayList<String>();
-    if (authorities.stream().anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority())))
+    if (authorities.stream()
+        .anyMatch(a -> Set.of("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL").contains(a.getAuthority())))
       permissions.add("USER_MANAGEMENT");
     if (authorities.stream()
         .map(a -> a.getAuthority())
