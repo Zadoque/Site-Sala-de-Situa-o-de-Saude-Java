@@ -68,7 +68,7 @@ jobs:
         working-directory: nss-database
         run: |
           docker build --tag nss-database:ci .
-          tests/schema-smoke.sh
+          NSS_DATABASE_IMAGE=nss-database:ci tests/schema-smoke.sh
       - name: Apply official migrations to the backend contract database
         run: >-
           docker run --rm --network host
