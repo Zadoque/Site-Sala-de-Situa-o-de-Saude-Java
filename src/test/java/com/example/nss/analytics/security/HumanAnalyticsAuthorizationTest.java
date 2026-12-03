@@ -192,13 +192,25 @@ class HumanAnalyticsAuthorizationTest {
   void isAllowedReturnsTrueForBroadAndMatchingGrantAccess() {
     assertTrue(
         authorization.isAllowed(
-            authenticationWithRole("ROLE_ADMIN"),
+            authenticationWithRole("ROLE_ADMINISTRADOR"),
             Geography.REGION,
             filter(null, null, null, null)));
 
     var auth = authentication();
     when(repository.activeScopes(7L, "map.human.view")).thenReturn(List.of("REGION:SE"));
     assertTrue(authorization.isAllowed(auth, Geography.REGION, filter(null, null, "33", null)));
+  }
+
+  @Test
+  void legacyAdminAuthorityDoesNotBypassExplicitGrantChecks() {
+    var authentication = authenticationWithRole("ROLE_ADMIN");
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            authorization.requireHuman(
+                authentication, Geography.REGION, filter(null, null, null, null)));
+    assertThrows(
+        AccessDeniedException.class, () -> animalAuthorization.requireAnimal(authentication));
   }
 
   @Test
@@ -218,7 +230,6 @@ class HumanAnalyticsAuthorizationTest {
   void everyRfcMapRoleBypassesGrantAndAnimalScopeChecks() {
     for (String role :
         List.of(
-            "ROLE_ADMIN",
             "ROLE_ADMINISTRADOR",
             "ROLE_CHEFE_GERAL",
             "ROLE_AGENTE_EPIDEMIOLOGICO",

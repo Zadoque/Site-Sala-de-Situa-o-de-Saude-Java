@@ -12,4 +12,5 @@ public record AnalyticsResponse(
     CoverageResponse coverage,
     List<TerritoryItemResponse> items,
     Instant sourceExtractedAt,
-    Instant addedAt) {}
+    Instant addedAt,
+    String publicationFingerprint) {}

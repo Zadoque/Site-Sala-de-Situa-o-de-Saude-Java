@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 public class AnimalAnalyticsAuthorization {
   private static final List<String> BROAD_ROLES =
       List.of(
-          "ROLE_ADMIN",
           "ROLE_ADMINISTRADOR",
           "ROLE_CHEFE_GERAL",
           "ROLE_ANALISTA_DADOS",

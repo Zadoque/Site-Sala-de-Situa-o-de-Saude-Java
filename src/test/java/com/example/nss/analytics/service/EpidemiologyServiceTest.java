@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
-import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.TerritoryItemResponse;
@@ -19,16 +18,19 @@ import com.example.nss.analytics.repository.MetadataCatalogRow;
 import com.example.nss.analytics.repository.PublicationMetadataRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
 import com.example.nss.analytics.repository.TerritoryCatalog;
+import com.example.nss.shared.exception.ServiceFailure;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionOperations;
 
 @ExtendWith(MockitoExtension.class)
 class EpidemiologyServiceTest {
@@ -36,7 +38,14 @@ class EpidemiologyServiceTest {
   @Mock TerritoryCatalog catalog;
   @Spy AnalyticsMapper mapper = new AnalyticsMapper();
   @Mock AnalyticsResponseCache cache;
+  @Spy TransactionOperations analyticsSnapshot = TransactionOperations.withoutTransaction();
   @InjectMocks EpidemiologyService service;
+
+  @BeforeEach
+  void publicationIsAvailableByDefault() {
+    lenient().when(repository.temporalScopePublished(any())).thenReturn(true);
+    lenient().when(repository.publicationFingerprint()).thenReturn("fingerprint-2026");
+  }
 
   @Test
   void totalOfficialIsNotCalculatedFromVisibleItems() {
@@ -58,12 +67,7 @@ class EpidemiologyServiceTest {
 
   @Test
   void exportDelegatesFilterParsingAndQuotesFormulaLikeCells() {
-    var request =
-        new com.example.nss.analytics.dto.request.EpidemiologyExportRequest(
-            "DENG", 2026, 1, "municipality");
-    var filter = new EpidemiologyFilterRequest("DENG", 2026, 1, null, null, "3300000", null);
-    when(mapper.toGeography("municipality")).thenReturn(Geography.MUNICIPALITY);
-    when(mapper.toFilterRequest(request)).thenReturn(filter);
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 1, "F", "20_39", "3300000", null);
     when(catalog.forGeography("3300000", null, "MUNICIPALITY"))
         .thenReturn(
             List.of(
@@ -78,7 +82,9 @@ class EpidemiologyServiceTest {
         .thenReturn(new EpidemiologyTotals(1L, 1L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any())).thenReturn(List.of());
 
-    String csv = new String(service.export(request), java.nio.charset.StandardCharsets.UTF_8);
+    String csv =
+        new String(
+            service.export("municipality", filter, "fingerprint-2026"), StandardCharsets.UTF_8);
 
     assertTrue(csv.startsWith("\uFEFFmetric,"));
     assertTrue(csv.contains("\"33,\"\"x\"\"\""));
@@ -111,19 +117,23 @@ class EpidemiologyServiceTest {
     assertNull(response.totalNotifications());
     assertEquals("UNAVAILABLE", response.coverage().status().name());
     assertTrue(response.items().isEmpty());
-    verifyNoInteractions(repository);
+    verify(repository).publicationFingerprint();
+    verifyNoMoreInteractions(repository);
   }
 
   @Test
-  void cacheHitUsesAllFilterDimensionsAndAvoidsRepositoryAccess() {
+  void cacheHitUsesAllFilterDimensionsAndSkipsFactQueries() {
     var filter = new EpidemiologyFilterRequest("DENG", 2026, 3, "M", "20_39", "3301009", "CG_DIST");
-    var cached = service.unavailable(Geography.DISTRICT, filter);
+    var cached = mock(AnalyticsResponse.class);
     service.setCache(cache);
-    when(cache.get("DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null")).thenReturn(cached);
+    when(cache.get("fingerprint-2026|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null"))
+        .thenReturn(cached);
 
     assertSame(cached, service.query(Geography.DISTRICT, filter));
-    verify(cache).get("DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null");
-    verifyNoInteractions(repository, catalog);
+    verify(cache).get("fingerprint-2026|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null");
+    verify(repository).publicationFingerprint();
+    verifyNoMoreInteractions(repository);
+    verifyNoInteractions(catalog);
   }
 
   @Test
@@ -214,6 +224,11 @@ class EpidemiologyServiceTest {
     assertEquals(List.of(2024, 2025, 2026), service.metadata().availableYears());
     assertEquals(List.of(1, 2), service.metadata().availableMonthsByYear().get("2024"));
     assertEquals(List.of(1), service.metadata().availableMonthsByYear().get("2025"));
+    assertEquals(
+        List.of(1, 2),
+        service.metadata().availableMonthsByDiseaseAndYear().get("DENG").get("2024"));
+    assertFalse(
+        service.metadata().availableMonthsByDiseaseAndYear().get("DENG").containsKey("2025"));
     assertEquals("fingerprint-2026", service.metadata().publicationFingerprint());
     assertEquals("SIFA", service.metadata().municipalityOnlyScopes().getFirst().disease());
   }
@@ -237,11 +252,38 @@ class EpidemiologyServiceTest {
 
     String csv =
         new String(
-            service.export(new EpidemiologyExportRequest("RAIV", 2026, 1, "MUNICIPALITY")),
+            service.export(
+                "MUNICIPALITY",
+                new EpidemiologyFilterRequest("RAIV", 2026, 1, null, null, null, null),
+                "fingerprint-2026"),
             StandardCharsets.UTF_8);
 
     assertTrue(csv.contains("notifications,ANALYTICS_GOLD,fingerprint-2026,3301009,Campos,1,"));
     assertFalse(csv.contains("2026-12-03T00:00:00Z"));
+  }
+
+  @Test
+  void rejectsExportWhenThePublicationChangedBeforeRunningAnyAggregation() {
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 1, "F", "20_39", "3301009", null);
+    var error =
+        assertThrows(
+            ServiceFailure.class,
+            () -> service.export("MUNICIPALITY", filter, "\"previous-publication\""));
+    assertEquals(ServiceFailure.Kind.STATE_CONFLICT, error.kind());
+    verify(repository, never()).aggregate(any(), any(), any());
+  }
+
+  @Test
+  void unpublishedCompetenceIsUnavailableInsteadOfReportingZero() {
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 12, null, null, null, null);
+    when(repository.temporalScopePublished(filter)).thenReturn(false);
+
+    var response = service.query(Geography.MUNICIPALITY, filter);
+
+    assertNull(response.totalNotifications());
+    assertEquals("UNAVAILABLE", response.coverage().status().name());
+    assertEquals("fingerprint-2026", response.publicationFingerprint());
+    verify(repository, never()).aggregate(any(), any(), any());
   }
 
   @Test

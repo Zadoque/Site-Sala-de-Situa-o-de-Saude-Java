@@ -2,12 +2,10 @@ package com.example.nss.analytics.controller;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.service.EpidemiologyService;
@@ -31,11 +29,11 @@ class EpidemiologyControllerTest {
 
   @Test
   void delegatesCsvContentAndRetainsHttpDownloadHeaders() {
-    var request = new EpidemiologyExportRequest("DENG", 2026, 1, "municipality");
+    var request = new EpidemiologyFilterRequest("DENG", 2026, 1, "F", "20_39", "3301009", null);
     byte[] content = "csv".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    when(service.export(any(EpidemiologyExportRequest.class))).thenReturn(content);
+    when(service.export("municipality", request, "fingerprint")).thenReturn(content);
 
-    var response = controller.export(request);
+    var response = controller.export("municipality", request, "fingerprint");
 
     assertArrayEquals(content, response.getBody());
     assertEquals(
@@ -43,6 +41,6 @@ class EpidemiologyControllerTest {
     assertEquals(
         "attachment; filename=epidemiology.csv",
         response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION));
-    verify(service).export(request);
+    verify(service).export("municipality", request, "fingerprint");
   }
 }

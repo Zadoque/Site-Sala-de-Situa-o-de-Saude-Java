@@ -4,13 +4,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.entity.Geography;
 import com.example.nss.analytics.repository.DiseaseRow;
@@ -48,6 +48,7 @@ class EpidemiologyControllerIntegrationIT {
     when(grantScope.isAllowed(
             any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
+    when(repository.temporalScopePublished(any())).thenReturn(true);
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(8L, 5L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
@@ -96,7 +97,8 @@ class EpidemiologyControllerIntegrationIT {
     org.junit.jupiter.api.Assertions.assertTrue(
         result.getResponse().getContentAsString().contains("UNAVAILABLE"));
 
-    verifyNoInteractions(repository);
+    verify(repository).publicationFingerprint();
+    verifyNoMoreInteractions(repository);
   }
 
   @Test
@@ -146,6 +148,7 @@ class EpidemiologyControllerIntegrationIT {
     when(grantScope.isAllowed(
             any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
+    when(repository.temporalScopePublished(any())).thenReturn(true);
     when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
         .thenReturn(new EpidemiologyTotals(2L, 2L));
     when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
@@ -178,7 +181,11 @@ class EpidemiologyControllerIntegrationIT {
   void deniesExportServiceInvocationBeforeRepositoryAccess() {
     org.junit.jupiter.api.Assertions.assertThrows(
         AccessDeniedException.class,
-        () -> service.export(new EpidemiologyExportRequest("DENG", 2026, 1, "MUNICIPALITY")));
+        () ->
+            service.export(
+                "MUNICIPALITY",
+                new EpidemiologyFilterRequest("DENG", 2026, 1, "F", "20_39", "3301009", null),
+                "fingerprint"));
 
     verify(grantScope)
         .isAllowed(

@@ -1,7 +1,6 @@
 package com.example.nss.analytics.service;
 
 import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
-import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.DiseaseListResponse;
@@ -18,6 +17,7 @@ import com.example.nss.analytics.repository.PublicationMetadataRow;
 import com.example.nss.analytics.repository.TerritoryCatalog;
 import com.example.nss.shared.exception.MetadataCatalogUnavailableException;
 import com.example.nss.shared.service.CsvCellEncoder;
+import com.example.nss.shared.service.PublicationPrecondition;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,11 +26,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +41,7 @@ public class EpidemiologyService {
   private final EpidemiologyRepository repository;
   private final TerritoryCatalog catalog;
   private final AnalyticsMapper mapper;
+  private final TransactionOperations analyticsSnapshot;
   private AnalyticsResponseCache cache;
 
   @Autowired(required = false)
@@ -47,15 +51,31 @@ public class EpidemiologyService {
 
   @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, #p0, #p1)")
   public AnalyticsResponse query(Geography geography, EpidemiologyFilterRequest filter) {
-    String cacheKey = cacheKey(geography, filter);
+    return analyticsSnapshot.execute(
+        status -> querySnapshot(geography, filter, repository.publicationFingerprint()));
+  }
+
+  private AnalyticsResponse querySnapshot(
+      Geography geography, EpidemiologyFilterRequest filter, String fingerprint) {
+    String cacheKey = fingerprint + "|" + cacheKey(geography, filter);
     if (cache != null) {
       AnalyticsResponse cached = cache.get(cacheKey);
       if (cached != null) return cached;
     }
-    if (geography == Geography.NEIGHBORHOOD && filter.districtCode() == null) {
+    if ((geography == Geography.NEIGHBORHOOD && filter.districtCode() == null)
+        || !repository.temporalScopePublished(filter)) {
       AnalyticsResponse unavailable =
           buildResult(
-              geography, filter, null, CoverageStatus.UNAVAILABLE, 0L, 0L, null, List.of(), null);
+              geography,
+              filter,
+              null,
+              CoverageStatus.UNAVAILABLE,
+              0L,
+              0L,
+              null,
+              List.of(),
+              null,
+              fingerprint);
       if (cache != null) cache.put(cacheKey, unavailable);
       return unavailable;
     }
@@ -140,7 +160,8 @@ public class EpidemiologyService {
             total - mapped,
             unitTotals,
             items,
-            repository.publicationMetadata(filter));
+            repository.publicationMetadata(filter),
+            fingerprint);
     if (cache != null) cache.put(cacheKey, result);
     return result;
   }
@@ -152,15 +173,19 @@ public class EpidemiologyService {
   }
 
   @PreAuthorize(
-      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0.geography()), @analyticsMapper.toFilterRequest(#p0))")
-  public byte[] export(EpidemiologyExportRequest request) {
-    Geography geography = mapper.toGeography(request.geography());
-    EpidemiologyFilterRequest filter = mapper.toFilterRequest(request);
-    AnalyticsResponse response = query(geography, filter);
+      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0), #p1)")
+  public byte[] export(String geography, EpidemiologyFilterRequest filter, String ifMatch) {
+    AnalyticsResponse response =
+        analyticsSnapshot.execute(
+            status -> {
+              String fingerprint = repository.publicationFingerprint();
+              PublicationPrecondition.check(ifMatch, fingerprint);
+              return querySnapshot(mapper.toGeography(geography), filter, fingerprint);
+            });
     StringBuilder csv =
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,name,notificationsTotal,disclaimer\n");
-    String publicationFingerprint = repository.publicationFingerprint();
+    String publicationFingerprint = response.publicationFingerprint();
     for (TerritoryItemResponse item : response.items()) {
       csv.append("notifications,ANALYTICS_GOLD,")
           .append(CsvCellEncoder.encode(publicationFingerprint))
@@ -188,11 +213,6 @@ public class EpidemiologyService {
         String.valueOf(f.districtCode()),
         String.valueOf(f.ufCode()),
         String.valueOf(f.regionCode()));
-  }
-
-  public AnalyticsResponse unavailable(Geography geography, EpidemiologyFilterRequest filter) {
-    return buildResult(
-        geography, filter, null, CoverageStatus.UNAVAILABLE, 0L, 0L, null, List.of(), null);
   }
 
   private List<TerritoryCatalog.Entry> areaEntries(
@@ -283,32 +303,43 @@ public class EpidemiologyService {
     return new DiseaseListResponse(diseases());
   }
 
+  public AnalyticsResponse unavailable(Geography geography, EpidemiologyFilterRequest filter) {
+    return buildResult(
+        geography,
+        filter,
+        null,
+        CoverageStatus.UNAVAILABLE,
+        0L,
+        0L,
+        null,
+        List.of(),
+        null,
+        repository.publicationFingerprint());
+  }
+
   @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
   public MetadataResponse metadata() {
+    return analyticsSnapshot.execute(status -> metadataSnapshot());
+  }
+
+  private MetadataResponse metadataSnapshot() {
     List<MetadataCatalogRow> catalogRows = repository.metadataCatalog();
     if (catalogRows.isEmpty()) {
       throw new MetadataCatalogUnavailableException(
           "Catálogo de metadata epidemiológico ausente ou não publicado");
     }
-    Map<Integer, List<Integer>> grouped = new LinkedHashMap<>();
+    Map<Integer, Set<Integer>> orderedByYear = new TreeMap<>();
+    Map<String, Map<String, List<Integer>>> byDisease = new LinkedHashMap<>();
     for (MetadataCatalogRow row : catalogRows) {
-      List<Integer> months = grouped.computeIfAbsent(row.year(), ignored -> new ArrayList<>());
-      row.availableMonths()
-          .forEach(
-              month -> {
-                if (!months.contains(month)) months.add(month);
-              });
+      orderedByYear
+          .computeIfAbsent(row.year(), ignored -> new TreeSet<>())
+          .addAll(row.availableMonths());
+      byDisease
+          .computeIfAbsent(row.disease(), ignored -> new LinkedHashMap<>())
+          .put(
+              String.valueOf(row.year()),
+              row.availableMonths().stream().distinct().sorted().toList());
     }
-    grouped.values().forEach(values -> values.sort(Comparator.naturalOrder()));
-    Map<Integer, List<Integer>> orderedByYear =
-        grouped.entrySet().stream()
-            .sorted(Map.Entry.comparingByKey())
-            .collect(
-                Collectors.toMap(
-                    Map.Entry::getKey,
-                    Map.Entry::getValue,
-                    (left, right) -> left,
-                    LinkedHashMap::new));
     List<String> supportedSexes = new ArrayList<>(EpidemiologyFilterRequest.SEXES);
     supportedSexes.add("ALL");
     return new MetadataResponse(
@@ -317,10 +348,11 @@ public class EpidemiologyService {
             .collect(
                 Collectors.toMap(
                     entry -> String.valueOf(entry.getKey()),
-                    Map.Entry::getValue,
+                    entry -> List.copyOf(entry.getValue()),
                     (left, right) -> left,
                     LinkedHashMap::new)),
-        List.of("MUNICIPALITY", "DISTRICT", "NEIGHBORHOOD"),
+        byDisease,
+        List.of("REGION", "STATE", "MUNICIPALITY", "DISTRICT", "NEIGHBORHOOD"),
         new ArrayList<>(EpidemiologyFilterRequest.AGE_BANDS),
         supportedSexes,
         catalogRows.stream()
@@ -339,7 +371,8 @@ public class EpidemiologyService {
       long unmapped,
       EpidemiologyTotals unitTotals,
       List<TerritoryItemResponse> items,
-      PublicationMetadataRow publication) {
+      PublicationMetadataRow publication,
+      String fingerprint) {
     boolean municipalityOnly =
         unitTotals != null && unitTotals.total() > 0 && unitTotals.mapped() == 0;
     return mapper.toAnalyticsResponse(
@@ -353,6 +386,7 @@ public class EpidemiologyService {
         municipalityOnly ? "NOTIFICATION_UNIT_NOT_PROVIDED_BY_SOURCE" : null,
         items,
         publication == null ? null : publication.sourceExtractedAt(),
-        publication == null ? null : publication.addedAt());
+        publication == null ? null : publication.addedAt(),
+        fingerprint);
   }
 }

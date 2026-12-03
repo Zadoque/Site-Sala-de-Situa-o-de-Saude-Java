@@ -20,7 +20,7 @@ public class AnimalHistoricalRepository {
             + "FROM analytics_animal.fato_esporo_historical "
             + "WHERE source_dataset=? "
             + "AND batch_id=(SELECT batch_id FROM analytics_animal.pipeline_metadata_current WHERE source_dataset=?) "
-            + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM')=?) "
+            + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM') LIKE ? || '%') "
             + "AND (CAST(? AS integer) IS NULL OR species_code=?) "
             + "AND notification_municipality_ibge IS NOT NULL "
             + "GROUP BY notification_municipality_ibge ORDER BY notification_municipality_ibge",
@@ -39,15 +39,9 @@ public class AnimalHistoricalRepository {
             "SELECT COALESCE(sum(cases_total),0) FROM analytics_animal.fato_esporo_historical "
                 + "WHERE source_dataset=? "
                 + "AND batch_id=(SELECT batch_id FROM analytics_animal.pipeline_metadata_current WHERE source_dataset=?) "
-                + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM')=?) "
+                + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM') LIKE ? || '%') "
                 + "AND (CAST(? AS integer) IS NULL OR species_code=?)",
-            Long.class,
-            SOURCE,
-            SOURCE,
-            competence,
-            competence,
-            species,
-            species);
+            Long.class, SOURCE, SOURCE, competence, competence, species, species);
     return value == null ? 0 : value;
   }
 
@@ -57,16 +51,10 @@ public class AnimalHistoricalRepository {
             "SELECT COALESCE(sum(cases_total),0) FROM analytics_animal.fato_esporo_historical "
                 + "WHERE source_dataset=? "
                 + "AND batch_id=(SELECT batch_id FROM analytics_animal.pipeline_metadata_current WHERE source_dataset=?) "
-                + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM')=?) "
+                + "AND (CAST(? AS text) IS NULL OR to_char(notification_date,'YYYY-MM') LIKE ? || '%') "
                 + "AND (CAST(? AS integer) IS NULL OR species_code=?) "
                 + "AND age_band_code=0",
-            Long.class,
-            SOURCE,
-            SOURCE,
-            competence,
-            competence,
-            species,
-            species);
+            Long.class, SOURCE, SOURCE, competence, competence, species, species);
     return value == null ? 0 : value;
   }
 }

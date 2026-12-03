@@ -9,6 +9,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Configuration
 public class AnalyticsDataSourceConfig {
@@ -50,6 +54,15 @@ public class AnalyticsDataSourceConfig {
             .build();
     dataSource.setReadOnly(true);
     return dataSource;
+  }
+
+  @Bean
+  public TransactionOperations analyticsSnapshot(
+      @Qualifier("analyticsDataSource") DataSource dataSource) {
+    TransactionTemplate snapshot = new TransactionTemplate(new JdbcTransactionManager(dataSource));
+    snapshot.setReadOnly(true);
+    snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    return snapshot;
   }
 
   @Bean

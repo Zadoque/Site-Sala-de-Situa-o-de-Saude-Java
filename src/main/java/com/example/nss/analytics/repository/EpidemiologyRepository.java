@@ -180,6 +180,33 @@ public class EpidemiologyRepository {
         EpidemiologyRowMapper.metadataCatalog());
   }
 
+  public boolean temporalScopePublished(EpidemiologyFilterRequest f) {
+    MapSqlParameterSource parameters =
+        new MapSqlParameterSource()
+            .addValue("disease", f.disease(), java.sql.Types.VARCHAR)
+            .addValue("year", f.year(), java.sql.Types.INTEGER)
+            .addValue("month", f.month(), java.sql.Types.INTEGER);
+    StringBuilder sql =
+        new StringBuilder(
+            "SELECT EXISTS (SELECT 1 FROM analytics.pipeline_metadata_current m "
+                + "WHERE (:disease IS NULL OR m.disease_codigo = :disease) "
+                + "AND (:year IS NULL OR m.ano = :year) "
+                + "AND (:month IS NULL OR :month = ANY(m.available_months))");
+    if (f.municipalityCode() != null || f.ufCode() != null || f.regionCode() != null) {
+      sql.append(
+          " AND EXISTS (SELECT 1 FROM analytics.pipeline_current_publication f "
+              + "WHERE f.disease_codigo = m.disease_codigo AND f.ano = m.ano");
+      if (f.municipalityCode() != null) {
+        sql.append(" AND f.cd_mun = :municipalityCode");
+        parameters.addValue(MUNICIPALITY_PARAMETER, f.municipalityCode());
+      }
+      appendAreaFilter(f, sql, parameters);
+      sql.append(")");
+    }
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(sql.append(")").toString(), parameters, Boolean.class));
+  }
+
   public String publicationFingerprint() {
     return jdbc.queryForObject(
         "SELECT COALESCE(md5(string_agg(concat_ws('|', disease_codigo, ano, cd_mun, batch_id, source_extracted_timestamp, added_at), '|' ORDER BY disease_codigo, ano, cd_mun)), 'UNAVAILABLE') FROM analytics.pipeline_current_publication",

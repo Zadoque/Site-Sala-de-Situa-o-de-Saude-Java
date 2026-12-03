@@ -103,7 +103,8 @@ class AnalyticsResponseCacheTest {
         new CoverageResponse(CoverageStatus.AVAILABLE, 1L, 0L, null, null),
         List.of(),
         Instant.parse("2026-11-21T12:00:00Z"),
-        Instant.parse("2026-11-21T12:05:00Z"));
+        Instant.parse("2026-11-21T12:05:00Z"),
+        "fingerprint");
   }
 
   private String json(AnalyticsResponse value) {

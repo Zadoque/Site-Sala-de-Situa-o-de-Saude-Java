@@ -59,7 +59,8 @@ class AnalyticsResponseCacheRedisIT {
         new CoverageResponse(CoverageStatus.AVAILABLE, 1L, 0L, null, null),
         List.of(),
         Instant.parse("2026-11-22T12:00:00Z"),
-        Instant.parse("2026-11-22T12:05:00Z"));
+        Instant.parse("2026-11-22T12:05:00Z"),
+        "fingerprint");
   }
 
   private String key(String revision, String requestKey) throws Exception {

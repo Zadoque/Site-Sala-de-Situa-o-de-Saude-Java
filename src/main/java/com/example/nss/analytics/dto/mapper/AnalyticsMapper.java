@@ -1,6 +1,5 @@
 package com.example.nss.analytics.dto.mapper;
 
-import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.CoverageResponse;
@@ -17,11 +16,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class AnalyticsMapper {
-  public EpidemiologyFilterRequest toFilterRequest(EpidemiologyExportRequest request) {
-    return new EpidemiologyFilterRequest(
-        request.disease(), request.year(), request.month(), null, null, null, null);
-  }
-
   public Geography toGeography(String value) {
     try {
       return Geography.valueOf(value.trim().toUpperCase(Locale.ROOT));
@@ -56,7 +50,8 @@ public class AnalyticsMapper {
       String reason,
       List<TerritoryItemResponse> items,
       Instant sourceExtractedAt,
-      Instant addedAt) {
+      Instant addedAt,
+      String publicationFingerprint) {
     return new AnalyticsResponse(
         "notifications",
         geography,
@@ -74,6 +69,7 @@ public class AnalyticsMapper {
         new CoverageResponse(status, mapped, unmapped, territorialLevel, reason),
         items,
         sourceExtractedAt,
-        addedAt);
+        addedAt,
+        publicationFingerprint);
   }
 }
