@@ -161,7 +161,7 @@ O `NSS-database` é a única fonte de schema, migrations, roles, grants e contra
 
 Essa consolidação é o ponto de partida para bancos novos e substitui os históricos distribuídos anteriores. Em um banco existente, o Deployment deve executar o procedimento de cutover documentado e comparar o catálogo antes de aplicar a migration. O banco analítico e seus dados não são apagados por essa mudança.
 
-Em um ambiente descartável, o script `NSS-database/scripts/database.sh apply` cria o PostgreSQL e aplica `migrations/0001/{app,analytics}.sql` de forma idempotente. Em um banco compartilhado existente, execute o inventário e o cutover do Deployment; não use o Java para registrar ou alterar migrations.
+Em um ambiente descartável, o script `NSS-database/scripts/database.sh apply` cria o PostgreSQL e aplica as migrations versionadas do `NSS-database` de forma idempotente. Em um banco compartilhado existente, execute o inventário e o cutover do Deployment; não use o Java para registrar ou alterar migrations.
 
 O datasource analítico usa `read-only=true`. A aplicação consulta `dim_doenca`, `dim_municipio`, `dim_unidade_saude`, `fato_casos` e `pipeline_current_publication`; a pipeline é a responsável por escrever e publicar esses dados.
 

@@ -395,7 +395,7 @@ export NSS_OUTBOX_PAYLOAD_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
 NSS_RUN_REAL_REDIS_TESTS=true \
 SPRING_DATA_REDIS_URL=redis://localhost:16380/9 \
 AUTH_RATE_LIMIT_REDIS_URL=redis://localhost:16380/9 \
-./mvnw -B clean verify -Dnss.database.root=../NSS-database
+./mvnw -B clean verify
 ```
 
 Use a base lógica indicada somente se for exclusiva e descartável para testes. Se a topologia local exigir outra URL/DB, configure-a; não use `FLUSHALL` nem apague dados de serviços compartilhados. A execução global também produz os relatórios JaCoCo e roda Spotless, Checkstyle, PMD e ArchUnit.
