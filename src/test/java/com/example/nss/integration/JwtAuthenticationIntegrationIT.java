@@ -10,10 +10,12 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import com.example.nss.user.security.JwtService;
 import com.example.nss.user.service.RefreshSessionService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -25,6 +27,12 @@ class JwtAuthenticationIntegrationIT {
   @Autowired JwtService jwtService;
   @Autowired UserRepository users;
   @Autowired RefreshSessionService refreshSessions;
+  @Autowired JdbcTemplate jdbc;
+
+  @BeforeEach
+  void clearRoleFixtures() {
+    jdbc.update("DELETE FROM identity.user_roles");
+  }
 
   @Test
   void exposesLivenessAndReadinessProbesWithoutAuthentication() throws Exception {
@@ -127,6 +135,14 @@ class JwtAuthenticationIntegrationIT {
     user.setAccountType(accountType);
     user.setAtivo(active);
     User saved = users.saveAndFlush(user);
+    if (accountType == AccountType.ADMIN) {
+      jdbc.update(
+          "INSERT INTO identity.roles(code,name) SELECT 'ADMINISTRADOR','Administrador' WHERE NOT EXISTS (SELECT 1 FROM identity.roles WHERE code='ADMINISTRADOR')");
+      jdbc.update(
+          "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='ADMINISTRADOR' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+          saved.getId(),
+          saved.getId());
+    }
     assertNotNull(saved.getId());
     return saved;
   }

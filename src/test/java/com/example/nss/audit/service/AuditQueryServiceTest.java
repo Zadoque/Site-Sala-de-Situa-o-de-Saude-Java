@@ -74,7 +74,7 @@ class AuditQueryServiceTest {
     var request = new AuditEventsRequest(8L, null, 0, 20);
     authenticate(
         new UsernamePasswordAuthenticationToken(
-            "admin@nss.test", null, List.of(() -> "ROLE_ADMIN")));
+            "admin@nss.test", null, List.of(() -> "ROLE_ADMINISTRADOR")));
     when(repository.userId("admin@nss.test")).thenReturn(7L);
 
     assertThrows(AccessDeniedException.class, () -> service.page(request));

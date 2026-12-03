@@ -18,7 +18,8 @@ public final class EmailTemplateCatalog {
     ACCESS_DENIED,
     BULLETIN_PENDING_REVIEW,
     FILE_RECEIVED,
-    VET_NOTIFICATION_RECEIPT
+    VET_NOTIFICATION_RECEIPT,
+    VET_NOTIFICATION_REVIEW
   }
 
   public record Message(String subject, String plainText, String html) {}
@@ -113,6 +114,15 @@ public final class EmailTemplateCatalog {
                 + value(values, "protocol")
                 + ". Clínica: "
                 + value(values, "clinic")
+                + ". Estado: "
+                + value(values, "status")
+                + ".";
+      }
+      case VET_NOTIFICATION_REVIEW -> {
+        title = "Atualização de notificação veterinária";
+        body =
+            "Protocolo: "
+                + value(values, "protocol")
                 + ". Estado: "
                 + value(values, "status")
                 + ".";

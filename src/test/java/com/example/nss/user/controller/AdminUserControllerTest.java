@@ -43,7 +43,7 @@ class AdminUserControllerTest {
   @Test
   void createsInvitationWithCreatedStatus() {
     AccountInvitationRequest request =
-        new AccountInvitationRequest("ana@example.com", AccountType.USER);
+        new AccountInvitationRequest("ana@example.com", "USUARIO_COMUM");
     ManagedUserResponse response =
         new ManagedUserResponse(
             1L,
@@ -56,10 +56,11 @@ class AdminUserControllerTest {
             List.of(),
             List.of(),
             List.of());
-    when(service.invite(new AccountInvitationRequest(request.email(), request.accountType())))
+    when(service.invite(
+            new AccountInvitationRequest(request.email(), request.role()), "key", "proof"))
         .thenReturn(response);
 
-    var result = controller.invite(request);
+    var result = controller.invite(request, "key", "proof");
 
     assertEquals(HttpStatus.CREATED, result.getStatusCode());
     assertEquals(response, result.getBody());

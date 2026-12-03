@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CHEFE_GERAL')")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/users")
@@ -34,8 +34,11 @@ public class AdminUserController {
 
   @PostMapping
   public ResponseEntity<ManagedUserResponse> invite(
-      @Valid @RequestBody AccountInvitationRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(service.invite(request));
+      @Valid @RequestBody AccountInvitationRequest request,
+      @RequestHeader("Idempotency-Key") String idempotencyKey,
+      @RequestHeader("X-Step-Up-Proof") String stepUpProof) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(service.invite(request, idempotencyKey, stepUpProof));
   }
 
   @PatchMapping("/{id}/activation")

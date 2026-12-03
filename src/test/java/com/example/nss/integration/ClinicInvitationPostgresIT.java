@@ -85,6 +85,8 @@ class ClinicInvitationPostgresIT {
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS messaging.outbox (id UUID PRIMARY KEY, event_key VARCHAR(80) NOT NULL, template_key VARCHAR(80) NOT NULL, recipient_email VARCHAR(254) NOT NULL, payload JSONB NOT NULL, dedupe_key VARCHAR(180) NOT NULL UNIQUE, status VARCHAR(24) NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(), created_at TIMESTAMPTZ DEFAULT now())");
     jdbc.update("DELETE FROM messaging.outbox");
+    jdbc.update(
+        "INSERT INTO identity.roles(code,name) VALUES ('USUARIO_COMUM','Usuário comum'),('ADMINISTRADOR','Administrador') ON CONFLICT (code) DO NOTHING");
     jdbc.update("DELETE FROM veterinary.clinic_invitations");
     jdbc.update("DELETE FROM veterinary.clinic_memberships");
     jdbc.update("DELETE FROM veterinary.clinics");
@@ -338,7 +340,7 @@ class ClinicInvitationPostgresIT {
     mockMvc
         .perform(
             post("/api/v1/clinics/" + clinic + "/status")
-                .with(user(admin.getEmail()).roles("ADMIN"))
+                .with(user(admin.getEmail()).roles("ADMINISTRADOR"))
                 .header("If-Match", "\"0\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"INACTIVE\",\"reason\":\"teste de ciclo de clínica\"}"))
@@ -356,7 +358,7 @@ class ClinicInvitationPostgresIT {
     mockMvc
         .perform(
             post("/api/v1/clinics/" + clinic + "/status")
-                .with(user(admin.getEmail()).roles("ADMIN"))
+                .with(user(admin.getEmail()).roles("ADMINISTRADOR"))
                 .header("If-Match", "\"0\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"ACTIVE\",\"reason\":\"etag obsoleto\"}"))
@@ -365,7 +367,7 @@ class ClinicInvitationPostgresIT {
     mockMvc
         .perform(
             post("/api/v1/clinics/" + clinic + "/status")
-                .with(user(admin.getEmail()).roles("ADMIN"))
+                .with(user(admin.getEmail()).roles("ADMINISTRADOR"))
                 .header("If-Match", "\"1\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"ACTIVE\",\"reason\":\"reativação de teste\"}"))
@@ -474,7 +476,17 @@ class ClinicInvitationPostgresIT {
     value.setNome(name);
     value.setAccountType(accountType);
     value.setAtivo(true);
-    return users.saveAndFlush(value);
+    User saved = users.saveAndFlush(value);
+    jdbc.update(
+        "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='USUARIO_COMUM' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+        saved.getId(),
+        saved.getId());
+    if (accountType == AccountType.ADMIN)
+      jdbc.update(
+          "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='ADMINISTRADOR' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+          saved.getId(),
+          saved.getId());
+    return saved;
   }
 
   private static String sha256(String value) {

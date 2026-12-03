@@ -56,7 +56,7 @@ class MunicipalUploadAuthorizationTest {
   void anonymousOrUnauthorizedPrincipalsAreDeniedBeforeLookup() {
     var anonymous =
         new AnonymousAuthenticationToken(
-            "test", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+            "test", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR")));
     assertFalse(authorization.canRead(anonymous));
     SecurityContextHolder.getContext().setAuthentication(anonymous);
     assertThrows(AccessDeniedException.class, authorization::requireReviewerAccess);

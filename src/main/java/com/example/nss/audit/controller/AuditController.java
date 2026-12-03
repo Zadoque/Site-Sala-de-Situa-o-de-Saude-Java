@@ -15,7 +15,7 @@ public class AuditController {
   private final AuditQueryService service;
 
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public AuditEventPageResponse page(
       @RequestParam(required = false) Long actorId,
       @RequestParam(required = false) String action,

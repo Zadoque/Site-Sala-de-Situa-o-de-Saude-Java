@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,8 +26,10 @@ public class PublicAccessRequestController {
 
   @PreAuthorize("permitAll()")
   @PostMapping
-  public ResponseEntity<AcceptedResponse> submit(@Valid @RequestBody AccessRequestRequest input) {
-    var submission = service.submit(input);
+  public ResponseEntity<AcceptedResponse> submit(
+      @Valid @RequestBody AccessRequestRequest input,
+      @RequestHeader("Idempotency-Key") String idempotencyKey) {
+    var submission = service.submit(input, idempotencyKey);
     return ResponseEntity.accepted()
         .body(
             new AcceptedResponse(

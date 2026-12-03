@@ -48,7 +48,7 @@ class BulletinAdminServiceTest {
   void pageRequiresReviewerRoleBeforeRepositoryAccess() {
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
+            new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMINISTRADOR"));
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
 
     assertThrows(
@@ -67,7 +67,7 @@ class BulletinAdminServiceTest {
   void decisionRejectsAdminRoleOutsideBulletinRfcBeforeRepositoryAccess() {
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMIN"));
+            new TestingAuthenticationToken("admin@example.com", "n/a", "ROLE_ADMINISTRADOR"));
     BulletinAdminRepository repository = mock(BulletinAdminRepository.class);
 
     assertThrows(

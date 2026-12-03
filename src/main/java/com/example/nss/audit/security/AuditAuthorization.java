@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class AuditAuthorization {
-  private static final Set<String> AUDIT_ROLES = Set.of("ROLE_ADMIN", "ROLE_CHEFE_GERAL");
+  private static final Set<String> AUDIT_ROLES = Set.of("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL");
 
   public void requireAuditRole(Authentication authentication) {
     if (authentication == null

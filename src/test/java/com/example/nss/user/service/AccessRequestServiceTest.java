@@ -3,9 +3,11 @@ package com.example.nss.user.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.example.nss.shared.exception.RateLimitExceededException;
@@ -21,10 +23,13 @@ import com.example.nss.user.exception.StepUpRequiredException;
 import com.example.nss.user.repository.AccessRequestRepository;
 import com.example.nss.user.repository.AccessRequestRepository.TrackingRow;
 import com.example.nss.user.repository.AccessRequestRepository.VerificationRecipient;
+import com.example.nss.user.repository.UserRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -41,10 +46,19 @@ class AccessRequestServiceTest {
   @Mock StepUpProofService stepUpProofs;
   @Mock UserService users;
   @Mock IdentityAuthorizationService identityAuthorization;
+  @Mock UserRepository userRepository;
+  @Mock FirstAccessService firstAccess;
 
   @AfterEach
   void clearSecurityContext() {
     SecurityContextHolder.clearContext();
+  }
+
+  @BeforeEach
+  void claimFreshPublicSubmissionByDefault() {
+    lenient()
+        .when(repository.claimPublicSubmission(anyString(), any(), anyString()))
+        .thenReturn(true);
   }
 
   @Test
@@ -58,9 +72,10 @@ class AccessRequestServiceTest {
                 "Ana Silva",
                 "ANA@EXAMPLE.TEST",
                 "Justificativa suficientemente longa",
-                "USUARIO_COMUM",
+                List.of("map.human.view"),
                 true,
-                true));
+                true),
+            "9a8a5410-4629-4d37-8a9d-7410e0acd327");
     assertEquals(16, submission.protocol().length());
     assertEquals(43, submission.trackingSecret().length());
     org.mockito.Mockito.verify(repository)
@@ -70,7 +85,43 @@ class AccessRequestServiceTest {
             anyString(),
             anyString(),
             anyString(),
+            anyList(),
+            any(),
             anyString(),
+            any(),
+            anyString(),
+            anyString());
+    org.mockito.Mockito.verify(repository)
+        .completePublicSubmission(
+            anyString(),
+            eq(UUID.fromString("9a8a5410-4629-4d37-8a9d-7410e0acd327")),
+            eq(submission.protocol()),
+            anyString());
+  }
+
+  @Test
+  void exactPublicSubmissionReplayReturnsSameEncryptedTrackingSecretWithoutResubmitting() {
+    UUID key = UUID.fromString("27d9c1d1-e351-46b8-99c5-f3205b48f643");
+    when(repository.claimPublicSubmission(anyString(), eq(key), anyString())).thenReturn(false);
+    when(repository.publicSubmissionReplay(anyString(), eq(key)))
+        .thenReturn(
+            new AccessRequestRepository.PublicSubmissionReplay(
+                "NSS-REPLAY",
+                com.example.nss.shared.service.OutboxPayloadCrypto.encrypt(
+                    "unit-test-outbox-key", "same-tracking-secret")));
+
+    var submission = service().submit(request("ana@example.test"), key.toString());
+
+    assertEquals("NSS-REPLAY", submission.protocol());
+    assertEquals("same-tracking-secret", submission.trackingSecret());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .saveSubmission(
+            any(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyList(),
             any(),
             anyString(),
             any(),
@@ -146,9 +197,20 @@ class AccessRequestServiceTest {
     when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
     when(repository.findRecipient(requestId)).thenReturn("applicant@nss.test");
     when(repository.claimDecision(anyString(), anyString(), any(), anyString())).thenReturn(true);
-    when(repository.updateDecision(requestId, "REJECTED", "REJECT", reason)).thenReturn(1);
+    when(repository.updateDecision(requestId, "REJECTED", "REJECT", reason, List.of()))
+        .thenReturn(1);
     when(repository.findStatus(requestId))
-        .thenReturn(new AccessRequestStatus(requestId, "REJECTED", Instant.now(), null));
+        .thenReturn(
+            new AccessRequestStatus(
+                requestId,
+                "REJECTED",
+                Instant.now(),
+                null,
+                "Ana",
+                "ana@example.test",
+                "reason longer than twenty characters",
+                List.of(),
+                List.of()));
 
     service()
         .decide(
@@ -201,11 +263,13 @@ class AccessRequestServiceTest {
     var service = service();
     when(repository.rejectionRetrySeconds("rejected@example.test")).thenReturn(120L);
     assertThrows(
-        RateLimitExceededException.class, () -> service.submit(request("rejected@example.test")));
+        RateLimitExceededException.class,
+        () -> service.submit(request("rejected@example.test"), UUID.randomUUID().toString()));
     when(repository.rejectionRetrySeconds("frequent@example.test")).thenReturn(null);
     when(repository.recentVerifiedRequestCount("frequent@example.test")).thenReturn(3L);
     assertThrows(
-        RateLimitExceededException.class, () -> service.submit(request("frequent@example.test")));
+        RateLimitExceededException.class,
+        () -> service.submit(request("frequent@example.test"), UUID.randomUUID().toString()));
 
     org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
         .saveSubmission(
@@ -214,7 +278,7 @@ class AccessRequestServiceTest {
             anyString(),
             anyString(),
             anyString(),
-            anyString(),
+            anyList(),
             any(),
             anyString(),
             any(),
@@ -295,49 +359,45 @@ class AccessRequestServiceTest {
   }
 
   @Test
-  void unauthorizedExplicitAndRequestedRolesAreRejectedBeforeDecisionSideEffects() {
-    for (boolean explicit : new boolean[] {true, false}) {
-      UUID requestId = UUID.randomUUID();
-      SecurityContextHolder.getContext()
-          .setAuthentication(
-              new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
-      User actor = new User();
-      actor.setId(1L);
-      when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
-      when(identityAuthorization.normalizeRole("ROLE_ADMIN")).thenReturn("ROLE_ADMIN");
-      doThrow(new AccessDeniedException("role mutation denied"))
-          .when(identityAuthorization)
-          .authorizeRoleMutation(1L, "ROLE_ADMIN");
-      if (!explicit)
-        when(repository.desiredRoles(requestId)).thenReturn(java.util.List.of("ROLE_ADMIN"));
+  void approvalCannotGrantPermissionThatWasNotRequested() {
+    UUID requestId = UUID.randomUUID();
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new TestingAuthenticationToken("reviewer@nss.test", "n/a", "ROLE_CHEFE_GERAL"));
+    User actor = new User();
+    actor.setId(1L);
+    when(users.entityByEmail("reviewer@nss.test")).thenReturn(actor);
+    when(repository.requestedPermissions(requestId)).thenReturn(List.of("map.human.view"));
 
-      var roles = explicit ? java.util.List.of("ROLE_ADMIN") : null;
-      assertThrows(
-          AccessDeniedException.class,
-          () ->
-              service()
-                  .decide(
-                      requestId,
-                      new AccessDecisionRequest("APPROVE", "reason", roles),
-                      UUID.randomUUID().toString(),
-                      "proof"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            service()
+                .decide(
+                    requestId,
+                    new AccessDecisionRequest("APPROVE", "reason", List.of("map.animal.view")),
+                    UUID.randomUUID().toString(),
+                    "proof"));
 
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findRecipient(requestId);
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
-          .claimDecision(anyString(), anyString(), any(), anyString());
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
-          .updateDecision(any(), anyString(), anyString(), anyString());
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
-          .assignRole(any(), anyString(), anyString());
-      org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
-          .enqueueDecision(any(), anyString(), anyString(), anyString());
-      org.mockito.Mockito.clearInvocations(repository, users, identityAuthorization);
-    }
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findRecipient(requestId);
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .claimDecision(anyString(), anyString(), any(), anyString());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .updateDecision(any(), anyString(), anyString(), anyString(), anyList());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .assignRole(any(), anyString(), anyString());
+    org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+        .enqueueDecision(any(), anyString(), anyString(), anyString());
   }
 
   private AccessRequestRequest request(String email) {
     return new AccessRequestRequest(
-        "Test User", email, "Justificativa suficientemente longa", "USUARIO_COMUM", true, true);
+        "Test User",
+        email,
+        "Justificativa suficientemente longa",
+        List.of("map.human.view"),
+        true,
+        true);
   }
 
   private AccessRequestService service() {
@@ -349,7 +409,9 @@ class AccessRequestServiceTest {
             stepUpProofs,
             users,
             identityAuthorization,
-            new com.example.nss.user.dto.mapper.AccessRequestMapper());
+            new com.example.nss.user.dto.mapper.AccessRequestMapper(),
+            userRepository,
+            firstAccess);
     ReflectionTestUtils.setField(service, "outboxPayloadSecret", "unit-test-outbox-key");
     return service;
   }

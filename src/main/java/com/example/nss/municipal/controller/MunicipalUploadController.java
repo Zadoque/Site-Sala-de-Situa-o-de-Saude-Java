@@ -22,7 +22,7 @@ public class MunicipalUploadController {
 
   @PostMapping(consumes = "multipart/form-data")
   @ResponseStatus(HttpStatus.CREATED)
-  @PreAuthorize("hasAnyRole('ADMIN','REPRESENTANTE_MUNICIPAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','REPRESENTANTE_MUNICIPAL')")
   public MunicipalUploadResponse receive(
       @RequestParam String municipalityIbge,
       @RequestParam String disease,
@@ -46,7 +46,8 @@ public class MunicipalUploadController {
   }
 
   @GetMapping
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','REPRESENTANTE_MUNICIPAL')")
+  @PreAuthorize(
+      "hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','REPRESENTANTE_MUNICIPAL')")
   public MunicipalUploadPageResponse page(
       @RequestParam(required = false) String municipalityIbge,
       @RequestParam(defaultValue = "0") int page,
@@ -55,13 +56,14 @@ public class MunicipalUploadController {
   }
 
   @GetMapping("/{uploadId}")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS','REPRESENTANTE_MUNICIPAL')")
+  @PreAuthorize(
+      "hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','REPRESENTANTE_MUNICIPAL')")
   public MunicipalUploadResponse find(@PathVariable UUID uploadId) {
     return service.find(uploadId);
   }
 
   @PostMapping("/{uploadId}/validation")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS')")
   public MunicipalUploadResponse validate(
       @PathVariable UUID uploadId,
       @RequestBody @jakarta.validation.Valid UploadValidationRequest input) {
@@ -69,7 +71,7 @@ public class MunicipalUploadController {
   }
 
   @GetMapping("/{uploadId}/download")
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL','ANALISTA_DADOS')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS')")
   public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> download(
       @PathVariable UUID uploadId) {
     return org.springframework.http.ResponseEntity.ok()

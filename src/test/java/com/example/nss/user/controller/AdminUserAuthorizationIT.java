@@ -44,7 +44,7 @@ class AdminUserAuthorizationIT {
     org.mockito.Mockito.when(service.search(null, 0, 60))
         .thenReturn(new UserPageResponse(List.of(), 0, 60, false, 0));
     mockMvc
-        .perform(get("/api/v1/admin/users").with(user("admin").roles("ADMIN")))
+        .perform(get("/api/v1/admin/users").with(user("admin").roles("ADMINISTRADOR")))
         .andExpect(status().isOk());
   }
 }

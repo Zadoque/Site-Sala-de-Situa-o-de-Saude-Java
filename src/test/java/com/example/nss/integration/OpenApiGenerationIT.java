@@ -38,8 +38,7 @@ import org.yaml.snakeyaml.Yaml;
 @ActiveProfiles("test")
 @Import(OpenApiGenerationIT.ContractMetadata.class)
 class OpenApiGenerationIT {
-  private static final Path CONTRACT =
-      Path.of("documentation/contracts/openapi-nss-v1.7-backend.yaml");
+  private static final Path CONTRACT = Path.of("../nss-deployment/contracts/openapi-nss-v1.7.yaml");
   private static final Path GENERATED = Path.of("target/generated-openapi/openapi-nss-v1.7.json");
 
   @Autowired private MockMvc mockMvc;
@@ -77,6 +76,9 @@ class OpenApiGenerationIT {
     assertSchema(baseline, generated, "BulletinAction", "BulletinDecisionRequest");
     assertSchema(baseline, generated, "BulletinUnpublishAction", "BulletinUnpublishRequest");
     assertSchema(baseline, generated, "PostUnpublishAction", "PostUnpublishRequest");
+    assertSchema(baseline, generated, "PostInput", "PostRequest");
+    assertSchema(baseline, generated, "Post", "PostResponse");
+    assertSchema(baseline, generated, "PublicPost", "PublicPostResponse");
     assertParameters(
         baseline,
         generated,
@@ -86,15 +88,15 @@ class OpenApiGenerationIT {
     assertParameters(
         baseline,
         generated,
-        "/api/v1/bulletins/{id}/decision",
+        "/api/v1/bulletins/{bulletinId}/decision",
         "post",
-        Set.of("id", "Idempotency-Key"));
+        Set.of("bulletinId", "Idempotency-Key"));
     assertParameters(
         baseline,
         generated,
-        "/api/v1/bulletins/{id}/unpublish",
+        "/api/v1/bulletins/{bulletinId}/unpublish",
         "post",
-        Set.of("id", "Idempotency-Key"));
+        Set.of("bulletinId", "Idempotency-Key"));
     assertEquals(
         baseline.path("components").path("securitySchemes").properties().stream()
             .map(Map.Entry::getKey)
@@ -110,7 +112,8 @@ class OpenApiGenerationIT {
         .when(epidemiologyService)
         .query(org.mockito.ArgumentMatchers.eq("REGION"), org.mockito.ArgumentMatchers.any());
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken("contract-admin", "n/a", "ROLE_ADMIN"));
+        .setAuthentication(
+            new TestingAuthenticationToken("contract-admin", "n/a", "ROLE_ADMINISTRADOR"));
     try {
       mockMvc
           .perform(

@@ -87,6 +87,6 @@ class AdminUserControllerWebMvcTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
-    verify(service, org.mockito.Mockito.never()).invite(any());
+    verify(service, org.mockito.Mockito.never()).invite(any(), any(), any());
   }
 }

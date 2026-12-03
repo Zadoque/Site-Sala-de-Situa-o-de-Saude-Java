@@ -21,7 +21,7 @@ public class AuditQueryService {
   private final AuditMapper mapper;
   private final AuditAuthorization authorization;
 
-  @PreAuthorize("hasAnyRole('ADMIN','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public AuditEventPageResponse page(AuditEventsRequest request) {
     Authentication authentication = authenticated();
     authorization.requireAuditRole(authentication);

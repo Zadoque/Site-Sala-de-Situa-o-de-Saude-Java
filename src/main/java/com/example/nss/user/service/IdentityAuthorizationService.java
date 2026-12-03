@@ -36,6 +36,9 @@ public class IdentityAuthorizationService {
     long actor = actorUser.getId();
     String route = "role:assign:" + target;
     authorizeRoleMutation(actor, role);
+    if (!"USUARIO_COMUM".equals(normalizeRole(role)) && !repository.hasActiveCommonRole(target))
+      throw new AccessDeniedException(
+          "O usuário precisa possuir USUARIO_COMUM antes de receber outro papel");
     if (claim(actor, route, idempotencyKey, role + "\u0000" + reason)) return summary(target);
     lockChiefRoleIfNeeded(role);
     lockTarget(target);

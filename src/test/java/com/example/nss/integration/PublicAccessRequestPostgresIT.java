@@ -90,9 +90,10 @@ class PublicAccessRequestPostgresIT {
                 "Ana Silva",
                 "ana@nss.test",
                 "Consulta epidemiológica",
-                "USUARIO_COMUM",
+                List.of("map.human.view"),
                 true,
-                true));
+                true),
+            java.util.UUID.randomUUID().toString());
     String ciphertext =
         jdbc.queryForObject(
             "SELECT payload->>'tokenCiphertext' FROM messaging.outbox WHERE template_key='access-request-verify'",
@@ -112,12 +113,59 @@ class PublicAccessRequestPostgresIT {
     org.junit.jupiter.api.Assertions.assertEquals(43, submission.trackingSecret().length());
   }
 
+  @Test
+  void publicSubmissionReplaysOnlyForTheSameKeyAndPayload() throws Exception {
+    String key = UUID.randomUUID().toString();
+    String payload =
+        "{\"name\":\"Replay User\",\"email\":\"replay@nss.test\","
+            + "\"reason\":\"Solicitação de acesso epidemiológico\","
+            + "\"requestedPermissions\":[\"map.human.view\"],"
+            + "\"reviewConfirmed\":true,\"privacyNoticeAcknowledged\":true}";
+    var first =
+        mockMvc
+            .perform(
+                post("/api/public/access-requests")
+                    .header("Idempotency-Key", key)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(payload))
+            .andExpect(status().isAccepted())
+            .andReturn();
+
+    var replay =
+        mockMvc
+            .perform(
+                post("/api/public/access-requests")
+                    .header("Idempotency-Key", key)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(payload))
+            .andExpect(status().isAccepted())
+            .andReturn();
+
+    assertEquals(
+        first.getResponse().getContentAsString(), replay.getResponse().getContentAsString());
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM identity.access_requests WHERE email_normalized='replay@nss.test'",
+            Integer.class));
+    mockMvc
+        .perform(
+            post("/api/public/access-requests")
+                .header("Idempotency-Key", key)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload.replace("acesso epidemiológico", "acesso animal")))
+        .andExpect(status().isConflict());
+  }
+
   @BeforeEach
   void schema() {
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS identity");
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS messaging");
     jdbc.execute(
-        "CREATE TABLE IF NOT EXISTS identity.access_requests (id UUID PRIMARY KEY, request_code VARCHAR(32) NOT NULL UNIQUE, email_normalized VARCHAR(254) NOT NULL, applicant_name VARCHAR(150) NOT NULL, justification TEXT NOT NULL, desired_role VARCHAR(40), status VARCHAR(24) NOT NULL, submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(), verified_at TIMESTAMPTZ, decided_at TIMESTAMPTZ, public_decision VARCHAR(24), internal_reason TEXT, user_id BIGINT, version BIGINT NOT NULL DEFAULT 0)");
+        "CREATE TABLE IF NOT EXISTS identity.access_requests (id UUID PRIMARY KEY, request_code VARCHAR(32) NOT NULL UNIQUE, email_normalized VARCHAR(254) NOT NULL, applicant_name VARCHAR(150) NOT NULL, justification TEXT NOT NULL, desired_role VARCHAR(40), requested_permissions TEXT[] NOT NULL DEFAULT '{}', approved_permissions TEXT[] NOT NULL DEFAULT '{}', status VARCHAR(24) NOT NULL, submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(), verified_at TIMESTAMPTZ, decided_at TIMESTAMPTZ, public_decision VARCHAR(24), internal_reason TEXT, user_id BIGINT, version BIGINT NOT NULL DEFAULT 0)");
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS identity.one_time_tokens (id UUID PRIMARY KEY, purpose VARCHAR(40) NOT NULL, subject_id VARCHAR(80) NOT NULL, token_hash CHAR(64) NOT NULL UNIQUE, email_normalized VARCHAR(254), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), expires_at TIMESTAMPTZ NOT NULL, consumed_at TIMESTAMPTZ, revoked_at TIMESTAMPTZ)");
     jdbc.execute(
@@ -129,7 +177,7 @@ class PublicAccessRequestPostgresIT {
         "CREATE TABLE IF NOT EXISTS messaging.outbox (id UUID PRIMARY KEY, event_key VARCHAR(80) NOT NULL, template_key VARCHAR(80) NOT NULL, recipient_email VARCHAR(254) NOT NULL, payload JSONB NOT NULL, dedupe_key VARCHAR(180) NOT NULL UNIQUE, status VARCHAR(24) NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now())");
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS operational");
     jdbc.execute(
-        "CREATE TABLE IF NOT EXISTS operational.idempotency_records (principal_key VARCHAR(254) NOT NULL, route_key VARCHAR(240) NOT NULL, idempotency_key UUID NOT NULL, request_sha256 CHAR(64) NOT NULL, status VARCHAR(24) NOT NULL, expires_at TIMESTAMPTZ NOT NULL, http_status INTEGER, completed_at TIMESTAMPTZ, PRIMARY KEY (principal_key, route_key, idempotency_key))");
+        "CREATE TABLE IF NOT EXISTS operational.idempotency_records (id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, principal_key VARCHAR(160) NOT NULL, route_key VARCHAR(180) NOT NULL, idempotency_key UUID NOT NULL, request_sha256 CHAR(64) NOT NULL, status VARCHAR(16) NOT NULL CHECK (status IN ('PROCESSING','COMPLETED','FAILED')), http_status SMALLINT, response_body JSONB, resource_ref VARCHAR(160), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), expires_at TIMESTAMPTZ NOT NULL, completed_at TIMESTAMPTZ, UNIQUE (principal_key, route_key, idempotency_key), CHECK (expires_at > created_at))");
     jdbc.execute("CREATE SCHEMA IF NOT EXISTS audit");
     jdbc.execute(
         "CREATE TABLE IF NOT EXISTS audit.user_activity_events (id BIGSERIAL PRIMARY KEY, event_code VARCHAR(80) NOT NULL, result VARCHAR(24) NOT NULL, resource_type VARCHAR(80), resource_id VARCHAR(180), metadata JSONB NOT NULL DEFAULT '{}'::jsonb)");
@@ -251,10 +299,11 @@ class PublicAccessRequestPostgresIT {
     mockMvc
         .perform(
             post("/api/public/access-requests")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"name\":\"Blocked\",\"email\":\"blocked@nss.test\",\"reason\":\"Novo pedido após recusa\",\"requestedRole\":\"USUARIO_COMUM\",\"reviewConfirmed\":true,\"privacyNoticeAcknowledged\":true}"))
+                    "{\"name\":\"Blocked\",\"email\":\"blocked@nss.test\",\"reason\":\"Novo pedido após recusa com documentação\",\"requestedPermissions\":[\"map.human.view\"],\"reviewConfirmed\":true,\"privacyNoticeAcknowledged\":true}"))
         .andExpect(status().isTooManyRequests())
         .andExpect(header().string("Retry-After", org.hamcrest.Matchers.matchesPattern("[0-9]+")));
   }
@@ -275,10 +324,11 @@ class PublicAccessRequestPostgresIT {
     mockMvc
         .perform(
             post("/api/public/access-requests")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"name\":\"Quota\",\"email\":\"quota@nss.test\",\"reason\":\"Quarto pedido confirmado\",\"requestedRole\":\"USUARIO_COMUM\",\"reviewConfirmed\":true,\"privacyNoticeAcknowledged\":true}"))
+                    "{\"name\":\"Quota\",\"email\":\"quota@nss.test\",\"reason\":\"Quarto pedido confirmado para análise\",\"requestedPermissions\":[\"map.human.view\"],\"reviewConfirmed\":true,\"privacyNoticeAcknowledged\":true}"))
         .andExpect(status().isTooManyRequests());
   }
 
@@ -359,7 +409,7 @@ class PublicAccessRequestPostgresIT {
     String route = "POST:/api/v1/access-requests/expired/decision";
     UUID key = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO operational.idempotency_records(principal_key,route_key,idempotency_key,request_sha256,status,expires_at,http_status,completed_at) VALUES (?, ?, ?, repeat('a',64), 'COMPLETED', now()-interval '1 second', 200, now()-interval '1 day')",
+        "INSERT INTO operational.idempotency_records(principal_key,route_key,idempotency_key,request_sha256,status,created_at,expires_at,http_status,completed_at) VALUES (?, ?, ?, repeat('a',64), 'COMPLETED', now()-interval '2 days', now()-interval '1 second', 200, now()-interval '1 day')",
         principal,
         route,
         key);
@@ -514,7 +564,7 @@ class PublicAccessRequestPostgresIT {
     jdbc.update("INSERT INTO identity.roles(code,name) VALUES ('USUARIO_COMUM','Usuário comum')");
     UUID requestId = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,status,verified_at) VALUES(?,?,?,?,?,?,?,now())",
+        "INSERT INTO identity.access_requests(id,request_code,email_normalized,applicant_name,justification,desired_role,requested_permissions,status,verified_at) VALUES(?,?,?,?,?,?,'{map.human.view}'::text[],?,now())",
         requestId,
         "NSS-APPROVE-" + requestId.toString().substring(0, 8),
         applicant.getEmail(),
@@ -527,7 +577,7 @@ class PublicAccessRequestPostgresIT {
     var result =
         decideAsAdmin(
             requestId,
-            new AccessDecisionRequest("APPROVE", "Aprovado", List.of("USUARIO_COMUM")),
+            new AccessDecisionRequest("APPROVE", "Aprovado", List.of("map.human.view")),
             key,
             reviewer.getEmail());
 
@@ -565,7 +615,7 @@ class PublicAccessRequestPostgresIT {
   }
 
   @Test
-  void approvalCannotGrantAdministrativeRolesThroughExplicitOrDesiredRoles() {
+  void approvalCannotGrantUnrequestedPermissions() {
     String reviewerEmail = "non-chief-admin@nss.test";
     persist(reviewerEmail, "Non-chief admin", AccountType.ADMIN);
     UUID explicitRequest = UUID.randomUUID();
@@ -592,19 +642,19 @@ class PublicAccessRequestPostgresIT {
     String desiredKey = UUID.randomUUID().toString();
 
     assertThrows(
-        AccessDeniedException.class,
+        IllegalArgumentException.class,
         () ->
             decideAsAdmin(
                 explicitRequest,
-                new AccessDecisionRequest("APPROVE", "approved", List.of("CHEFE_GERAL")),
+                new AccessDecisionRequest("APPROVE", "approved", List.of("map.animal.view")),
                 explicitKey,
                 reviewerEmail));
     assertThrows(
-        AccessDeniedException.class,
+        IllegalArgumentException.class,
         () ->
             decideAsAdmin(
                 desiredRequest,
-                new AccessDecisionRequest("APPROVE", "approved", null),
+                new AccessDecisionRequest("APPROVE", "approved", List.of("map.animal.view")),
                 desiredKey,
                 reviewerEmail));
 
@@ -654,7 +704,7 @@ class PublicAccessRequestPostgresIT {
     if (users.findByEmailIgnoreCase(email).isEmpty())
       persist(email, "Access reviewer", AccountType.ADMIN);
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken(email, "n/a", "ROLE_ADMIN"));
+        .setAuthentication(new TestingAuthenticationToken(email, "n/a", "ROLE_ADMINISTRADOR"));
     try {
       return accessRequests.decide(requestId, command, key, "test-step-up-proof");
     } finally {

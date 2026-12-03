@@ -17,7 +17,7 @@ public class IdentityAuthorizationController {
   private final IdentityAuthorizationService service;
 
   @PostMapping("/roles")
-  @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public UserSummaryResponse role(
       @PathVariable long userId,
       @RequestHeader("Idempotency-Key") String key,
@@ -26,7 +26,7 @@ public class IdentityAuthorizationController {
   }
 
   @DeleteMapping("/roles/{role}")
-  @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
   public UserSummaryResponse revokeRole(
       @PathVariable long userId,
       @PathVariable String role,
@@ -37,7 +37,7 @@ public class IdentityAuthorizationController {
   }
 
   @PostMapping("/grants")
-  @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public UserSummaryResponse grant(
       @PathVariable long userId,
       @RequestHeader("Idempotency-Key") String key,
@@ -46,7 +46,7 @@ public class IdentityAuthorizationController {
   }
 
   @DeleteMapping("/grants/{permission}")
-  @PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public UserSummaryResponse revokeGrant(
       @PathVariable long userId,
       @PathVariable String permission,

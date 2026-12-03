@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -45,6 +46,7 @@ class AuthenticationFlowPostgresIT {
   @Autowired JwtService jwtService;
   @Autowired RefreshSessionService refreshSessions;
   @Autowired RedisConnectionFactory redisConnectionFactory;
+  @Autowired JdbcTemplate jdbc;
 
   @MockitoBean com.example.nss.shared.service.MailService mail;
 
@@ -206,6 +208,14 @@ class AuthenticationFlowPostgresIT {
     user.setAccountType(accountType);
     user.setAtivo(active);
     User saved = users.saveAndFlush(user);
+    if (accountType == AccountType.ADMIN) {
+      jdbc.update(
+          "INSERT INTO identity.roles(code,name) VALUES ('ADMINISTRADOR','Administrador') ON CONFLICT (code) DO NOTHING");
+      jdbc.update(
+          "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='ADMINISTRADOR' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+          saved.getId(),
+          saved.getId());
+    }
     assertNotNull(saved.getId());
     return saved;
   }

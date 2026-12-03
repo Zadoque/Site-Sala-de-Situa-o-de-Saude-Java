@@ -131,11 +131,11 @@ public class AuthApplicationService {
 
   public List<String> permissions(Collection<? extends GrantedAuthority> authorities) {
     var permissions = new ArrayList<String>();
-    if (authorities.stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())))
+    if (authorities.stream().anyMatch(a -> "ROLE_ADMINISTRADOR".equals(a.getAuthority())))
       permissions.add("USER_MANAGEMENT");
     if (authorities.stream()
         .map(a -> a.getAuthority())
-        .anyMatch(Set.of("ROLE_ADMIN", "ROLE_REPRESENTANTE_MUNICIPAL")::contains))
+        .anyMatch(Set.of("ROLE_ADMINISTRADOR", "ROLE_REPRESENTANTE_MUNICIPAL")::contains))
       permissions.add("MUNICIPAL_UPLOAD");
     if (authorities.stream().anyMatch(this::hasAutomaticMapAccess)) {
       permissions.add("map.human.view");
@@ -162,9 +162,8 @@ public class AuthApplicationService {
   private boolean hasAutomaticMapAccess(
       org.springframework.security.core.GrantedAuthority authority) {
     return Set.of(
-            "ROLE_ADMIN",
-            "ROLE_CHEFE_GERAL",
             "ROLE_ADMINISTRADOR",
+            "ROLE_CHEFE_GERAL",
             "ROLE_AGENTE_EPIDEMIOLOGICO",
             "ROLE_ANALISTA_DADOS",
             "ROLE_ESCRITOR_CHEFE")

@@ -15,11 +15,14 @@ import org.springframework.stereotype.Component;
 public class MunicipalUploadAuthorization {
   private static final List<String> READ_ROLES =
       List.of(
-          "ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS", "ROLE_REPRESENTANTE_MUNICIPAL");
+          "ROLE_ADMINISTRADOR",
+          "ROLE_CHEFE_GERAL",
+          "ROLE_ANALISTA_DADOS",
+          "ROLE_REPRESENTANTE_MUNICIPAL");
   private static final List<String> BROAD_ROLES =
-      List.of("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS");
+      List.of("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS");
   private static final List<String> REVIEW_ROLES =
-      List.of("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS");
+      List.of("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS");
 
   private final MunicipalUploadRepository repository;
 
@@ -29,7 +32,8 @@ public class MunicipalUploadAuthorization {
 
   public boolean canUpload(Authentication authentication) {
     return authenticated(authentication)
-        && hasAnyRole(authentication, List.of("ROLE_ADMIN", "ROLE_REPRESENTANTE_MUNICIPAL"));
+        && hasAnyRole(
+            authentication, List.of("ROLE_ADMINISTRADOR", "ROLE_REPRESENTANTE_MUNICIPAL"));
   }
 
   public boolean canReview(Authentication authentication) {

@@ -54,6 +54,7 @@ class PublicAccessRequestControllerIT {
 
   private static MockHttpServletRequestBuilder accessRequest(Cookie cookie, String body) {
     return post("/api/public/access-requests")
+        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
         .cookie(cookie)
         .contentType(MediaType.APPLICATION_JSON)
         .content(body);
@@ -91,7 +92,7 @@ class PublicAccessRequestControllerIT {
   @Test
   void acceptsValidatedPublicRequestWithoutAuthentication() throws Exception {
     var cookie = csrfCookie();
-    when(service.submit(any(AccessRequestRequest.class)))
+    when(service.submit(any(AccessRequestRequest.class), any()))
         .thenReturn(new AccessRequestSubmission("NSS-TEST", "secret"));
     mockMvc
         .perform(
@@ -99,7 +100,7 @@ class PublicAccessRequestControllerIT {
                     cookie,
                     "{\"name\":\"Ana Silva\",\"email\":\"ana@example.test\","
                         + "\"reason\":\"Preciso consultar os dados epidemiológicos.\","
-                        + "\"requestedRole\":\"USUARIO_COMUM\",\"reviewConfirmed\":true,"
+                        + "\"requestedPermissions\":[\"map.human.view\"],\"reviewConfirmed\":true,"
                         + "\"privacyNoticeAcknowledged\":true}")
                 .header("X-XSRF-TOKEN", cookie.getValue()))
         .andExpect(status().isAccepted());
@@ -108,12 +109,12 @@ class PublicAccessRequestControllerIT {
   @Test
   void acceptsRawCookieTokenInHeaderAndRejectsMissingOrInvalidToken() throws Exception {
     var cookie = csrfCookie();
-    when(service.submit(any(AccessRequestRequest.class)))
+    when(service.submit(any(AccessRequestRequest.class), any()))
         .thenReturn(new AccessRequestSubmission("NSS-TEST", "secret"));
     String body =
         "{\"name\":\"Ana Silva\",\"email\":\"ana@example.test\","
             + "\"reason\":\"Preciso consultar os dados epidemiológicos.\","
-            + "\"requestedRole\":\"USUARIO_COMUM\",\"reviewConfirmed\":true,"
+            + "\"requestedPermissions\":[\"map.human.view\"],\"reviewConfirmed\":true,"
             + "\"privacyNoticeAcknowledged\":true}";
 
     mockMvc.perform(accessRequest(cookie, body)).andExpect(status().isForbidden());

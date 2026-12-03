@@ -30,16 +30,15 @@ public final class VersionedUserDetails extends org.springframework.security.cor
         true,
         true,
         true,
-        authorities(user, roleCodes, grantCodes));
+        authorities(roleCodes, grantCodes));
     revisionValue = revision(user);
     accountVersionValue = accountVersion(user);
     userId = user.getId();
   }
 
   private static List<SimpleGrantedAuthority> authorities(
-      User user, List<String> roleCodes, List<String> grantCodes) {
+      List<String> roleCodes, List<String> grantCodes) {
     var codes = new LinkedHashSet<String>();
-    codes.add(user.getAccountType().name());
     if (roleCodes != null) codes.addAll(roleCodes);
     var authorities =
         codes.stream()

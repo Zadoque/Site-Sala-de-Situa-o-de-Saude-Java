@@ -16,6 +16,22 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 class CustomUserDetailsServiceTest {
   @Test
+  void accountTypeAdminDoesNotCreateARoleAuthority() {
+    User user = new User();
+    user.setAccountVersion(0L);
+    user.setId(2L);
+    user.setEmail("legacy-admin@example.com");
+    user.setPassword("encoded");
+    user.setAccountType(AccountType.ADMIN);
+    user.setAtivo(true);
+
+    var details = new VersionedUserDetails(user);
+
+    org.junit.jupiter.api.Assertions.assertTrue(
+        details.getAuthorities().stream().noneMatch(a -> a.getAuthority().startsWith("ROLE_")));
+  }
+
+  @Test
   void loadsNormalizedActiveUserWithRole() {
     UserRepository repository = mock(UserRepository.class);
     CustomUserDetailsService service = new CustomUserDetailsService(repository);
@@ -36,7 +52,7 @@ class CustomUserDetailsServiceTest {
     assertEquals("ana@example.com", details.getUsername());
     assertEquals("encoded", details.getPassword());
     assertEquals(
-        java.util.Set.of("ROLE_ADMIN", "ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS"),
+        java.util.Set.of("ROLE_CHEFE_GERAL", "ROLE_ANALISTA_DADOS"),
         details.getAuthorities().stream()
             .map(a -> a.getAuthority())
             .filter(a -> a.startsWith("ROLE_"))

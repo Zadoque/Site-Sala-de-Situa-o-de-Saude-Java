@@ -1,9 +1,13 @@
 package com.example.nss.user.dto.request;
 
-import com.example.nss.user.entity.AccountType;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 public record AccountInvitationRequest(
-    @Email @jakarta.validation.constraints.NotBlank String email,
-    @NotNull AccountType accountType) {}
+    @Email @NotBlank String email,
+    @NotBlank
+        @Pattern(
+            regexp =
+                "CHEFE_GERAL|ADMINISTRADOR|AGENTE_EPIDEMIOLOGICO|ANALISTA_DADOS|ESCRITOR_CHEFE|ESCRITOR|REPRESENTANTE_CLINICA|REPRESENTANTE_MUNICIPAL|USUARIO_COMUM")
+        String role) {}

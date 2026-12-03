@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/access-requests")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN','ADMINISTRADOR','CHEFE_GERAL')")
+@PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
 public class AccessRequestAdminController {
   private final AccessRequestService service;
 

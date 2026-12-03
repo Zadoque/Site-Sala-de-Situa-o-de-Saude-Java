@@ -26,6 +26,7 @@ public class AdminUserService {
   private final RefreshSessionService refreshSessions;
   private final StepUpProofService stepUpProofs;
   private final UserMapper mapper;
+  private final IdentityAuthorizationService authorization;
 
   public UserPageResponse search(String search, int page, int size) {
     requireAdmin();
@@ -49,14 +50,15 @@ public class AdminUserService {
   }
 
   @Transactional
-  public ManagedUserResponse invite(AccountInvitationRequest request) {
+  public ManagedUserResponse invite(
+      AccountInvitationRequest request, String idempotencyKey, String stepUpProof) {
     requireAdmin();
     String normalizedEmail = EmailNormalizer.normalize(request.email());
     if (users.findByEmailIgnoreCase(normalizedEmail).isPresent())
       throw new IllegalArgumentException("E-mail já cadastrado");
     User user = new User();
     user.setEmail(normalizedEmail);
-    user.setAccountType(request.accountType());
+    user.setAccountType(AccountType.USER);
     user.setAtivo(true);
     user.setCreatedAt(Instant.now());
     user.setUpdatedAt(Instant.now());
@@ -66,6 +68,19 @@ public class AdminUserService {
     } catch (DataIntegrityViolationException exception) {
       throw new IllegalArgumentException("E-mail já cadastrado", exception);
     }
+    if (!"USUARIO_COMUM".equals(request.role()))
+      authorization.assignRole(
+          saved.getId(),
+          "USUARIO_COMUM",
+          "Administrative invitation base role",
+          java.util
+              .UUID
+              .nameUUIDFromBytes(
+                  ("common:" + idempotencyKey).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+              .toString(),
+          stepUpProof);
+    authorization.assignRole(
+        saved.getId(), request.role(), "Administrative invitation", idempotencyKey, stepUpProof);
     firstAccess.issueForAdmin(saved);
     return view(saved);
   }
@@ -79,8 +94,6 @@ public class AdminUserService {
             .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
     if (user.getEmail().equalsIgnoreCase(authentication.getName()) && !active)
       throw new IllegalArgumentException("Você não pode desativar sua própria conta");
-    if (!active && user.getAccountType() == AccountType.ADMIN)
-      throw new IllegalArgumentException("Admin não pode desativar outro admin");
     boolean wasActive = user.isAtivo();
     user.setAtivo(active);
     User saved = users.saveAndFlush(user);
@@ -124,7 +137,10 @@ public class AdminUserService {
         || !authentication.isAuthenticated()
         || authentication instanceof AnonymousAuthenticationToken
         || authentication.getAuthorities().stream()
-            .noneMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())))
+            .noneMatch(
+                authority ->
+                    java.util.Set.of("ROLE_ADMINISTRADOR", "ROLE_CHEFE_GERAL")
+                        .contains(authority.getAuthority())))
       throw new org.springframework.security.access.AccessDeniedException(
           "Papel ADMIN obrigatório");
     return authentication;

@@ -10,7 +10,15 @@ import org.springframework.stereotype.Component;
 public class AccessRequestMapper {
   public AccessRequestStatusResponse toStatusResponse(AccessRequestStatus status) {
     return new AccessRequestStatusResponse(
-        status.id(), status.status(), status.createdAt(), status.emailVerifiedAt());
+        status.id(),
+        status.status(),
+        status.createdAt(),
+        status.emailVerifiedAt(),
+        status.applicantName(),
+        status.email(),
+        status.justification(),
+        status.requestedPermissions(),
+        status.approvedPermissions());
   }
 
   public AccessRequestPageResponse toPageResponse(

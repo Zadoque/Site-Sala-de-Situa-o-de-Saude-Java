@@ -88,7 +88,7 @@ class IdentityAuthorizationPostgresIT {
     jdbc.update("DELETE FROM identity.roles");
     jdbc.update("DELETE FROM audit.user_activity_events");
     jdbc.update(
-        "INSERT INTO identity.roles(code,name) VALUES ('CHEFE_GERAL','Chefe Geral'),('ADMINISTRADOR','Administrador'),('AGENTE_EPIDEMIOLOGICO','Agente')");
+        "INSERT INTO identity.roles(code,name) VALUES ('CHEFE_GERAL','Chefe Geral'),('ADMINISTRADOR','Administrador'),('AGENTE_EPIDEMIOLOGICO','Agente'),('USUARIO_COMUM','Usuário comum')");
   }
 
   @Test
@@ -100,7 +100,7 @@ class IdentityAuthorizationPostgresIT {
     mockMvc
         .perform(
             post("/api/v1/users/" + target.getId() + "/grants")
-                .with(user(actor.getEmail()).roles("ADMIN"))
+                .with(user(actor.getEmail()).roles("ADMINISTRADOR"))
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"permission\":\"map.human.view\",\"reason\":\"escopo municipal\"}"))
@@ -111,7 +111,7 @@ class IdentityAuthorizationPostgresIT {
     mockMvc
         .perform(
             post("/api/v1/users/" + target.getId() + "/grants")
-                .with(user(actor.getEmail()).roles("ADMIN"))
+                .with(user(actor.getEmail()).roles("ADMINISTRADOR"))
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"permission\":\"map.human.view\",\"reason\":\"escopo municipal\"}"))
@@ -140,7 +140,7 @@ class IdentityAuthorizationPostgresIT {
     mockMvc
         .perform(
             get("/api/v1/me/activity")
-                .with(user(actor.getEmail()).roles("ADMIN"))
+                .with(user(actor.getEmail()).roles("ADMINISTRADOR"))
                 .param("page", "0")
                 .param("size", "20"))
         .andExpect(status().isOk())
@@ -158,7 +158,7 @@ class IdentityAuthorizationPostgresIT {
     mockMvc
         .perform(
             post("/api/v1/users/" + target.getId() + "/roles")
-                .with(user(admin.getEmail()).roles("ADMIN"))
+                .with(user(admin.getEmail()).roles("ADMINISTRADOR"))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -191,7 +191,7 @@ class IdentityAuthorizationPostgresIT {
       mockMvc
           .perform(
               post("/api/v1/users/" + target.getId() + "/grants")
-                  .with(user(admin.getEmail()).roles("ADMIN"))
+                  .with(user(admin.getEmail()).roles("ADMINISTRADOR"))
                   .header("Idempotency-Key", UUID.randomUUID().toString())
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
@@ -204,7 +204,7 @@ class IdentityAuthorizationPostgresIT {
     mockMvc
         .perform(
             delete("/api/v1/users/" + target.getId() + "/grants/map.animal.view")
-                .with(user(admin.getEmail()).roles("ADMIN"))
+                .with(user(admin.getEmail()).roles("ADMINISTRADOR"))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .queryParam("reason", "encerramento do escopo")
                 .queryParam("clinicId", clinicA.toString()))
@@ -290,7 +290,17 @@ class IdentityAuthorizationPostgresIT {
     user.setNome(name);
     user.setAccountType(type);
     user.setAtivo(true);
-    return users.saveAndFlush(user);
+    User saved = users.saveAndFlush(user);
+    jdbc.update(
+        "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='USUARIO_COMUM' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+        saved.getId(),
+        saved.getId());
+    if (type == AccountType.ADMIN)
+      jdbc.update(
+          "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='ADMINISTRADOR' AND NOT EXISTS (SELECT 1 FROM identity.user_roles WHERE user_id=? AND role_id=identity.roles.id)",
+          saved.getId(),
+          saved.getId());
+    return saved;
   }
 
   private String proof(User actor) {

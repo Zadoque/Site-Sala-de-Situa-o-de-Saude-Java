@@ -148,7 +148,7 @@ public class SecurityConfig {
                     .requestMatchers("/api/public/**")
                     .permitAll()
                     .requestMatchers("/api/v1/admin/**")
-                    .hasRole("ADMIN")
+                    .hasRole("ADMINISTRADOR")
                     .requestMatchers("/api/v1/**")
                     .authenticated()
                     .anyRequest()

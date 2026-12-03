@@ -67,7 +67,7 @@ class AuthApplicationServiceTest {
             new TestingAuthenticationToken(
                 "ana@example.com",
                 null,
-                java.util.List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+                java.util.List.of(new SimpleGrantedAuthority("ROLE_ADMINISTRADOR"))));
     User user = user(1L, 0L);
     when(users.getByEmail("ana@example.com")).thenReturn(user);
     when(userMapper.toResponse(user))
@@ -96,7 +96,8 @@ class AuthApplicationServiceTest {
   void derivesDisplayedPermissionsFromTheSameAuthorityPolicyUsedByLogin() {
     var authorities =
         java.util.List.of(
-            new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"),
+            new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                "ROLE_ADMINISTRADOR"),
             new org.springframework.security.core.authority.SimpleGrantedAuthority(
                 "ROLE_REPRESENTANTE_MUNICIPAL"),
             new org.springframework.security.core.authority.SimpleGrantedAuthority(

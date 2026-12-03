@@ -25,7 +25,15 @@ class AccessRequestAdminControllerTest {
             new AccessRequestPageResponse(
                 List.of(
                     new AccessRequestStatusResponse(
-                        id, "PENDING_REVIEW", java.time.Instant.now(), null)),
+                        id,
+                        "PENDING_REVIEW",
+                        java.time.Instant.now(),
+                        null,
+                        "Applicant",
+                        "applicant@example.test",
+                        "reason",
+                        List.of(),
+                        List.of())),
                 0,
                 20,
                 1,
@@ -39,7 +47,17 @@ class AccessRequestAdminControllerTest {
   void forwardsTheExistingStepUpHeaderAndDecisionBodyToTheUseCase() {
     AccessRequestService service = mock(AccessRequestService.class);
     UUID id = UUID.randomUUID();
-    var result = new AccessRequestStatusResponse(id, "REJECTED", java.time.Instant.now(), null);
+    var result =
+        new AccessRequestStatusResponse(
+            id,
+            "REJECTED",
+            java.time.Instant.now(),
+            null,
+            "Applicant",
+            "applicant@example.test",
+            "reason",
+            List.of(),
+            List.of());
     when(service.decide(eq(id), any(), eq("key"), eq("proof"))).thenReturn(result);
 
     var response =

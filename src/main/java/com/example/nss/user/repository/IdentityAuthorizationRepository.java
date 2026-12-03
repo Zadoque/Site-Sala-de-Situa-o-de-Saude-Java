@@ -17,10 +17,24 @@ public class IdentityAuthorizationRepository {
   public boolean mayMutateRoles(long actor) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM public.users WHERE id=? AND account_type='ADMIN') OR EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code IN ('CHEFE_GERAL','ADMINISTRADOR'))",
+            "SELECT EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code IN ('CHEFE_GERAL','ADMINISTRADOR'))",
             Boolean.class,
-            actor,
             actor));
+  }
+
+  public boolean hasActiveCommonRole(long target) {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code='USUARIO_COMUM')",
+            Boolean.class,
+            target));
+  }
+
+  public int assignConfiguredBootstrapAdministrator(long userId) {
+    return jdbc.update(
+        "INSERT INTO identity.user_roles(user_id, role_id, reason) SELECT ?, r.id, 'Explicit bootstrap configuration' FROM identity.roles r WHERE r.code='ADMINISTRADOR' AND NOT EXISTS (SELECT 1 FROM identity.user_roles ur WHERE ur.user_id=? AND ur.role_id=r.id)",
+        userId,
+        userId);
   }
 
   public boolean isChief(long actor) {
@@ -99,9 +113,8 @@ public class IdentityAuthorizationRepository {
   public boolean mayRevokeGrant(long actor) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM public.users WHERE id=? AND account_type='ADMIN') OR EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code IN ('CHEFE_GERAL','ADMINISTRADOR'))",
+            "SELECT EXISTS (SELECT 1 FROM identity.user_roles ur JOIN identity.roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.status='ACTIVE' AND r.code IN ('CHEFE_GERAL','ADMINISTRADOR'))",
             Boolean.class,
-            actor,
             actor));
   }
 

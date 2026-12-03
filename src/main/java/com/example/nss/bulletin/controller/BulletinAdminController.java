@@ -28,21 +28,22 @@ public class BulletinAdminController {
     return service.page(disease, competence, page, size);
   }
 
-  @PostMapping("/{id}/decision")
+  @PostMapping("/{bulletinId}/decision")
   @PreAuthorize("hasAnyRole('CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
   public PublicBulletinResponse decision(
-      @PathVariable UUID id,
+      @PathVariable UUID bulletinId,
       @RequestHeader("Idempotency-Key") String key,
       @Valid @RequestBody BulletinDecisionRequest input) {
-    return service.decision(id, input.decision(), input.reason(), input.expectedVersion(), key);
+    return service.decision(
+        bulletinId, input.decision(), input.reason(), input.expectedVersion(), key);
   }
 
-  @PostMapping("/{id}/unpublish")
+  @PostMapping("/{bulletinId}/unpublish")
   @PreAuthorize("hasRole('CHEFE_GERAL')")
   public PublicBulletinResponse unpublish(
-      @PathVariable UUID id,
+      @PathVariable UUID bulletinId,
       @RequestHeader("Idempotency-Key") String key,
       @Valid @RequestBody BulletinUnpublishRequest input) {
-    return service.unpublish(id, input.version(), input.reason(), key);
+    return service.unpublish(bulletinId, input.version(), input.reason(), key);
   }
 }

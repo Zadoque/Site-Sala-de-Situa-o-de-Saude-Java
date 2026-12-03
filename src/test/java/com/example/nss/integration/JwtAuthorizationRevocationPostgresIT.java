@@ -101,7 +101,14 @@ class JwtAuthorizationRevocationPostgresIT {
     user.setPassword("$argon2id$v=19$m=65536,t=3,p=1$test$test");
     user = users.saveAndFlush(user);
     jdbc.update(
-        "INSERT INTO identity.roles(code,name) VALUES ('OPERADOR_TESTE','Operador de teste')");
+        "INSERT INTO identity.roles(code,name) VALUES ('USUARIO_COMUM','Usuário comum'),('ADMINISTRADOR','Administrador'),('OPERADOR_TESTE','Operador de teste')");
+    jdbc.update(
+        "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='ADMINISTRADOR'",
+        actor.getId());
+    jdbc.update(
+        "INSERT INTO identity.user_roles(user_id,role_id,status) SELECT ?,id,'ACTIVE' FROM identity.roles WHERE code='USUARIO_COMUM'",
+        user.getId());
+    actor = users.findById(actor.getId()).orElseThrow();
     authenticate(actor);
     refreshSessions.issue(actor, true);
     authorization.assignRole(
@@ -206,6 +213,7 @@ class JwtAuthorizationRevocationPostgresIT {
 
   private void authenticate(User actor) {
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken(actor.getEmail(), "n/a", "ROLE_ADMIN"));
+        .setAuthentication(
+            new TestingAuthenticationToken(actor.getEmail(), "n/a", "ROLE_ADMINISTRADOR"));
   }
 }

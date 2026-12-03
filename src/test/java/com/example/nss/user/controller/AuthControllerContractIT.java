@@ -285,7 +285,7 @@ class AuthControllerContractIT {
                 .with(
                     org.springframework.security.test.web.servlet.request
                         .SecurityMockMvcRequestPostProcessors.user("admin@nss.test")
-                        .roles("ADMIN")))
+                        .roles("ADMINISTRADOR")))
         .andExpect(status().isOk())
         .andExpect(
             org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.email")
@@ -338,7 +338,9 @@ class AuthControllerContractIT {
     entity.setPassword("encoded");
     entity.setAccountVersion(0L);
     entity.setAccountType(com.example.nss.user.entity.AccountType.ADMIN);
-    UserDetails principal = new com.example.nss.user.security.VersionedUserDetails(entity);
+    UserDetails principal =
+        new com.example.nss.user.security.VersionedUserDetails(
+            entity, java.util.List.of("ADMINISTRADOR"));
     org.mockito.Mockito.when(authentication.getPrincipal()).thenReturn(principal);
     org.mockito.Mockito.when(authenticationManager.authenticate(any())).thenReturn(authentication);
     org.mockito.Mockito.when(jwtService.generateToken(entity, "test-session-generation"))

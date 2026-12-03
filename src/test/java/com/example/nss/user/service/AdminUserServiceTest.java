@@ -15,6 +15,7 @@ import com.example.nss.user.entity.User;
 import com.example.nss.user.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,14 +30,18 @@ class AdminUserServiceTest {
   private final FirstAccessService firstAccess = mock(FirstAccessService.class);
   private final RefreshSessionService refreshSessions = mock(RefreshSessionService.class);
   private final StepUpProofService stepUpProofs = mock(StepUpProofService.class);
+  private final IdentityAuthorizationService authorization =
+      mock(IdentityAuthorizationService.class);
   private final UserMapper mapper = org.mapstruct.factory.Mappers.getMapper(UserMapper.class);
   private final AdminUserService service =
-      new AdminUserService(users, firstAccess, refreshSessions, stepUpProofs, mapper);
+      new AdminUserService(
+          users, firstAccess, refreshSessions, stepUpProofs, mapper, authorization);
 
   @BeforeEach
   void authenticateAdmin() {
     SecurityContextHolder.getContext()
-        .setAuthentication(new TestingAuthenticationToken("admin@example.com", null, "ROLE_ADMIN"));
+        .setAuthentication(
+            new TestingAuthenticationToken("admin@example.com", null, "ROLE_ADMINISTRADOR"));
   }
 
   @AfterEach
@@ -75,25 +80,32 @@ class AdminUserServiceTest {
   @Test
   void invitesNormalizedEmailAndIssuesFirstAccess() {
     AccountInvitationRequest request =
-        new AccountInvitationRequest("  NEW@Example.COM ", AccountType.ADMIN);
-    User saved = user(3L, "new@example.com", AccountType.ADMIN);
+        new AccountInvitationRequest("  NEW@Example.COM ", "USUARIO_COMUM");
     when(users.findByEmailIgnoreCase("new@example.com")).thenReturn(Optional.empty());
-    when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-    when(firstAccess.pending(saved)).thenReturn(false);
+    when(users.save(any(User.class)))
+        .thenAnswer(
+            invocation -> {
+              User invited = invocation.getArgument(0);
+              invited.setId(3L);
+              return invited;
+            });
 
+    String key = UUID.randomUUID().toString();
     var response =
-        service.invite(new AccountInvitationRequest(request.email(), request.accountType()));
+        service.invite(new AccountInvitationRequest(request.email(), request.role()), key, "proof");
 
     assertEquals("new@example.com", response.email());
     var captor = org.mockito.ArgumentCaptor.forClass(User.class);
     org.mockito.Mockito.verify(users).save(captor.capture());
     User invited = captor.getValue();
     assertEquals("new@example.com", invited.getEmail());
-    assertEquals(AccountType.ADMIN, invited.getAccountType());
+    assertEquals(AccountType.USER, invited.getAccountType());
     assertEquals(true, invited.isAtivo());
     org.junit.jupiter.api.Assertions.assertNotNull(invited.getCreatedAt());
     org.junit.jupiter.api.Assertions.assertNotNull(invited.getUpdatedAt());
     verify(firstAccess).issueForAdmin(invited);
+    verify(authorization)
+        .assignRole(invited.getId(), "USUARIO_COMUM", "Administrative invitation", key, "proof");
   }
 
   @Test
@@ -104,7 +116,10 @@ class AdminUserServiceTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            service.invite(new AccountInvitationRequest("existing@example.com", AccountType.USER)));
+            service.invite(
+                new AccountInvitationRequest("existing@example.com", "USUARIO_COMUM"),
+                UUID.randomUUID().toString(),
+                "proof"));
   }
 
   @Test
@@ -135,7 +150,7 @@ class AdminUserServiceTest {
   }
 
   @Test
-  void protectsActorAndOtherAdminsFromDeactivation() {
+  void protectsActorButAccountTypeDoesNotProtectAnotherUserFromDeactivation() {
     User actor = user(6L, "admin@example.com", AccountType.ADMIN);
     when(users.findById(6L)).thenReturn(Optional.of(actor));
     when(users.saveAndFlush(actor)).thenReturn(actor);
@@ -144,7 +159,8 @@ class AdminUserServiceTest {
 
     User otherAdmin = user(7L, "other@example.com", AccountType.ADMIN);
     when(users.findById(7L)).thenReturn(Optional.of(otherAdmin));
-    assertThrows(IllegalArgumentException.class, () -> service.setActive(7L, false));
+    when(users.saveAndFlush(otherAdmin)).thenReturn(otherAdmin);
+    assertEquals(false, service.setActive(7L, false).active());
   }
 
   @Test

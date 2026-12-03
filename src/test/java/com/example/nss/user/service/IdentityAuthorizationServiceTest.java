@@ -52,9 +52,10 @@ class IdentityAuthorizationServiceTest {
     when(users.entityByEmail("actor@example.test")).thenReturn(actor);
     SecurityContextHolder.getContext()
         .setAuthentication(
-            new TestingAuthenticationToken("actor@example.test", "n/a", "ROLE_ADMIN"));
+            new TestingAuthenticationToken("actor@example.test", "n/a", "ROLE_ADMINISTRADOR"));
     lenient().when(users.entityByEmail("actor@example.test")).thenReturn(actor);
     lenient().when(repository.mayMutateRoles(ACTOR)).thenReturn(true);
+    lenient().when(repository.hasActiveCommonRole(TARGET)).thenReturn(true);
     lenient().when(repository.isChief(ACTOR)).thenReturn(true);
     AuthorizationSummary projection = projection();
     lenient().when(repository.summary(TARGET)).thenReturn(projection);
@@ -94,6 +95,18 @@ class IdentityAuthorizationServiceTest {
     assertThrows(
         AccessDeniedException.class,
         () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
+  }
+
+  @Test
+  void requiresCommonRoleBeforeAssigningAnyOtherRole() {
+    when(repository.hasActiveCommonRole(TARGET)).thenReturn(false);
+
+    assertThrows(
+        AccessDeniedException.class,
+        () -> service.assignRole(TARGET, "ANALISTA_DADOS", "motivo", KEY, "proof"));
+
+    verify(repository, never()).idempotency(anyLong(), anyString(), any());
+    verify(repository, never()).assignRole(anyLong(), anyLong(), anyString(), anyString());
   }
 
   @Test
