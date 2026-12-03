@@ -144,6 +144,66 @@ class ClinicServiceTest {
   }
 
   @Test
+  void createsInvitationAndCompletesIdempotencyAfterEnqueue() {
+    UUID id = UUID.randomUUID(), key = UUID.randomUUID();
+    authenticate("admin", "ROLE_ADMINISTRADOR");
+    when(repository.userId("admin")).thenReturn(1L);
+    when(repository.isBroadManager(1L)).thenReturn(true);
+    when(repository.claimIdempotency(eq(1L), contains("invitations"), eq(key), anyString()))
+        .thenReturn(true);
+    when(repository.createInvitation(
+            any(), eq(id), eq("User@Example.test"), anyString(), eq(1L), eq(" reason ")))
+        .thenReturn(1);
+    when(repository.clinicName(id)).thenReturn("Clinic");
+
+    service.invite(id, " User@Example.test ", " reason ", key.toString());
+
+    verify(repository)
+        .enqueueInvitation(any(), eq("User@Example.test"), anyString(), eq("Clinic"));
+    verify(repository).completeIdempotency(eq(1L), contains("invitations"), eq(key), isNull());
+  }
+
+  @Test
+  void replaysIdenticalCompletedInviteWithoutSendingAnotherMessage() {
+    UUID id = UUID.randomUUID(), key = UUID.randomUUID();
+    authenticate("admin", "ROLE_ADMINISTRADOR");
+    when(repository.userId("admin")).thenReturn(1L);
+    when(repository.isBroadManager(1L)).thenReturn(true);
+    when(repository.claimIdempotency(eq(1L), contains("invitations"), eq(key), anyString()))
+        .thenReturn(false);
+    when(repository.completedIdempotencyFingerprint(eq(1L), contains("invitations"), eq(key)))
+        .thenReturn(sha256(id + "\u0000user@example.test\u0000reason"));
+
+    service.invite(id, " User@Example.test ", " reason ", key.toString());
+
+    verify(repository, never())
+        .createInvitation(any(), any(), anyString(), anyString(), anyLong(), any());
+    verify(repository, never()).enqueueInvitation(any(), anyString(), anyString(), anyString());
+  }
+
+  @Test
+  void acceptsInvitationAndReplaysSameAcceptance() {
+    UUID id = UUID.randomUUID(), invitationId = UUID.randomUUID(), key = UUID.randomUUID();
+    authenticate("rep", "ROLE_REPRESENTANTE_CLINICA");
+    when(repository.userId("rep")).thenReturn(2L);
+    when(repository.claimIdempotency(eq(2L), anyString(), eq(key), anyString())).thenReturn(true);
+    when(repository.lockInvitation(sha256("token"), "rep"))
+        .thenReturn(new ClinicRepository.ClinicInvitation(invitationId, id, 3L));
+    when(repository.find(id, 2L, false))
+        .thenReturn(new ClinicView(id, "Clinic", "3301009", "ACTIVE", "Street", 1L));
+    assertEquals(id, service.acceptInvitation("token", key.toString()).id());
+    verify(repository).acceptInvitation(any(), eq(2L));
+    verify(repository).completeIdempotency(eq(2L), anyString(), eq(key), eq(id));
+
+    when(repository.claimIdempotency(eq(2L), anyString(), eq(key), anyString())).thenReturn(false);
+    when(repository.completedIdempotencyFingerprint(eq(2L), anyString(), eq(key)))
+        .thenReturn(sha256("token"));
+    when(repository.completedIdempotencyResource(eq(2L), anyString(), eq(key))).thenReturn(id);
+    assertEquals(id, service.acceptInvitation("token", key.toString()).id());
+    verify(repository, times(1)).acceptInvitation(any(), eq(2L));
+  }
+
+  @Test
   void acceptsOnlyAuthenticatedUsersWithValidInvitationAndIdempotency() {
     authenticate("rep", "ROLE_REPRESENTANTE_CLINICA");
     UUID key = UUID.randomUUID();
@@ -167,6 +227,17 @@ class ClinicServiceTest {
 
   private ClinicView view() {
     return new ClinicView(UUID.randomUUID(), "Clinic", "3301009", "ACTIVE", "Street", 1L);
+  }
+
+  private String sha256(String value) {
+    try {
+      return java.util.HexFormat.of()
+          .formatHex(
+              java.security.MessageDigest.getInstance("SHA-256")
+                  .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private void authenticate(String name, String role) {
