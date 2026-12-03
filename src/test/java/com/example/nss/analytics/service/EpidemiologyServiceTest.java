@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.example.nss.analytics.dto.mapper.AnalyticsMapper;
+import com.example.nss.analytics.dto.request.EpidemiologyExportRequest;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.TerritoryItemResponse;
@@ -15,8 +16,11 @@ import com.example.nss.analytics.repository.DiseaseRow;
 import com.example.nss.analytics.repository.EpidemiologyRepository;
 import com.example.nss.analytics.repository.EpidemiologyTotals;
 import com.example.nss.analytics.repository.MetadataCatalogRow;
+import com.example.nss.analytics.repository.PublicationMetadataRow;
 import com.example.nss.analytics.repository.TerritoryAggregate;
 import com.example.nss.analytics.repository.TerritoryCatalog;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -212,6 +216,32 @@ class EpidemiologyServiceTest {
     assertEquals(List.of(1), service.metadata().availableMonthsByYear().get("2025"));
     assertEquals("fingerprint-2026", service.metadata().publicationFingerprint());
     assertEquals("SIFA", service.metadata().municipalityOnlyScopes().getFirst().disease());
+  }
+
+  @Test
+  void exportUsesPublicationFingerprintInsteadOfSourceTimestamp() {
+    TerritoryCatalog.Entry municipality =
+        new TerritoryCatalog.Entry(
+            "3301009", "Campos", "MUNICIPALITY", "3301009", null, "AVAILABLE");
+    when(catalog.forGeography(null, null, "MUNICIPALITY")).thenReturn(List.of(municipality));
+    when(repository.totals(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(new EpidemiologyTotals(1L, 1L));
+    when(repository.aggregate(any(), eq(Geography.MUNICIPALITY), any()))
+        .thenReturn(List.of(new TerritoryAggregate("3301009", 1L)));
+    when(repository.notificationUnitTotals(any())).thenReturn(new EpidemiologyTotals(1L, 1L));
+    when(repository.publicationMetadata(any()))
+        .thenReturn(
+            new PublicationMetadataRow(
+                Instant.parse("2026-12-03T00:00:00Z"), Instant.parse("2026-12-03T01:00:00Z")));
+    when(repository.publicationFingerprint()).thenReturn("fingerprint-2026");
+
+    String csv =
+        new String(
+            service.export(new EpidemiologyExportRequest("RAIV", 2026, 1, "MUNICIPALITY")),
+            StandardCharsets.UTF_8);
+
+    assertTrue(csv.contains("notifications,ANALYTICS_GOLD,fingerprint-2026,3301009,Campos,1,"));
+    assertFalse(csv.contains("2026-12-03T00:00:00Z"));
   }
 
   @Test

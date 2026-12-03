@@ -28,6 +28,7 @@ class AnimalEpidemiologyServiceTest {
     when(repository.clinicalSummary("2026-10", null))
         .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
     when(repository.clinicalTotal("2026-10", null)).thenReturn(3L);
+    when(repository.clinicalUnknownAgeTotal("2026-10", null)).thenReturn(1L);
     var metadata = mock(AnimalMetadataRepository.class);
     when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(3, 2)));
     var response =
@@ -40,6 +41,7 @@ class AnimalEpidemiologyServiceTest {
 
     assertEquals("PARTIAL", response.coverage().status());
     assertEquals(1, response.coverage().unknownTerritoryRecords());
+    assertEquals(1, response.coverage().unknownAgeRecords());
     assertEquals("1234567", response.items().getFirst().municipalityIbgeCode());
   }
 
@@ -127,6 +129,7 @@ class AnimalEpidemiologyServiceTest {
     when(repository.clinicalSummary(null, null))
         .thenReturn(List.of(new AnimalMapAggregate("1234567", 2)));
     when(repository.clinicalTotal(null, null)).thenReturn(2L);
+    when(repository.clinicalUnknownAgeTotal(null, null)).thenReturn(1L);
     var metadata = mock(AnimalMetadataRepository.class);
     when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(snapshot(2, 2)));
 
@@ -140,6 +143,7 @@ class AnimalEpidemiologyServiceTest {
 
     assertEquals("AVAILABLE", response.coverage().status());
     assertEquals(0, response.coverage().unknownTerritoryRecords());
+    assertEquals(1, response.coverage().unknownAgeRecords());
   }
 
   @Test
@@ -263,8 +267,11 @@ class AnimalEpidemiologyServiceTest {
     var historical = mock(AnimalHistoricalRepository.class);
     when(historical.summary("2020", null))
         .thenReturn(List.of(new AnimalHistoricalAggregate("=1+1", 2)));
+    when(historical.total("2020", null)).thenReturn(2L);
+    when(historical.unknownAgeTotal("2020", null)).thenReturn(1L);
     var metadata = mock(AnimalMetadataRepository.class);
-    when(metadata.current("ESPORO_HISTORICAL_GABRIEL")).thenReturn(Optional.of(snapshot(2, 2)));
+    when(metadata.current("ESPORO_HISTORICAL_GABRIEL"))
+        .thenReturn(Optional.of(snapshot(258, 258)));
 
     var csv =
         new String(
@@ -278,13 +285,15 @@ class AnimalEpidemiologyServiceTest {
 
     assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
     assertTrue(
-        csv.contains(",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,"));
+        csv.contains(",fingerprint,MUNICIPALITY,NOTIFICATION_MUNICIPALITY,'=1+1,2,AVAILABLE,2,2,0,1,"));
   }
 
   @Test
   void clinicalExportUsesPublishedFingerprintAndEscapesSpreadsheetFormulas() {
     var repository = mock(AnimalEpidemiologyRepository.class);
     when(repository.clinicalExport(null)).thenReturn(List.of(new AnimalMapAggregate("=1+1", 2)));
+    when(repository.clinicalTotal(null, null)).thenReturn(2L);
+    when(repository.clinicalUnknownAgeTotal(null, null)).thenReturn(1L);
     var metadata = mock(AnimalMetadataRepository.class);
     when(metadata.current("VET_WEB_VERIFIED"))
         .thenReturn(
@@ -313,7 +322,9 @@ class AnimalEpidemiologyServiceTest {
             StandardCharsets.UTF_8);
 
     assertTrue(csv.startsWith("\uFEFFmetric,sourceDataset"));
-    assertTrue(csv.contains("VET_WEB_VERIFIED,'=fingerprint,'=1+1,2,"));
+    assertTrue(csv.contains("coverageStatus,eligibleRecords,mappedRecords"));
+    assertTrue(
+        csv.contains("VET_WEB_VERIFIED,'=fingerprint,'=1+1,2,AVAILABLE,2,2,0,1,"));
   }
 
   private AnimalMetadataSnapshot snapshot() {

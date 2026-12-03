@@ -88,6 +88,7 @@ public class AnimalEpidemiologyService {
             .toList();
     long eligible = historicalRepository.total(competence, species);
     long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
+    long unknownAge = historicalRepository.unknownAgeTotal(competence, species);
     return mapper.toResponse(
         "notifications",
         "ESPORO",
@@ -102,8 +103,8 @@ public class AnimalEpidemiologyService {
             eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL",
             eligible,
             mapped,
-            publication.unknownTerritoryCases(),
-            publication.unknownAgeCases(),
+            eligible - mapped,
+            unknownAge,
             publication.unavailableDimensions()),
         "Apenas município de notificação; notificações não equivalem a casos confirmados.");
   }
@@ -133,6 +134,10 @@ public class AnimalEpidemiologyService {
         historicalRepository.summary(competence, null).stream()
             .map(item -> mapper.toItem(item.municipalityIbgeCode(), item.casesTotal()))
             .toList();
+    long eligible = historicalRepository.total(competence, null);
+    long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
+    long unknownAge = historicalRepository.unknownAgeTotal(competence, null);
+    String coverageStatus = eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL";
     StringBuilder csv =
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,geographicLevel,geographicBasis,municipalityIbgeCode,notificationsTotal,coverageStatus,eligibleRecords,mappedRecords,unknownTerritoryRecords,unknownAgeRecords,disclaimer\n");
@@ -146,15 +151,15 @@ public class AnimalEpidemiologyService {
           .append(',')
           .append(item.notificationsTotal())
           .append(',')
-          .append(publication.totalCases() == publication.mappedCases() ? "AVAILABLE" : "PARTIAL")
+          .append(coverageStatus)
           .append(',')
-          .append(publication.totalCases())
+          .append(eligible)
           .append(',')
-          .append(publication.mappedCases())
+          .append(mapped)
           .append(',')
-          .append(publication.unknownTerritoryCases())
+          .append(eligible - mapped)
           .append(',')
-          .append(publication.unknownAgeCases())
+          .append(unknownAge)
           .append(
               ",Apenas município de notificação; notificações não equivalem a casos confirmados.\n");
     return csv.toString().getBytes(StandardCharsets.UTF_8);
@@ -167,6 +172,7 @@ public class AnimalEpidemiologyService {
             .toList();
     long eligible = repository.clinicalTotal(competence, species);
     long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
+    long unknownAge = repository.clinicalUnknownAgeTotal(competence, species);
     AnimalMetadataSnapshot publication = clinicalPublication();
     return mapper.toResponse(
         "notifications",
@@ -182,8 +188,8 @@ public class AnimalEpidemiologyService {
             eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL",
             eligible,
             mapped,
-            publication.unknownTerritoryCases(),
-            publication.unknownAgeCases(),
+            eligible - mapped,
+            unknownAge,
             publication.unavailableDimensions()),
         "Notificações clínicas validadas; não equivalem a casos confirmados.");
   }
@@ -193,17 +199,31 @@ public class AnimalEpidemiologyService {
         repository.clinicalExport(competence).stream()
             .map(item -> mapper.toItem(item.municipalityIbgeCode(), item.casesTotal()))
             .toList();
-    String fingerprint = clinicalPublication().publicationFingerprint();
+    AnimalMetadataSnapshot publication = clinicalPublication();
+    long eligible = repository.clinicalTotal(competence, null);
+    long mapped = items.stream().mapToLong(AnimalMapItemResponse::notificationsTotal).sum();
+    long unknownAge = repository.clinicalUnknownAgeTotal(competence, null);
+    String coverageStatus = eligible == 0 ? "NO_DATA" : eligible == mapped ? "AVAILABLE" : "PARTIAL";
     StringBuilder csv =
         new StringBuilder(
-            "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,disclaimer\n");
+            "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,notificationsTotal,coverageStatus,eligibleRecords,mappedRecords,unknownTerritoryRecords,unknownAgeRecords,disclaimer\n");
     for (AnimalMapItemResponse item : items)
       csv.append("notifications,VET_WEB_VERIFIED,")
-          .append(CsvCellEncoder.encode(fingerprint))
+          .append(CsvCellEncoder.encode(publication.publicationFingerprint()))
           .append(',')
           .append(CsvCellEncoder.encode(item.municipalityIbgeCode()))
           .append(',')
           .append(item.notificationsTotal())
+          .append(',')
+          .append(coverageStatus)
+          .append(',')
+          .append(eligible)
+          .append(',')
+          .append(mapped)
+          .append(',')
+          .append(eligible - mapped)
+          .append(',')
+          .append(unknownAge)
           .append(",Notificações clínicas validadas; não equivalem a casos confirmados.\n");
     return csv.toString().getBytes(StandardCharsets.UTF_8);
   }

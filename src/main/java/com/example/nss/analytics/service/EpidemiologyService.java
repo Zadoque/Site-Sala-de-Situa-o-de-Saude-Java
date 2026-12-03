@@ -160,13 +160,10 @@ public class EpidemiologyService {
     StringBuilder csv =
         new StringBuilder(
             "\uFEFFmetric,sourceDataset,publicationFingerprint,territoryCode,name,notificationsTotal,disclaimer\n");
+    String publicationFingerprint = repository.publicationFingerprint();
     for (TerritoryItemResponse item : response.items()) {
       csv.append("notifications,ANALYTICS_GOLD,")
-          .append(
-              CsvCellEncoder.encode(
-                  response.sourceExtractedAt() == null
-                      ? "UNAVAILABLE"
-                      : response.sourceExtractedAt().toString()))
+          .append(CsvCellEncoder.encode(publicationFingerprint))
           .append(',')
           .append(CsvCellEncoder.encode(item.code()))
           .append(',')
