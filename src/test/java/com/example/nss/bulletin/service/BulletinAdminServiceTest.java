@@ -38,7 +38,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    new PublicBulletinMapper(),
+                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .decision(UUID.randomUUID(), "APPROVE", null, 1L, UUID.randomUUID().toString()));
     org.mockito.Mockito.verify(repository).userId("agent@example.com");
@@ -57,7 +57,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    new PublicBulletinMapper(),
+                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .page(null, null, 0, 20));
     org.mockito.Mockito.verifyNoInteractions(repository);
@@ -76,7 +76,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    new PublicBulletinMapper(),
+                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .decision(UUID.randomUUID(), "APPROVE", null, 0, UUID.randomUUID().toString()));
     org.mockito.Mockito.verifyNoInteractions(repository);
@@ -96,7 +96,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    new PublicBulletinMapper(),
+                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .unpublish(UUID.randomUUID(), 1L, "reason", UUID.randomUUID().toString()));
     org.mockito.Mockito.verifyNoInteractions(repository);
