@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
 class MunicipalUploadMapperTest {
-  private final MunicipalUploadMapper mapper = new MunicipalUploadMapper();
+  private final MunicipalUploadMapper mapper = org.mapstruct.factory.Mappers.getMapper(MunicipalUploadMapper.class);
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   @Test

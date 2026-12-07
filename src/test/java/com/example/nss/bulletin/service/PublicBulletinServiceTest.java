@@ -20,7 +20,7 @@ class PublicBulletinServiceTest {
             new PublicBulletinRepository.HtmlData(
                 "ESPORO", "2026-01", "3301009", "GOLD", "abc", "{\"x\":\"<script>\"}"));
 
-    String html = new PublicBulletinService(repository, new PublicBulletinMapper()).html(id);
+    String html = new PublicBulletinService(repository, org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class)).html(id);
 
     assertTrue(html.contains("&lt;script&gt;"));
     assertTrue(!html.contains("<script>"));
@@ -35,7 +35,7 @@ class PublicBulletinServiceTest {
             new PublicBulletinRepository.HtmlData(
                 "ESPORO", "2026-01", "3301009", "GOLD", "abc", "{\"cases\":2}"));
 
-    byte[] pdf = new PublicBulletinService(repository, new PublicBulletinMapper()).pdf(id);
+    byte[] pdf = new PublicBulletinService(repository, org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class)).pdf(id);
 
     assertEquals((byte) '%', pdf[0]);
     assertEquals((byte) 'P', pdf[1]);

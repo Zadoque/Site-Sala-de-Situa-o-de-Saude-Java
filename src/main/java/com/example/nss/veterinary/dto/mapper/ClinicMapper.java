@@ -4,21 +4,14 @@ import com.example.nss.veterinary.dto.response.ClinicPageResponse;
 import com.example.nss.veterinary.dto.response.ClinicResponse;
 import com.example.nss.veterinary.entity.ClinicPage;
 import com.example.nss.veterinary.entity.ClinicView;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 
-@Component
-public class ClinicMapper {
-  public ClinicResponse toResponse(ClinicView view) {
-    return new ClinicResponse(
-        view.id(),
-        view.name(),
-        view.municipalityIbge(),
-        view.status(),
-        view.address(),
-        view.version());
-  }
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface ClinicMapper {
+  ClinicResponse toResponse(ClinicView view);
 
-  public ClinicPageResponse toPageResponse(ClinicPage page) {
+  default ClinicPageResponse toPageResponse(ClinicPage page) {
     int totalPages = (int) Math.ceil((double) page.totalElements() / page.size());
     return new ClinicPageResponse(
         page.items().stream().map(this::toResponse).toList(),

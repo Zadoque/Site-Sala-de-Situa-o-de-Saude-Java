@@ -1,17 +1,14 @@
 package com.example.nss.veterinary.dto.mapper;
 
 import com.example.nss.veterinary.dto.response.PostalCodeResponse;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
+import org.mapstruct.BeanMapping;
+import org.mapstruct.NullValueMappingStrategy;
 
-@Component
-public class PostalCodeMapper {
-  public PostalCodeResponse toResponse(
-      String postalCode,
-      String street,
-      String neighborhood,
-      String city,
-      String state,
-      String source) {
-    return new PostalCodeResponse(postalCode, street, neighborhood, city, state, source);
-  }
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface PostalCodeMapper {
+  @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+  PostalCodeResponse toResponse(
+      String postalCode, String street, String neighborhood, String city, String state, String source);
 }

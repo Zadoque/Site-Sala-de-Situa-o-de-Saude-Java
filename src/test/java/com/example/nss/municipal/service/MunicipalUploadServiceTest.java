@@ -309,7 +309,7 @@ class MunicipalUploadServiceTest {
     return new MunicipalUploadService(
         repository,
         tempDir.toString(),
-        new MunicipalUploadMapper(),
+        org.mapstruct.factory.Mappers.getMapper(MunicipalUploadMapper.class),
         new MunicipalUploadAuthorization(repository));
   }
 

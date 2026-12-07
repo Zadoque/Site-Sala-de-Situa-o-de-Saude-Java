@@ -498,7 +498,7 @@ class AccessRequestServiceTest {
             stepUpProofs,
             users,
             identityAuthorization,
-            new com.example.nss.user.dto.mapper.AccessRequestMapper(),
+            org.mapstruct.factory.Mappers.getMapper(com.example.nss.user.dto.mapper.AccessRequestMapper.class),
             userRepository,
             firstAccess);
     ReflectionTestUtils.setField(service, "outboxPayloadSecret", "unit-test-outbox-key");

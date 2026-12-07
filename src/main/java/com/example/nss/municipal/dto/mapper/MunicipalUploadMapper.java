@@ -2,20 +2,12 @@ package com.example.nss.municipal.dto.mapper;
 
 import com.example.nss.municipal.dto.response.MunicipalUploadResponse;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
+import org.mapstruct.Mapping;
 
-@Component
-public class MunicipalUploadMapper {
-  public MunicipalUploadResponse toResponse(MunicipalUploadRow row) {
-    return new MunicipalUploadResponse(
-        row.id(),
-        row.municipalityIbge(),
-        row.disease(),
-        row.competence(),
-        row.sha256(),
-        row.status(),
-        row.supersedesUploadId(),
-        row.effectiveLimitBytes(),
-        null);
-  }
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface MunicipalUploadMapper {
+  @Mapping(target = "reportUrl", ignore = true)
+  MunicipalUploadResponse toResponse(MunicipalUploadRow row);
 }

@@ -23,7 +23,7 @@ class ClinicServiceTest {
   private final ClinicRepository repository = mock(ClinicRepository.class);
   private final TokenGenerator tokenGenerator = bytes -> java.util.Arrays.fill(bytes, (byte) 7);
   private final ClinicService service =
-      new ClinicService(repository, tokenGenerator, new ClinicMapper());
+      new ClinicService(repository, tokenGenerator, org.mapstruct.factory.Mappers.getMapper(ClinicMapper.class));
 
   ClinicServiceTest() {
     ReflectionTestUtils.setField(

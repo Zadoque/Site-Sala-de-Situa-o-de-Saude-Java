@@ -41,7 +41,7 @@ class PostalCodeServiceTest {
         .thenReturn(new PostalCodeRow("28000000", "Rua Teste", "Centro", "Campos", "RJ", "TEST"));
 
     var result =
-        new PostalCodeService(repository, mapper, rateLimiter, new PostalCodeMapper())
+        new PostalCodeService(repository, mapper, rateLimiter, org.mapstruct.factory.Mappers.getMapper(PostalCodeMapper.class))
             .lookup("28.000-000");
 
     assertEquals(cached, result);
@@ -55,7 +55,7 @@ class PostalCodeServiceTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            new PostalCodeService(repository, mapper, rateLimiter, new PostalCodeMapper())
+            new PostalCodeService(repository, mapper, rateLimiter, org.mapstruct.factory.Mappers.getMapper(PostalCodeMapper.class))
                 .lookup("123"));
     verifyNoInteractions(rateLimiter, repository, mapper);
   }
@@ -67,7 +67,7 @@ class PostalCodeServiceTest {
     assertThrows(
         AccessDeniedException.class,
         () ->
-            new PostalCodeService(repository, mapper, rateLimiter, new PostalCodeMapper())
+            new PostalCodeService(repository, mapper, rateLimiter, org.mapstruct.factory.Mappers.getMapper(PostalCodeMapper.class))
                 .lookup("28000000"));
 
     verifyNoInteractions(rateLimiter, repository, mapper);

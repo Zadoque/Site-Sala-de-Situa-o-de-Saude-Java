@@ -2,23 +2,12 @@ package com.example.nss.bulletin.dto.mapper;
 
 import com.example.nss.bulletin.dto.response.PublicBulletinResponse;
 import com.example.nss.bulletin.repository.PublicBulletinRow;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
+import org.mapstruct.Mapping;
 
-@Component
-public class PublicBulletinMapper {
-  private static final String DISCLAIMER = "Notificações não equivalem a casos confirmados.";
-
-  public PublicBulletinResponse toResponse(PublicBulletinRow row) {
-    return new PublicBulletinResponse(
-        row.id(),
-        row.disease(),
-        row.competence(),
-        row.territoryCode(),
-        row.status(),
-        row.sourceFingerprint(),
-        row.sourceDataset(),
-        row.createdAt(),
-        row.version(),
-        DISCLAIMER);
-  }
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface PublicBulletinMapper {
+  @Mapping(target = "disclaimer", constant = "Notificações não equivalem a casos confirmados.")
+  PublicBulletinResponse toResponse(PublicBulletinRow row);
 }
