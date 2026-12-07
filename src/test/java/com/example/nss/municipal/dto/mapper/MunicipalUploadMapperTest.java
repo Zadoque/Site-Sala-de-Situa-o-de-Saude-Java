@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.example.nss.municipal.repository.MunicipalUploadRow;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import tools.jackson.databind.ObjectMapper;
 
 class MunicipalUploadMapperTest {
-  private final MunicipalUploadMapper mapper = org.mapstruct.factory.Mappers.getMapper(MunicipalUploadMapper.class);
+  private static final MunicipalUploadMapper MAPPER = Mappers.getMapper(MunicipalUploadMapper.class);
+
+  private final MunicipalUploadMapper mapper = MAPPER;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   @Test

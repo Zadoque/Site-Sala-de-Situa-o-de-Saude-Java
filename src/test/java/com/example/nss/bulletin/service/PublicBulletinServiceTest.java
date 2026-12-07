@@ -9,8 +9,11 @@ import com.example.nss.bulletin.dto.mapper.PublicBulletinMapper;
 import com.example.nss.bulletin.repository.PublicBulletinRepository;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 
 class PublicBulletinServiceTest {
+  private static final PublicBulletinMapper MAPPER = Mappers.getMapper(PublicBulletinMapper.class);
+
   @Test
   void htmlEscapesPublishedSnapshotContent() {
     var repository = mock(PublicBulletinRepository.class);
@@ -20,7 +23,7 @@ class PublicBulletinServiceTest {
             new PublicBulletinRepository.HtmlData(
                 "ESPORO", "2026-01", "3301009", "GOLD", "abc", "{\"x\":\"<script>\"}"));
 
-    String html = new PublicBulletinService(repository, org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class)).html(id);
+    String html = new PublicBulletinService(repository, MAPPER).html(id);
 
     assertTrue(html.contains("&lt;script&gt;"));
     assertTrue(!html.contains("<script>"));
@@ -35,7 +38,7 @@ class PublicBulletinServiceTest {
             new PublicBulletinRepository.HtmlData(
                 "ESPORO", "2026-01", "3301009", "GOLD", "abc", "{\"cases\":2}"));
 
-    byte[] pdf = new PublicBulletinService(repository, org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class)).pdf(id);
+    byte[] pdf = new PublicBulletinService(repository, MAPPER).pdf(id);
 
     assertEquals((byte) '%', pdf[0]);
     assertEquals((byte) 'P', pdf[1]);

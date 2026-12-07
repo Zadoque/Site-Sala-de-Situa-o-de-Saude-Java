@@ -26,15 +26,19 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class VeterinaryNotificationServiceTest {
+  private static final VetNotificationMapper MAPPER =
+      Mappers.getMapper(VetNotificationMapper.class);
+
   private final VeterinaryNotificationRepository repository =
       mock(VeterinaryNotificationRepository.class);
   private final VeterinaryNotificationService service =
-      new VeterinaryNotificationService(repository, org.mapstruct.factory.Mappers.getMapper(VetNotificationMapper.class));
+      new VeterinaryNotificationService(repository, MAPPER);
 
   @BeforeEach
   void authenticateClinicRepresentative() {

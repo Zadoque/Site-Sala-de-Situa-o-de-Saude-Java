@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,6 +28,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class InstitutionalTeamServiceTest {
+  private static final TeamMapper MAPPER = Mappers.getMapper(TeamMapper.class);
+
   private final ObjectMapper json = new ObjectMapper();
 
   @AfterEach
@@ -161,7 +164,7 @@ class InstitutionalTeamServiceTest {
 
   private InstitutionalTeamService service(
       InstitutionalTeamRepository repository, CacheEpochService cacheEpochs) {
-    return new InstitutionalTeamService(repository, json, org.mapstruct.factory.Mappers.getMapper(TeamMapper.class), cacheEpochs);
+    return new InstitutionalTeamService(repository, json, MAPPER, cacheEpochs);
   }
 
   private TeamMemberRequest member(String id, boolean visible) {

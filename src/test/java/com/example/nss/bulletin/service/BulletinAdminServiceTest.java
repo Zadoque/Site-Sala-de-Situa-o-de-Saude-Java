@@ -11,11 +11,14 @@ import com.example.nss.shared.service.CacheEpochService;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class BulletinAdminServiceTest {
+  private static final PublicBulletinMapper MAPPER = Mappers.getMapper(PublicBulletinMapper.class);
+
   @AfterEach
   void clearSecurityContext() {
     SecurityContextHolder.clearContext();
@@ -38,7 +41,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
+                    MAPPER,
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .decision(UUID.randomUUID(), "APPROVE", null, 1L, UUID.randomUUID().toString()));
     org.mockito.Mockito.verify(repository).userId("agent@example.com");
@@ -57,7 +60,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
+                    MAPPER,
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .page(null, null, 0, 20));
     org.mockito.Mockito.verifyNoInteractions(repository);
@@ -76,7 +79,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
+                    MAPPER,
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .decision(UUID.randomUUID(), "APPROVE", null, 0, UUID.randomUUID().toString()));
     org.mockito.Mockito.verifyNoInteractions(repository);
@@ -96,7 +99,7 @@ class BulletinAdminServiceTest {
             new BulletinAdminService(
                     repository,
                     mock(CacheEpochService.class),
-                    org.mapstruct.factory.Mappers.getMapper(PublicBulletinMapper.class),
+                    MAPPER,
                     new com.fasterxml.jackson.databind.ObjectMapper())
                 .unpublish(UUID.randomUUID(), 1L, "reason", UUID.randomUUID().toString()));
     org.mockito.Mockito.verifyNoInteractions(repository);

@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,6 +23,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 class PostalCodeServiceTest {
+  private static final PostalCodeMapper MAPPER = Mappers.getMapper(PostalCodeMapper.class);
+
   @Mock PostalCodeRepository repository;
   @Mock AuthRateLimiter rateLimiter;
   @Mock ObjectMapper mapper;
@@ -41,8 +44,7 @@ class PostalCodeServiceTest {
         .thenReturn(new PostalCodeRow("28000000", "Rua Teste", "Centro", "Campos", "RJ", "TEST"));
 
     var result =
-        new PostalCodeService(repository, mapper, rateLimiter, org.mapstruct.factory.Mappers.getMapper(PostalCodeMapper.class))
-            .lookup("28.000-000");
+        new PostalCodeService(repository, mapper, rateLimiter, MAPPER).lookup("28.000-000");
 
     assertEquals(cached, result);
     verify(rateLimiter).registerPostalCodeAttempt("agent@nss.test");
@@ -54,9 +56,7 @@ class PostalCodeServiceTest {
     authenticate("agent@nss.test", "ROLE_AGENTE_EPIDEMIOLOGICO");
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new PostalCodeService(repository, mapper, rateLimiter, org.mapstruct.factory.Mappers.getMapper(PostalCodeMapper.class))
-                .lookup("123"));
+        () -> new PostalCodeService(repository, mapper, rateLimiter, MAPPER).lookup("123"));
     verifyNoInteractions(rateLimiter, repository, mapper);
   }
 
@@ -67,8 +67,7 @@ class PostalCodeServiceTest {
     assertThrows(
         AccessDeniedException.class,
         () ->
-            new PostalCodeService(repository, mapper, rateLimiter, org.mapstruct.factory.Mappers.getMapper(PostalCodeMapper.class))
-                .lookup("28000000"));
+            new PostalCodeService(repository, mapper, rateLimiter, MAPPER).lookup("28000000"));
 
     verifyNoInteractions(rateLimiter, repository, mapper);
   }

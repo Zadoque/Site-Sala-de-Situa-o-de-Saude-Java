@@ -14,16 +14,18 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class ClinicServiceTest {
+  private static final ClinicMapper MAPPER = Mappers.getMapper(ClinicMapper.class);
+
   private final ClinicRepository repository = mock(ClinicRepository.class);
   private final TokenGenerator tokenGenerator = bytes -> java.util.Arrays.fill(bytes, (byte) 7);
-  private final ClinicService service =
-      new ClinicService(repository, tokenGenerator, org.mapstruct.factory.Mappers.getMapper(ClinicMapper.class));
+  private final ClinicService service = new ClinicService(repository, tokenGenerator, MAPPER);
 
   ClinicServiceTest() {
     ReflectionTestUtils.setField(

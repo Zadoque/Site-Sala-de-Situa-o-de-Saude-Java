@@ -26,12 +26,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class MunicipalUploadServiceTest {
+  private static final MunicipalUploadMapper MAPPER = Mappers.getMapper(MunicipalUploadMapper.class);
+
   private final MunicipalUploadRepository repository = mock(MunicipalUploadRepository.class);
   @TempDir Path tempDir;
 
@@ -307,10 +310,7 @@ class MunicipalUploadServiceTest {
   private MunicipalUploadService service(Authentication authentication) {
     SecurityContextHolder.getContext().setAuthentication(authentication);
     return new MunicipalUploadService(
-        repository,
-        tempDir.toString(),
-        org.mapstruct.factory.Mappers.getMapper(MunicipalUploadMapper.class),
-        new MunicipalUploadAuthorization(repository));
+        repository, tempDir.toString(), MAPPER, new MunicipalUploadAuthorization(repository));
   }
 
   private Authentication agent() {

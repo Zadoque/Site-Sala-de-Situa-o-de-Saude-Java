@@ -10,12 +10,15 @@ import com.example.nss.institutional.repository.LegalRevisionRow;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.NullValueMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface InstitutionalMapper {
+  @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
   LegalResponse toLegal(String slug, String html, int revision, OffsetDateTime publishedAt);
 
   @Mapping(target = "slug", source = "documentSlug")
@@ -26,6 +29,7 @@ public interface InstitutionalMapper {
     return new LegalPublishedResponse(true, revision);
   }
 
+  @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
   BrandAssetResponse toBrandAsset(
       UUID id, String institutionCode, String originUrl, String rightsReference, int version);
 

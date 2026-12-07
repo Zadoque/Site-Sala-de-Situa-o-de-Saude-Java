@@ -17,11 +17,14 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class CmsAssetServiceTest {
+  private static final AssetMapper MAPPER = Mappers.getMapper(AssetMapper.class);
+
   @BeforeEach
   void authenticateWriter() {
     SecurityContextHolder.getContext()
@@ -40,7 +43,7 @@ class CmsAssetServiceTest {
     var bytes = png();
     var repository = mock(CmsAssetRepository.class);
     when(repository.findOwnerId("writer@example.com")).thenReturn(42L);
-    var service = new CmsAssetService(repository, org.mapstruct.factory.Mappers.getMapper(AssetMapper.class));
+    var service = new CmsAssetService(repository, MAPPER);
     var field = CmsAssetService.class.getDeclaredField("assetRoot");
     field.setAccessible(true);
     field.set(service, root.toString());
@@ -58,7 +61,7 @@ class CmsAssetServiceTest {
     var root = Files.createTempDirectory("nss-cms-assets-");
     var repository = mock(CmsAssetRepository.class);
     when(repository.findOwnerId("writer@example.com")).thenReturn(42L);
-    var service = new CmsAssetService(repository, org.mapstruct.factory.Mappers.getMapper(AssetMapper.class));
+    var service = new CmsAssetService(repository, MAPPER);
     var field = CmsAssetService.class.getDeclaredField("assetRoot");
     field.setAccessible(true);
     field.set(service, root.toString());
@@ -81,7 +84,7 @@ class CmsAssetServiceTest {
     var root = Files.createTempDirectory("nss-cms-assets-");
     var repository = mock(CmsAssetRepository.class);
     when(repository.findOwnerId("writer@example.com")).thenReturn(42L);
-    var service = new CmsAssetService(repository, org.mapstruct.factory.Mappers.getMapper(AssetMapper.class));
+    var service = new CmsAssetService(repository, MAPPER);
     var field = CmsAssetService.class.getDeclaredField("assetRoot");
     field.setAccessible(true);
     field.set(service, root.toString());
@@ -94,7 +97,7 @@ class CmsAssetServiceTest {
 
   @Test
   void rejectsContentWithAnUntrustedSignature() {
-    var service = new CmsAssetService(mock(CmsAssetRepository.class), org.mapstruct.factory.Mappers.getMapper(AssetMapper.class));
+    var service = new CmsAssetService(mock(CmsAssetRepository.class), MAPPER);
     var file = new MockMultipartFile("file", "x.jpg", "image/jpeg", "not-an-image".getBytes());
 
     assertThrows(ServiceFailure.class, () -> service.upload(file.getBytes(), null, null, null));
@@ -104,7 +107,7 @@ class CmsAssetServiceTest {
   void rejectsDirectUploadWithoutAnEditorialRoleBeforePersistence() throws Exception {
     SecurityContextHolder.clearContext();
     var repository = mock(CmsAssetRepository.class);
-    var service = new CmsAssetService(repository, org.mapstruct.factory.Mappers.getMapper(AssetMapper.class));
+    var service = new CmsAssetService(repository, MAPPER);
 
     assertThrows(
         org.springframework.security.access.AccessDeniedException.class,
@@ -121,7 +124,7 @@ class CmsAssetServiceTest {
     var root = Files.createTempDirectory("nss-team-assets-");
     var repository = mock(CmsAssetRepository.class);
     when(repository.findOwnerId("chief@example.com")).thenReturn(43L);
-    var service = new CmsAssetService(repository, org.mapstruct.factory.Mappers.getMapper(AssetMapper.class));
+    var service = new CmsAssetService(repository, MAPPER);
     var field = CmsAssetService.class.getDeclaredField("assetRoot");
     field.setAccessible(true);
     field.set(service, root.toString());

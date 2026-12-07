@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.example.nss.shared.exception.RateLimitExceededException;
 import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import com.example.nss.shared.security.token.SecureRandomTokenGenerator;
+import com.example.nss.user.dto.mapper.AccessRequestMapper;
 import com.example.nss.user.dto.request.AccessDecisionRequest;
 import com.example.nss.user.dto.request.AccessRequestRequest;
 import com.example.nss.user.entity.AccessRequestStatus;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,6 +43,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AccessRequestServiceTest {
+  private static final AccessRequestMapper MAPPER = Mappers.getMapper(AccessRequestMapper.class);
+
   @Mock AccessRequestRepository repository;
   @Mock AuthRateLimiter rateLimiter;
   @Mock StepUpProofService stepUpProofs;
@@ -498,7 +502,7 @@ class AccessRequestServiceTest {
             stepUpProofs,
             users,
             identityAuthorization,
-            org.mapstruct.factory.Mappers.getMapper(com.example.nss.user.dto.mapper.AccessRequestMapper.class),
+            MAPPER,
             userRepository,
             firstAccess);
     ReflectionTestUtils.setField(service, "outboxPayloadSecret", "unit-test-outbox-key");
