@@ -161,7 +161,7 @@ class InstitutionalTeamServiceTest {
 
   private InstitutionalTeamService service(
       InstitutionalTeamRepository repository, CacheEpochService cacheEpochs) {
-    return new InstitutionalTeamService(repository, json, new TeamMapper(), cacheEpochs);
+    return new InstitutionalTeamService(repository, json, org.mapstruct.factory.Mappers.getMapper(TeamMapper.class), cacheEpochs);
   }
 
   private TeamMemberRequest member(String id, boolean visible) {

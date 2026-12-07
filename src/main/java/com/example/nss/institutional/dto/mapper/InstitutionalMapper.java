@@ -10,33 +10,28 @@ import com.example.nss.institutional.repository.LegalRevisionRow;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
 
-@Component
-public class InstitutionalMapper {
-  public LegalResponse toLegal(String slug, String html, int revision, OffsetDateTime publishedAt) {
-    return new LegalResponse(slug, html, revision, publishedAt);
-  }
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface InstitutionalMapper {
+  LegalResponse toLegal(String slug, String html, int revision, OffsetDateTime publishedAt);
 
-  public LegalResponse toLegal(LegalRevisionRow row) {
-    return toLegal(row.documentSlug(), row.html(), row.revisionNumber(), row.publishedAt());
-  }
+  @Mapping(target = "slug", source = "documentSlug")
+  @Mapping(target = "revision", source = "revisionNumber")
+  LegalResponse toLegal(LegalRevisionRow row);
 
-  public LegalPublishedResponse toPublished(int revision) {
-    return new LegalPublishedResponse(true, revision);
-  }
+  @Mapping(target = "accepted", constant = "true")
+  @Mapping(target = "revision", source = "revision")
+  LegalPublishedResponse toPublished(int revision);
 
-  public BrandAssetResponse toBrandAsset(
-      UUID id, String institutionCode, String originUrl, String rightsReference, int version) {
-    return new BrandAssetResponse(id, institutionCode, originUrl, rightsReference, version);
-  }
+  BrandAssetResponse toBrandAsset(
+      UUID id, String institutionCode, String originUrl, String rightsReference, int version);
 
-  public BrandAssetResponse toBrandAsset(BrandAssetRow row) {
-    return toBrandAsset(
-        row.id(), row.institutionCode(), row.originUrl(), row.rightsReference(), row.version());
-  }
+  BrandAssetResponse toBrandAsset(BrandAssetRow row);
 
-  public BrandResponse toBrand(List<BrandAssetResponse> assets) {
+  default BrandResponse toBrand(List<BrandAssetResponse> assets) {
     return new BrandResponse(
         "1.1",
         new BrandWordmarkResponse("TYPOGRAPHIC_FALLBACK", "NSS"),

@@ -36,7 +36,7 @@ class LegalServiceTest {
                 OffsetDateTime.parse("2026-11-24T10:00:00Z")));
 
     var response =
-        new LegalService(repository, mock(CacheEpochService.class), new InstitutionalMapper())
+        new LegalService(repository, mock(CacheEpochService.class), org.mapstruct.factory.Mappers.getMapper(InstitutionalMapper.class))
             .get("privacy-policy");
 
     assertEquals("privacy-policy", response.slug());
@@ -54,7 +54,7 @@ class LegalServiceTest {
             InstitutionalNotFoundException.class,
             () ->
                 new LegalService(
-                        repository, mock(CacheEpochService.class), new InstitutionalMapper())
+                        repository, mock(CacheEpochService.class), org.mapstruct.factory.Mappers.getMapper(InstitutionalMapper.class))
                     .get("privacy-policy"));
 
     assertEquals("documento não encontrado", error.getMessage());
@@ -71,7 +71,7 @@ class LegalServiceTest {
     when(repository.nextRevision("privacy-policy")).thenReturn(4);
 
     var response =
-        new LegalService(repository, epochs, new InstitutionalMapper())
+        new LegalService(repository, epochs, org.mapstruct.factory.Mappers.getMapper(InstitutionalMapper.class))
             .publish("privacy-policy", "<p>Atualizada</p>", "approval-4");
 
     assertEquals(true, response.accepted());
@@ -93,7 +93,7 @@ class LegalServiceTest {
   void rejectsInvalidSlugHtmlAndApprovalBeforePersistence() {
     var repository = mock(InstitutionalLegalRepository.class);
     var service =
-        new LegalService(repository, mock(CacheEpochService.class), new InstitutionalMapper());
+        new LegalService(repository, mock(CacheEpochService.class), org.mapstruct.factory.Mappers.getMapper(InstitutionalMapper.class));
 
     assertThrows(
         IllegalArgumentException.class, () -> service.publish("Invalid Slug", "<p>ok</p>", "id"));

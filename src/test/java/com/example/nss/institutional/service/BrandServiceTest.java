@@ -15,7 +15,7 @@ class BrandServiceTest {
     BrandRepository repository = mock(BrandRepository.class);
     when(repository.approvedAssets()).thenReturn(List.of());
 
-    var brand = new BrandService(repository, new InstitutionalMapper()).published();
+    var brand = new BrandService(repository, org.mapstruct.factory.Mappers.getMapper(InstitutionalMapper.class)).published();
 
     assertEquals("1.1", brand.version());
     assertEquals("TYPOGRAPHIC_FALLBACK", brand.wordmark().mode());

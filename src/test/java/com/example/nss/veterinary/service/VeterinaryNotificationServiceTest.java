@@ -34,7 +34,7 @@ class VeterinaryNotificationServiceTest {
   private final VeterinaryNotificationRepository repository =
       mock(VeterinaryNotificationRepository.class);
   private final VeterinaryNotificationService service =
-      new VeterinaryNotificationService(repository, new VetNotificationMapper());
+      new VeterinaryNotificationService(repository, org.mapstruct.factory.Mappers.getMapper(VetNotificationMapper.class));
 
   @BeforeEach
   void authenticateClinicRepresentative() {
