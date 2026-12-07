@@ -22,9 +22,9 @@ public interface InstitutionalMapper {
   @Mapping(target = "revision", source = "revisionNumber")
   LegalResponse toLegal(LegalRevisionRow row);
 
-  @Mapping(target = "accepted", constant = "true")
-  @Mapping(target = "revision", source = "revision")
-  LegalPublishedResponse toPublished(int revision);
+  default LegalPublishedResponse toPublished(int revision) {
+    return new LegalPublishedResponse(true, revision);
+  }
 
   BrandAssetResponse toBrandAsset(
       UUID id, String institutionCode, String originUrl, String rightsReference, int version);
