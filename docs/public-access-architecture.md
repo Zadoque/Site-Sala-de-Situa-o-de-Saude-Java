@@ -52,7 +52,7 @@ As respostas disponibilizadas são agregações territoriais e metadados de publ
 
 Risco residual: combinações de doença, período, sexo, faixa etária e território de pequena população podem produzir contagens pequenas e aumentar reidentificação por inferência. O sistema não apresenta supressão de pequenas células nas respostas existentes. Não foi feita auditoria epidemiológica dos dados publicados nem se alterou a metodologia. A exposição das rotas humanas em granularidade fina exige avaliação institucional/de privacidade antes de ligar a flag; se essa avaliação não aceitar o risco, mantenha a flag humana desligada. A flag veterinária é independente.
 
-Rate limit e cache reduzem abuso e mistura de respostas entre visibilidades, mas não removem risco de inferência a partir de agregados válidos. A implementação técnica não constitui homologação epidemiológica, jurídica ou institucional dos dados.
+Rate limit e cache reduzem abuso e mistura de respostas entre visibilidades, mas não removem risco de inferência a partir de agregados válidos. `npm audit` reportou advisories em dependências transitivas de desenvolvimento (`cross-spawn` 7.0.6, severity crítica, e `minimatch`, baixa); `npm audit --omit=dev` não reportou vulnerabilidades de produção. As dependências foram mantidas por estarem fora do escopo autorizado. A implementação técnica não constitui homologação epidemiológica, jurídica ou institucional dos dados.
 
 ## Rollback
 
