@@ -39,8 +39,7 @@ class LegalServiceTest {
                 OffsetDateTime.parse("2026-11-24T10:00:00Z")));
 
     var response =
-        new LegalService(repository, mock(CacheEpochService.class), MAPPER)
-            .get("privacy-policy");
+        new LegalService(repository, mock(CacheEpochService.class), MAPPER).get("privacy-policy");
 
     assertEquals("privacy-policy", response.slug());
     assertEquals("<p>Privacidade</p>", response.html());

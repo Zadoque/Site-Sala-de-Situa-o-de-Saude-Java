@@ -33,7 +33,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class MunicipalUploadServiceTest {
-  private static final MunicipalUploadMapper MAPPER = Mappers.getMapper(MunicipalUploadMapper.class);
+  private static final MunicipalUploadMapper MAPPER =
+      Mappers.getMapper(MunicipalUploadMapper.class);
 
   private final MunicipalUploadRepository repository = mock(MunicipalUploadRepository.class);
   @TempDir Path tempDir;

@@ -66,8 +66,7 @@ class PostalCodeServiceTest {
 
     assertThrows(
         AccessDeniedException.class,
-        () ->
-            new PostalCodeService(repository, mapper, rateLimiter, MAPPER).lookup("28000000"));
+        () -> new PostalCodeService(repository, mapper, rateLimiter, MAPPER).lookup("28000000"));
 
     verifyNoInteractions(rateLimiter, repository, mapper);
   }

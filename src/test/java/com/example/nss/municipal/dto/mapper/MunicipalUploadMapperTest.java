@@ -10,7 +10,8 @@ import org.mapstruct.factory.Mappers;
 import tools.jackson.databind.ObjectMapper;
 
 class MunicipalUploadMapperTest {
-  private static final MunicipalUploadMapper MAPPER = Mappers.getMapper(MunicipalUploadMapper.class);
+  private static final MunicipalUploadMapper MAPPER =
+      Mappers.getMapper(MunicipalUploadMapper.class);
 
   private final MunicipalUploadMapper mapper = MAPPER;
   private final ObjectMapper objectMapper = new ObjectMapper();

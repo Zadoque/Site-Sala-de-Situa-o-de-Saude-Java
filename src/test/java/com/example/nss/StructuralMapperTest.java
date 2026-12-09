@@ -103,7 +103,8 @@ class StructuralMapperTest {
     var asset = new BrandAssetResponse(ID, "UENF", "https://example.org", "rights", 2);
     assertEquals(asset, mapper.toBrandAsset(ID, "UENF", "https://example.org", "rights", 2));
     assertEquals(
-        asset, mapper.toBrandAsset(new BrandAssetRow(ID, "UENF", "https://example.org", "rights", 2)));
+        asset,
+        mapper.toBrandAsset(new BrandAssetRow(ID, "UENF", "https://example.org", "rights", 2)));
     assertEquals(
         new BrandAssetResponse(null, null, null, null, 0),
         mapper.toBrandAsset(null, null, null, null, 0));
@@ -126,7 +127,8 @@ class StructuralMapperTest {
     assertThrows(UnsupportedOperationException.class, () -> response.socialLinks().clear());
     assertEquals(
         List.of(),
-        mapper.toResponse(new TeamMemberRequest("2", "Name", "Role", null, null, null, false))
+        mapper
+            .toResponse(new TeamMemberRequest("2", "Name", "Role", null, null, null, false))
             .socialLinks());
     assertNull(mapper.toResponse(null));
   }
@@ -134,8 +136,7 @@ class StructuralMapperTest {
   @Test
   void mapsMunicipalUploadWithoutReportUrl() {
     var mapper = Mappers.getMapper(MunicipalUploadMapper.class);
-    var row =
-        new MunicipalUploadRow(ID, "3301009", "DENGUE", "2026-01", "sha", "READY", null, 42L);
+    var row = new MunicipalUploadRow(ID, "3301009", "DENGUE", "2026-01", "sha", "READY", null, 42L);
     assertEquals(
         new MunicipalUploadResponse(
             ID, "3301009", "DENGUE", "2026-01", "sha", "READY", null, 42L, null),
