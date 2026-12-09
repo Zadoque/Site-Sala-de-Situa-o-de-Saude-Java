@@ -30,6 +30,7 @@ public interface AuthMapper {
   MeResponse mapMe(UserResponse user, List<String> permissions);
 
   @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+  @Mapping(target = "accessToken", source = "accessToken")
   @Mapping(target = "token", source = "accessToken")
   @Mapping(target = "user", source = "user")
   @Mapping(target = "permissions", expression = "java(permissions)")
