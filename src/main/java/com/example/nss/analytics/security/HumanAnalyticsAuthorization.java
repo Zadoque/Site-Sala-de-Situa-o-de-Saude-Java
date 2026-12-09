@@ -46,10 +46,6 @@ public class HumanAnalyticsAuthorization {
   @Value("${nss.public.human-analytics-enabled:false}")
   private boolean publicEnabled;
 
-  public boolean publicEnabled() {
-    return publicEnabled;
-  }
-
   public boolean isPublicOrAllowed(Authentication authentication) {
     return publicEnabled && authentication instanceof AnonymousAuthenticationToken;
   }

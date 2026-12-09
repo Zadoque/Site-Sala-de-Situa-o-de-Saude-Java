@@ -27,10 +27,6 @@ public class AnimalAnalyticsAuthorization {
   @Value("${nss.public.veterinary-analytics-enabled:false}")
   private boolean publicEnabled;
 
-  public boolean publicEnabled() {
-    return publicEnabled;
-  }
-
   public boolean isPublicOrAllowed(Authentication authentication) {
     return publicEnabled && authentication instanceof AnonymousAuthenticationToken;
   }
