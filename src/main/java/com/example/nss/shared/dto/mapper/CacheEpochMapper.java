@@ -16,6 +16,8 @@ public interface CacheEpochMapper {
 
   @Mapping(target = "posts", expression = "java(epochs.getOrDefault(\"posts\", 0L))")
   @Mapping(target = "bulletins", expression = "java(epochs.getOrDefault(\"bulletins\", 0L))")
-  @Mapping(target = "institutional", expression = "java(epochs.getOrDefault(\"institutional\", 0L))")
+  @Mapping(
+      target = "institutional",
+      expression = "java(epochs.getOrDefault(\"institutional\", 0L))")
   CacheEpochResponse mapEpochs(Map<String, Long> epochs);
 }

@@ -35,8 +35,7 @@ class AuthMapperTest {
   @Test
   void preservesNullableFieldsAndRejectsMissingCurrentUser() {
     assertEquals(new StepUpResponse(null, 300), mapper.toStepUpResponse(null));
-    assertEquals(
-        new FirstAccessDetailsResponse(null), mapper.toFirstAccessDetailsResponse(null));
+    assertEquals(new FirstAccessDetailsResponse(null), mapper.toFirstAccessDetailsResponse(null));
     assertEquals(
         new LoginResponse(null, 0, null, null, null), mapper.toLoginResponse(null, 0, null, null));
     var user = new UserResponse(7L, null, null, false);
