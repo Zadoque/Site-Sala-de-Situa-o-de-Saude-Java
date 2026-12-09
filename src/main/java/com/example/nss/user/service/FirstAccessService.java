@@ -182,6 +182,19 @@ public class FirstAccessService {
         .orElseThrow(() -> new IllegalArgumentException("Convite inválido ou expirado"));
   }
 
+  @Transactional(readOnly = true)
+  public String passwordResetEmail(String rawToken) {
+    return tokens
+        .findByTokenHash(hash(rawToken))
+        .filter(
+            t ->
+                PENDING_STATUS.equals(t.getStatus())
+                    && "PASSWORD_RESET".equals(t.getPurpose())
+                    && t.getExpiresAt().isAfter(Instant.now()))
+        .map(t -> t.getUser().getEmail())
+        .orElseThrow(() -> new IllegalArgumentException("Link inválido ou expirado"));
+  }
+
   @Transactional
   public void complete(FirstAccessRequest request) {
     FirstAccessToken invite =

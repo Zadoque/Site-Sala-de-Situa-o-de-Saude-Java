@@ -2686,6 +2686,25 @@ paths:
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
       security: []
+  /api/v1/auth/password-reset:
+    get:
+      tags: [Autenticação]
+      summary: Consultar e-mail associado ao token de redefinição de senha
+      operationId: GET_api_v1_auth_password_reset
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Dados mínimos da redefinição de senha
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FirstAccessDetails'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '410': {$ref: '#/components/responses/Error410'}
+      security: []
   /api/v1/auth/password-reset/complete:
     post:
       tags: [Autenticação]
