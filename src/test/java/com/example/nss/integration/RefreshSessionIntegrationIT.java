@@ -6,10 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.nss.user.application.RefreshSessionService;
-import com.example.nss.user.domain.AccountType;
-import com.example.nss.user.domain.User;
-import com.example.nss.user.infrastructure.repository.UserRepository;
+import com.example.nss.user.entity.AccountType;
+import com.example.nss.user.entity.User;
+import com.example.nss.user.repository.UserRepository;
+import com.example.nss.user.service.RefreshSessionService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -34,7 +34,7 @@ class RefreshSessionIntegrationIT {
   @Test
   void rotatesAPersistentRefreshSessionThroughTheHttpEndpoint() throws Exception {
     User user = persistUser("refresh-rotate@nss.test", true);
-    String rawToken = refreshSessions.issue(user);
+    String rawToken = refreshSessions.issue(user, true);
 
     mockMvc
         .perform(
@@ -54,7 +54,7 @@ class RefreshSessionIntegrationIT {
   @Test
   void logoutRevokesThePersistentRefreshSession() throws Exception {
     User user = persistUser("refresh-logout@nss.test", true);
-    String rawToken = refreshSessions.issue(user);
+    String rawToken = refreshSessions.issue(user, true);
 
     mockMvc
         .perform(
@@ -73,7 +73,7 @@ class RefreshSessionIntegrationIT {
   @Test
   void rejectsAnExpiredPersistentRefreshSession() throws Exception {
     User user = persistUser("refresh-expired@nss.test", true);
-    String rawToken = refreshSessions.issue(user);
+    String rawToken = refreshSessions.issue(user, true);
     String tokenKey = key(rawToken);
     redis.opsForHash().put(tokenKey, "expiresAt", Instant.now().minusSeconds(1).toString());
 

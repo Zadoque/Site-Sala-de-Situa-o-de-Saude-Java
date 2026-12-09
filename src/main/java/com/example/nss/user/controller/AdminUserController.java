@@ -1,0 +1,71 @@
+package com.example.nss.user.controller;
+
+import com.example.nss.user.dto.request.AccountInvitationRequest;
+import com.example.nss.user.dto.request.ActivationRequest;
+import com.example.nss.user.dto.response.InvitationResponse;
+import com.example.nss.user.dto.response.ManagedUserResponse;
+import com.example.nss.user.dto.response.UserPageResponse;
+import com.example.nss.user.service.AdminUserService;
+import jakarta.validation.Valid;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CHEFE_GERAL')")
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/admin/users")
+public class AdminUserController {
+  private final AdminUserService service;
+
+  @GetMapping
+  public UserPageResponse search(
+      @RequestParam(required = false) String search,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "60") int size) {
+    if (page < 0 || size < 1 || size > 60) {
+      throw new IllegalArgumentException("page deve ser >= 0 e size deve estar entre 1 e 60");
+    }
+    return service.search(search, page, size);
+  }
+
+  @PostMapping
+  public ResponseEntity<ManagedUserResponse> invite(
+      @Valid @RequestBody AccountInvitationRequest request,
+      @RequestHeader("Idempotency-Key") String idempotencyKey,
+      @RequestHeader("X-Step-Up-Proof") String stepUpProof) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(service.invite(request, idempotencyKey, stepUpProof));
+  }
+
+  @PatchMapping("/{id}/activation")
+  public ManagedUserResponse activation(
+      @PathVariable Long id, @Valid @RequestBody ActivationRequest request) {
+    return service.setActive(id, request.active());
+  }
+
+  @PostMapping("/{id}/password-reset")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void reset(@PathVariable Long id, @RequestHeader("X-Step-Up-Proof") String stepUpProof) {
+    service.resetPassword(id, stepUpProof);
+  }
+
+  @GetMapping("/invitations")
+  public List<InvitationResponse> invitations() {
+    return service.invitations();
+  }
+
+  @PostMapping("/invitations/{id}/renew")
+  public InvitationResponse renew(@PathVariable Long id) {
+    return service.renewInvitation(id);
+  }
+
+  @PostMapping("/invitations/{id}/cancel")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void cancel(@PathVariable Long id) {
+    service.cancelInvitation(id);
+  }
+}

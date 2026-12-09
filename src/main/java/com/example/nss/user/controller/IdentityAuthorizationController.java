@@ -1,0 +1,58 @@
+package com.example.nss.user.controller;
+
+import com.example.nss.user.dto.request.GrantChangeRequest;
+import com.example.nss.user.dto.request.RoleChangeRequest;
+import com.example.nss.user.dto.response.UserSummaryResponse;
+import com.example.nss.user.service.IdentityAuthorizationService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@PreAuthorize("denyAll()")
+@RestController
+@RequestMapping("/api/v1/users/{userId}")
+@RequiredArgsConstructor
+public class IdentityAuthorizationController {
+  private final IdentityAuthorizationService service;
+
+  @PostMapping("/roles")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
+  public UserSummaryResponse role(
+      @PathVariable long userId,
+      @RequestHeader("Idempotency-Key") String key,
+      @Valid @RequestBody RoleChangeRequest input) {
+    return service.assignRole(userId, input.role(), input.reason(), key, input.stepUpProof());
+  }
+
+  @DeleteMapping("/roles/{role}")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL')")
+  public UserSummaryResponse revokeRole(
+      @PathVariable long userId,
+      @PathVariable String role,
+      @RequestHeader("Idempotency-Key") String key,
+      @RequestHeader("X-Step-Up-Proof") String proof,
+      @RequestParam(defaultValue = "revogação administrativa") String reason) {
+    return service.revokeRole(userId, role, reason, key, proof);
+  }
+
+  @PostMapping("/grants")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  public UserSummaryResponse grant(
+      @PathVariable long userId,
+      @RequestHeader("Idempotency-Key") String key,
+      @Valid @RequestBody GrantChangeRequest input) {
+    return service.assignGrant(userId, input.permission(), input.reason(), input.clinicId(), key);
+  }
+
+  @DeleteMapping("/grants/{permission}")
+  @PreAuthorize("hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','AGENTE_EPIDEMIOLOGICO')")
+  public UserSummaryResponse revokeGrant(
+      @PathVariable long userId,
+      @PathVariable String permission,
+      @RequestHeader("Idempotency-Key") String key,
+      @RequestParam(defaultValue = "revogação administrativa") String reason,
+      @RequestParam(required = false) java.util.UUID clinicId) {
+    return service.revokeGrant(userId, permission, reason, clinicId, key);
+  }
+}

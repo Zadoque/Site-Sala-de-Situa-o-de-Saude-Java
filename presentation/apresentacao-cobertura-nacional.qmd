@@ -204,7 +204,7 @@ Pipeline → métricas Prometheus → dashboards/alertas Grafana
 
 ```text
 GET /api/v1/diseases
-GET /api/v1/metadata
+GET /api/v1/epidemiology/metadata
 GET /api/v1/epidemiology/region
 GET /api/v1/epidemiology/state
 GET /api/v1/epidemiology/municipalities

@@ -27,7 +27,7 @@ Também devem ser inspecionadas `dim_doenca`, `dim_municipio`, `dim_unidade_saud
 
 ## Endpoints e semântica
 
-`POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/diseases`, `GET /api/v1/metadata`, `GET /api/v1/epidemiology/municipalities`, `GET /api/v1/epidemiology/districts` e `GET /api/v1/epidemiology/neighborhoods`.
+`POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/diseases`, `GET /api/v1/epidemiology/metadata`, `GET /api/v1/epidemiology/municipalities`, `GET /api/v1/epidemiology/districts` e `GET /api/v1/epidemiology/neighborhoods`.
 
 Exemplo: `GET /api/v1/epidemiology/districts?disease=DENG&year=2026&month=3&sex=F&ageBand=20_39&municipalityCode=3301009`.
 
@@ -40,7 +40,7 @@ O território é o bairro da notificação derivado da unidade notificadora/CNES
 O adapter real em `NSS-front-end/src/data/apiDataSource.ts` faz estas chamadas:
 
 - `/api/v1/diseases`, esperando `{ "items": ["DENG"] }`;
-- `/api/v1/metadata`;
+- `/api/v1/epidemiology/metadata`;
 - `/api/v1/epidemiology/region` e `/state` durante a navegação inicial;
 - `/api/v1/epidemiology/municipalities`, `/districts` e `/neighborhoods` com `disease`, `year`, `month`, `sex`, `ageBand`, `municipalityCode` e `districtCode`.
 

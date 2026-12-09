@@ -9,8 +9,40 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       JWT_SECRET: Y2ktb25seS1qd3Qtc2VjcmV0LXdpdGgtc3VmZmljaWVudC1sZW5ndGg=
+      NSS_OUTBOX_PAYLOAD_SECRET: test-outbox-secret-for-tests
+      NSS_RUN_REAL_REDIS_TESTS: "true"
       SPRING_DATA_REDIS_URL: redis://localhost:6379
+      POSTGRES_ADMIN_USER: postgres
+      POSTGRES_ADMIN_PASSWORD: ci-postgres-password
+      POSTGRES_HOST: localhost
+      POSTGRES_DB: situacao_saude
+      POSTGRES_APP_DB: nss
+      APP_RUNTIME_USER: nss_runtime
+      APP_RUNTIME_PASSWORD: ci-app-password
+      APP_MIGRATOR_USER: nss_app_migrator
+      APP_MIGRATOR_PASSWORD: ci-app-migrator-password
+      ANALYTICS_READER_USER: nss_reader
+      ANALYTICS_READER_PASSWORD: ci-reader-password
+      ANALYTICS_WRITER_USER: nss_writer
+      ANALYTICS_WRITER_PASSWORD: ci-writer-password
+      ANALYTICS_MIGRATOR_USER: nss_analytics_migrator
+      ANALYTICS_MIGRATOR_PASSWORD: ci-analytics-migrator-password
+      GRAFANA_DB_USER: nss_grafana
+      GRAFANA_DB_PASSWORD: ci-grafana-password
     services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
       redis:
         image: redis:7-alpine
         ports:
@@ -27,8 +59,65 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - uses: actions/checkout@v4
+        with:
+          repository: Zadoque/NSS-database
+          ref: 5540d8e0a706561e8b9c65389e6d41a82af58990
+          path: nss-database
+      - uses: actions/checkout@v4
+        with:
+          repository: Zadoque/NSS-deployment
+          ref: 60090fa8130d2eb1f016c57ad82187f9419b9941
+          path: nss-deployment
+      - name: Build and validate the official database baseline
+        working-directory: nss-database
+        run: |
+          docker build --tag nss-database:ci .
+          NSS_DATABASE_IMAGE=nss-database:ci tests/schema-smoke.sh
+      - name: Apply official migrations to the backend contract database
+        run: >-
+          docker run --rm --network host
+          --env POSTGRES_ADMIN_USER --env POSTGRES_ADMIN_PASSWORD --env POSTGRES_HOST
+          --env POSTGRES_DB --env POSTGRES_APP_DB
+          --env APP_RUNTIME_USER --env APP_RUNTIME_PASSWORD
+          --env APP_MIGRATOR_USER --env APP_MIGRATOR_PASSWORD
+          --env ANALYTICS_READER_USER --env ANALYTICS_READER_PASSWORD
+          --env ANALYTICS_WRITER_USER --env ANALYTICS_WRITER_PASSWORD
+          --env ANALYTICS_MIGRATOR_USER --env ANALYTICS_MIGRATOR_PASSWORD
+          --env GRAFANA_DB_USER --env GRAFANA_DB_PASSWORD
+          nss-database:ci apply
       - name: Run tests and quality gates
+        env:
+          NSS_DEPLOYMENT_CONTRACT: nss-deployment/contracts/openapi-nss-v1.7.yaml
         run: ./mvnw -B verify
+      - name: Validate backend JPA mappings against the official schema
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/nss
+          SPRING_DATASOURCE_USERNAME: nss_runtime
+          SPRING_DATASOURCE_PASSWORD: ci-app-password
+          ANALYTICS_DATASOURCE_URL: jdbc:postgresql://localhost:5432/situacao_saude
+          ANALYTICS_DATASOURCE_USERNAME: nss_reader
+          ANALYTICS_DATASOURCE_PASSWORD: ci-reader-password
+          SPRING_DOCKER_COMPOSE_ENABLED: "false"
+          NSS_OUTBOX_ENABLED: "false"
+        run: |
+          java -jar target/nss-0.0.1-SNAPSHOT.jar > /tmp/nss-schema-contract.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          attempts=60
+          while [ "$attempts" -gt 0 ]; do
+            if curl --fail --silent http://localhost:8080/actuator/health/readiness >/dev/null; then
+              exit 0
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              cat /tmp/nss-schema-contract.log
+              exit 1
+            fi
+            attempts=$((attempts - 1))
+            sleep 2
+          done
+          cat /tmp/nss-schema-contract.log
+          exit 1
 
   mutation:
     runs-on: ubuntu-24.04

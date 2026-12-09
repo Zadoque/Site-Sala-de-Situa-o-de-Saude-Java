@@ -1,0 +1,44 @@
+package com.example.nss.user.controller;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.example.nss.user.dto.request.RoleChangeRequest;
+import com.example.nss.user.dto.response.UserSummaryResponse;
+import com.example.nss.user.service.IdentityAuthorizationService;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.Authentication;
+
+class IdentityAuthorizationControllerTest {
+  @Test
+  void mapsRoleMutationToHttpSummary() {
+    IdentityAuthorizationService service = mock(IdentityAuthorizationService.class);
+    Authentication authentication = mock(Authentication.class);
+    when(authentication.getName()).thenReturn("admin@nss.test");
+
+    when(service.assignRole(
+            42L, "ANALISTA_DADOS", "motivo", "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa", "proof"))
+        .thenReturn(
+            new UserSummaryResponse(
+                42L,
+                "Ana",
+                "ana@nss.test",
+                List.of("ANALISTA_DADOS"),
+                List.of(),
+                3L,
+                true,
+                List.of()));
+
+    var result =
+        new IdentityAuthorizationController(service)
+            .role(
+                42L,
+                "9d4fbe1c-7e31-45b0-90d5-b8f4f0f0a2aa",
+                new RoleChangeRequest("ANALISTA_DADOS", "motivo", "proof"));
+
+    assertEquals(42L, result.id());
+    assertEquals(List.of("ANALISTA_DADOS"), result.roles());
+  }
+}
