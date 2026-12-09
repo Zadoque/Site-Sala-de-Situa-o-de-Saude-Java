@@ -70,12 +70,6 @@ public class AuthController {
   }
 
   @PreAuthorize("permitAll()")
-  @GetMapping("/password-reset")
-  public ResponseEntity<FirstAccessDetailsResponse> passwordResetDetails(@RequestParam String token) {
-    return ResponseEntity.ok(authenticationService.passwordResetDetails(token));
-  }
-
-  @PreAuthorize("permitAll()")
   @PostMapping("/password-reset/complete")
   public ResponseEntity<Void> completePasswordReset(
       @Valid @RequestBody PasswordResetCompleteRequest request) {

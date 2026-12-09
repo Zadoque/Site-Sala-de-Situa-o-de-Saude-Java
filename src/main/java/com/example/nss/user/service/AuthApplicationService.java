@@ -92,10 +92,6 @@ public class AuthApplicationService {
     users.requestPasswordReset(request.email());
   }
 
-  public FirstAccessDetailsResponse passwordResetDetails(String token) {
-    return authMapper.toFirstAccessDetailsResponse(firstAccessService.passwordResetEmail(token));
-  }
-
   public void completePasswordReset(PasswordResetCompleteRequest request) {
     rateLimiter.registerPasswordResetCompletion();
     firstAccessService.completePasswordReset(request);

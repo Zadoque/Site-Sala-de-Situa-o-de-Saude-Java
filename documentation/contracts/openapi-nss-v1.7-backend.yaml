@@ -2638,7 +2638,7 @@ paths:
   /api/v1/auth/first-access:
     get:
       tags: [Autenticação]
-      summary: Consultar e-mail associado ao token de primeiro acesso
+      summary: Consultar e-mail associado ao token de primeiro acesso ou redefinição de senha
       operationId: GET_api_v1_auth_first_access
       parameters:
       - name: token
