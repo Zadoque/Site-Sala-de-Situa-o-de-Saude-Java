@@ -60,6 +60,7 @@ public interface AnimalEpidemiologyMapper {
   @Mapping(target = "publicationFingerprint", source = "fingerprint")
   @Mapping(target = "coverage", source = "coverage")
   @Mapping(target = "availableYears", expression = "java(years)")
+  @Mapping(target = "availableMonthsByYear", expression = "java(availableMonthsByYear)")
   @Mapping(target = "municipalityOnlyScopes", expression = "java(municipalityOnlyScopes)")
   AnimalMetadataResponse toMetadata(
       String source,
@@ -67,5 +68,6 @@ public interface AnimalEpidemiologyMapper {
       OffsetDateTime publishedAt,
       AnimalCoverageResponse coverage,
       List<Integer> years,
+      java.util.Map<String, List<Integer>> availableMonthsByYear,
       List<String> municipalityOnlyScopes);
 }

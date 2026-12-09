@@ -53,22 +53,26 @@ public class AnimalEpidemiologyService {
   @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
   public AnimalMetadataResponse metadata(String source) {
     validateSource(source);
-    AnimalMetadataSnapshot snapshot = publication(source);
-    return mapper.toMetadata(
-        snapshot.sourceDataset(),
-        snapshot.publicationFingerprint(),
-        snapshot.publishedAt(),
-        mapper.toCoverage(
-            snapshot.totalCases() == 0
-                ? "NO_DATA"
-                : snapshot.totalCases() == snapshot.mappedCases() ? "AVAILABLE" : "PARTIAL",
-            snapshot.totalCases(),
-            snapshot.mappedCases(),
-            snapshot.unknownTerritoryCases(),
-            snapshot.unknownAgeCases(),
-            snapshot.unavailableDimensions()),
-        snapshot.availableYears(),
-        List.of(snapshot.geographicLevel() + ":" + snapshot.geographicBasis()));
+    return analyticsSnapshot.execute(
+        status -> {
+          AnimalMetadataSnapshot snapshot = publication(source);
+          return mapper.toMetadata(
+              snapshot.sourceDataset(),
+              snapshot.publicationFingerprint(),
+              snapshot.publishedAt(),
+              mapper.toCoverage(
+                  snapshot.totalCases() == 0
+                      ? "NO_DATA"
+                      : snapshot.totalCases() == snapshot.mappedCases() ? "AVAILABLE" : "PARTIAL",
+                  snapshot.totalCases(),
+                  snapshot.mappedCases(),
+                  snapshot.unknownTerritoryCases(),
+                  snapshot.unknownAgeCases(),
+                  snapshot.unavailableDimensions()),
+              snapshot.availableYears(),
+              metadataRepository.availableMonthsByYear(source),
+              List.of(snapshot.geographicLevel() + ":" + snapshot.geographicBasis()));
+        });
   }
 
   @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")

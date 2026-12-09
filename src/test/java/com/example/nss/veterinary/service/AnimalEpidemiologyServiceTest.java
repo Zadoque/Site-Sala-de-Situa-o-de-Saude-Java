@@ -18,6 +18,7 @@ import com.example.nss.veterinary.repository.AnimalMetadataSnapshot;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -77,6 +78,7 @@ class AnimalEpidemiologyServiceTest {
   void clinicalMetadataReportsPublishedCoverage() {
     var metadata = mock(AnimalMetadataRepository.class);
     when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(clinicalSnapshot(5, 4)));
+    when(metadata.availableMonthsByYear("VET_WEB_VERIFIED")).thenReturn(Map.of("2026", List.of(10, 11)));
     var response =
         new AnimalEpidemiologyService(
                 mock(AnimalEpidemiologyRepository.class),
@@ -89,6 +91,7 @@ class AnimalEpidemiologyServiceTest {
     assertEquals("fingerprint", response.publicationFingerprint());
     assertEquals("PARTIAL", response.coverage().status());
     assertEquals(1, response.coverage().unknownTerritoryRecords());
+    assertEquals(Map.of("2026", List.of(10, 11)), response.availableMonthsByYear());
   }
 
   @Test
@@ -167,6 +170,8 @@ class AnimalEpidemiologyServiceTest {
     when(metadata.current("ESPORO_HISTORICAL_GABRIEL"))
         .thenReturn(
             Optional.of(snapshot(0, 0)), Optional.of(snapshot(4, 3)), Optional.of(snapshot(4, 4)));
+    when(metadata.availableMonthsByYear("VET_WEB_VERIFIED")).thenReturn(Map.of());
+    when(metadata.availableMonthsByYear("ESPORO_HISTORICAL_GABRIEL")).thenReturn(Map.of());
     var service =
         new AnimalEpidemiologyService(
             mock(AnimalEpidemiologyRepository.class),
