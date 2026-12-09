@@ -9,6 +9,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@FunctionalInterface
 public interface AccessRequestMapper {
   @Mapping(target = "requestedPermissions", expression = "java(status.requestedPermissions())")
   @Mapping(target = "approvedPermissions", expression = "java(status.approvedPermissions())")

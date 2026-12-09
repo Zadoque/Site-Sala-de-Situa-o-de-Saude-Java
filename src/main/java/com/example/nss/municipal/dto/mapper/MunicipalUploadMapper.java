@@ -7,6 +7,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@FunctionalInterface
 public interface MunicipalUploadMapper {
   @Mapping(target = "reportUrl", ignore = true)
   MunicipalUploadResponse toResponse(MunicipalUploadRow row);

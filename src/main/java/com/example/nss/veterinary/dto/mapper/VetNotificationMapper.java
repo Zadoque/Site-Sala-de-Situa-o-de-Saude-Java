@@ -8,6 +8,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@FunctionalInterface
 public interface VetNotificationMapper {
   @Mapping(target = "protocol", expression = "java(protocol(row))")
   @Mapping(target = "sourceDataset", constant = "VETERINARY_CLINICAL_V1")

@@ -8,6 +8,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@FunctionalInterface
 public interface TeamMapper {
   @Mapping(target = "socialLinks", expression = "java(copySocialLinks(member.socialLinks()))")
   @Mapping(target = "visible", expression = "java(member.visible().booleanValue())")

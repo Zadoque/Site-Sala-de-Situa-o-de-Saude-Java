@@ -167,13 +167,13 @@ public class EpidemiologyService {
   }
 
   @PreAuthorize(
-      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0), #p1)")
+      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapperImpl.toGeography(#p0), #p1)")
   public AnalyticsResponse query(String geography, EpidemiologyFilterRequest request) {
     return query(mapper.toGeography(geography), request);
   }
 
   @PreAuthorize(
-      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapper.toGeography(#p0), #p1)")
+      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapperImpl.toGeography(#p0), #p1)")
   public byte[] export(String geography, EpidemiologyFilterRequest filter, String ifMatch) {
     AnalyticsResponse response =
         analyticsSnapshot.execute(
