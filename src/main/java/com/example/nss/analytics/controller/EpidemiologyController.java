@@ -5,9 +5,12 @@ import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.dto.response.DiseaseListResponse;
 import com.example.nss.analytics.dto.response.MetadataResponse;
 import com.example.nss.analytics.service.EpidemiologyService;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -21,53 +24,71 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class EpidemiologyController {
   private final EpidemiologyService service;
+  private final AuthRateLimiter rateLimiter;
+
+  private void limitPublic(Authentication authentication) {
+    if (authentication instanceof AnonymousAuthenticationToken)
+      rateLimiter.registerPublicAnalyticsAttempt();
+  }
 
   @GetMapping("/epidemiology/region")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public AnalyticsResponse region(@ModelAttribute EpidemiologyFilterRequest request) {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public AnalyticsResponse region(
+      Authentication authentication, @ModelAttribute EpidemiologyFilterRequest request) {
+    limitPublic(authentication);
     return service.query("REGION", request);
   }
 
   @GetMapping("/epidemiology/state")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public AnalyticsResponse state(@ModelAttribute EpidemiologyFilterRequest request) {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public AnalyticsResponse state(
+      Authentication authentication, @ModelAttribute EpidemiologyFilterRequest request) {
+    limitPublic(authentication);
     return service.query("STATE", request);
   }
 
   @GetMapping("/epidemiology/municipalities")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public AnalyticsResponse municipalities(@ModelAttribute EpidemiologyFilterRequest request) {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public AnalyticsResponse municipalities(
+      Authentication authentication, @ModelAttribute EpidemiologyFilterRequest request) {
+    limitPublic(authentication);
     return service.query("MUNICIPALITY", request);
   }
 
   @GetMapping("/epidemiology/districts")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public AnalyticsResponse districts(@ModelAttribute EpidemiologyFilterRequest request) {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public AnalyticsResponse districts(
+      Authentication authentication, @ModelAttribute EpidemiologyFilterRequest request) {
+    limitPublic(authentication);
     return service.query("DISTRICT", request);
   }
 
   @GetMapping("/epidemiology/neighborhoods")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public AnalyticsResponse neighborhoods(@ModelAttribute EpidemiologyFilterRequest request) {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public AnalyticsResponse neighborhoods(
+      Authentication authentication, @ModelAttribute EpidemiologyFilterRequest request) {
+    limitPublic(authentication);
     return service.query("NEIGHBORHOOD", request);
   }
 
   @GetMapping("/diseases")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public DiseaseListResponse diseases() {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public DiseaseListResponse diseases(Authentication authentication) {
+    limitPublic(authentication);
     return service.diseaseResponse();
   }
 
   @GetMapping("/epidemiology/metadata")
   @PreAuthorize(
-      "hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
-  public MetadataResponse metadata() {
+      "@humanAnalyticsAuthorization.isPublicOrAllowed(authentication) or hasAuthority('PERM_map.human.view') or hasAnyRole('ADMINISTRADOR','CHEFE_GERAL','ANALISTA_DADOS','AGENTE_EPIDEMIOLOGICO','ESCRITOR_CHEFE')")
+  public MetadataResponse metadata(Authentication authentication) {
+    limitPublic(authentication);
     return service.metadata();
   }
 

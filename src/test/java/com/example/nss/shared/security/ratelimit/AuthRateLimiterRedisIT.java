@@ -113,4 +113,26 @@ class AuthRateLimiterRedisIT {
       second.registerLoginAttempt(email);
     }
   }
+
+  @Test
+  void enforcesAnonymousAnalyticsRequestsPerClientAddress() {
+    URI base =
+        URI.create(System.getenv().getOrDefault("SPRING_DATA_REDIS_URL", "redis://localhost:6379"));
+    try (var limiter =
+        new AuthRateLimiter(
+            base.resolve("/15").toString(),
+            UUID.randomUUID().toString(),
+            5,
+            3,
+            900,
+            100_000,
+            2,
+            30,
+            1000,
+            new SimpleMeterRegistry())) {
+      limiter.registerPublicAnalyticsAttempt();
+      limiter.registerPublicAnalyticsAttempt();
+      assertThrows(RateLimitExceededException.class, limiter::registerPublicAnalyticsAttempt);
+    }
+  }
 }

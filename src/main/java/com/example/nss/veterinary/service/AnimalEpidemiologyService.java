@@ -43,14 +43,16 @@ public class AnimalEpidemiologyService {
     this.analyticsSnapshot = analyticsSnapshot;
   }
 
-  @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
+  @PreAuthorize(
+      "@animalAnalyticsAuthorization.isPublicOrAllowed(authentication) or @animalAnalyticsAuthorization.isAllowed(authentication)")
   public AnimalEpidemiologyResponse summary(String source, String competence, Integer species) {
     validateSource(source);
     String date = validateFilter(competence, species);
     return analyticsSnapshot.execute(status -> summarySnapshot(source, date, species));
   }
 
-  @PreAuthorize("@animalAnalyticsAuthorization.isAllowed(authentication)")
+  @PreAuthorize(
+      "@animalAnalyticsAuthorization.isPublicOrAllowed(authentication) or @animalAnalyticsAuthorization.isAllowed(authentication)")
   public AnimalMetadataResponse metadata(String source) {
     validateSource(source);
     return analyticsSnapshot.execute(

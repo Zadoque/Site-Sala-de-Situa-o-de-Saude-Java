@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
@@ -40,6 +42,30 @@ public class HumanAnalyticsAuthorization {
 
   private final GrantScopeRepository repository;
   private final Validator validator;
+
+  @Value("${nss.public.human-analytics-enabled:false}")
+  private boolean publicEnabled;
+
+  public boolean publicEnabled() {
+    return publicEnabled;
+  }
+
+  public boolean isPublicOrAllowed(Authentication authentication) {
+    return publicEnabled && authentication instanceof AnonymousAuthenticationToken;
+  }
+
+  public boolean isQueryAllowed(
+      Authentication authentication, Geography geography, EpidemiologyFilterRequest filter) {
+    if (isPublicOrAllowed(authentication)) {
+      validate(filter);
+      return true;
+    }
+    return isAllowed(authentication, geography, filter);
+  }
+
+  public boolean canReadPublicMetadata(Authentication authentication) {
+    return isPublicOrAllowed(authentication) || canRead(authentication);
+  }
 
   public void requireHuman(
       Authentication authentication, Geography geography, EpidemiologyFilterRequest filter) {

@@ -31,6 +31,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionOperations;
 
 @ExtendWith(MockitoExtension.class)
@@ -127,14 +130,37 @@ class EpidemiologyServiceTest {
     var filter = new EpidemiologyFilterRequest("DENG", 2026, 3, "M", "20_39", "3301009", "CG_DIST");
     var cached = mock(AnalyticsResponse.class);
     service.setCache(cache);
-    when(cache.get("fingerprint-2026|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null"))
+    when(cache.get(
+            "fingerprint-2026|private|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null"))
         .thenReturn(cached);
 
     assertSame(cached, service.query(Geography.DISTRICT, filter));
-    verify(cache).get("fingerprint-2026|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null");
+    verify(cache)
+        .get("fingerprint-2026|private|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null");
     verify(repository).publicationFingerprint();
     verifyNoMoreInteractions(repository);
     verifyNoInteractions(catalog);
+  }
+
+  @Test
+  void publicCacheKeyIsIsolatedFromAuthenticatedCacheKey() {
+    var filter = new EpidemiologyFilterRequest("DENG", 2026, 3, "M", "20_39", "3301009", "CG_DIST");
+    var cached = mock(AnalyticsResponse.class);
+    service.setCache(cache);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new AnonymousAuthenticationToken(
+                "test", "visitor", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+    try {
+      when(cache.get(
+              "fingerprint-2026|public|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null"))
+          .thenReturn(cached);
+      assertSame(cached, service.query(Geography.DISTRICT, filter));
+      verify(cache)
+          .get("fingerprint-2026|public|DISTRICT|DENG|2026|3|M|20_39|3301009|CG_DIST|null|null");
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
   }
 
   @Test

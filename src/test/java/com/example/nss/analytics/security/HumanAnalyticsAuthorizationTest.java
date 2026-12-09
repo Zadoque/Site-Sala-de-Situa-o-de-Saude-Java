@@ -18,8 +18,11 @@ import jakarta.validation.Validator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class HumanAnalyticsAuthorizationTest {
   private final GrantScopeRepository repository =
@@ -29,6 +32,44 @@ class HumanAnalyticsAuthorizationTest {
       new HumanAnalyticsAuthorization(repository, validator);
   private final AnimalAnalyticsAuthorization animalAuthorization =
       new AnimalAnalyticsAuthorization(repository);
+
+  @Test
+  void publicAnalyticsFlagsAreIndependentAndOffByDefault() {
+    var anonymous =
+        new AnonymousAuthenticationToken(
+            "test", "visitor", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+    assertTrue(!authorization.isPublicOrAllowed(anonymous));
+    assertTrue(!animalAuthorization.isPublicOrAllowed(anonymous));
+    ReflectionTestUtils.setField(authorization, "publicEnabled", true);
+    assertTrue(authorization.isPublicOrAllowed(anonymous));
+    assertTrue(!animalAuthorization.isPublicOrAllowed(anonymous));
+    ReflectionTestUtils.setField(animalAuthorization, "publicEnabled", true);
+    assertTrue(animalAuthorization.isPublicOrAllowed(anonymous));
+    assertTrue(!authorization.isPublicOrAllowed(null));
+    assertTrue(!animalAuthorization.isPublicOrAllowed(null));
+    assertTrue(!authorization.isPublicOrAllowed(authentication()));
+  }
+
+  @Test
+  void publicHumanQueriesKeepFilterValidationAndMetadataPolicy() {
+    var anonymous =
+        new AnonymousAuthenticationToken(
+            "test", "visitor", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+    var valid = filter(null, null, null, null);
+    ReflectionTestUtils.setField(authorization, "publicEnabled", true);
+
+    assertTrue(authorization.isQueryAllowed(anonymous, Geography.REGION, valid));
+    assertTrue(authorization.canReadPublicMetadata(anonymous));
+    assertThrows(
+        InvalidFilterException.class,
+        () ->
+            authorization.isQueryAllowed(
+                anonymous,
+                Geography.REGION,
+                new EpidemiologyFilterRequest(
+                    "DENG", 2026, 13, null, null, null, null, null, null)));
+    verifyNoInteractions(repository);
+  }
 
   @Test
   void acceptsMunicipalityGrantAndRejectsAnotherMunicipality() {

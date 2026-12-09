@@ -149,6 +149,18 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/api/v1/admin/**")
                     .hasRole("ADMINISTRADOR")
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/diseases",
+                        "/api/v1/epidemiology/metadata",
+                        "/api/v1/epidemiology/region",
+                        "/api/v1/epidemiology/state",
+                        "/api/v1/epidemiology/municipalities",
+                        "/api/v1/epidemiology/districts",
+                        "/api/v1/epidemiology/neighborhoods",
+                        "/api/v1/animal/epidemiology/municipalities",
+                        "/api/v1/animal/epidemiology/metadata")
+                    .permitAll()
                     .requestMatchers("/api/v1/**")
                     .authenticated()
                     .anyRequest()

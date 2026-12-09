@@ -78,7 +78,8 @@ class AnimalEpidemiologyServiceTest {
   void clinicalMetadataReportsPublishedCoverage() {
     var metadata = mock(AnimalMetadataRepository.class);
     when(metadata.current("VET_WEB_VERIFIED")).thenReturn(Optional.of(clinicalSnapshot(5, 4)));
-    when(metadata.availableMonthsByYear("VET_WEB_VERIFIED")).thenReturn(Map.of("2026", List.of(10, 11)));
+    when(metadata.availableMonthsByYear("VET_WEB_VERIFIED"))
+        .thenReturn(Map.of("2026", List.of(10, 11)));
     var response =
         new AnimalEpidemiologyService(
                 mock(AnimalEpidemiologyRepository.class),

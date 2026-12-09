@@ -45,7 +45,7 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void returnsMunicipalityAnalyticsThroughTheRealService() throws Exception {
-    when(grantScope.isAllowed(
+    when(grantScope.isQueryAllowed(
             any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
     when(repository.temporalScopePublished(any())).thenReturn(true);
@@ -71,7 +71,7 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void returnsUnavailableForAnUnsupportedNeighborhoodDrilldown() throws Exception {
-    when(grantScope.isAllowed(
+    when(grantScope.isQueryAllowed(
             any(Authentication.class),
             eq(Geography.NEIGHBORHOOD),
             any(EpidemiologyFilterRequest.class)))
@@ -87,7 +87,7 @@ class EpidemiologyControllerIntegrationIT {
             .andReturn();
 
     verify(grantScope)
-        .isAllowed(
+        .isQueryAllowed(
             any(Authentication.class),
             eq(Geography.NEIGHBORHOOD),
             any(EpidemiologyFilterRequest.class));
@@ -103,7 +103,7 @@ class EpidemiologyControllerIntegrationIT {
 
   @Test
   void exposesDiseasesAndMetadataThroughTheRealController() throws Exception {
-    when(grantScope.canRead(any())).thenReturn(true);
+    when(grantScope.canReadPublicMetadata(any())).thenReturn(true);
     when(repository.diseases()).thenReturn(List.of(new DiseaseRow("DENG", "Dengue")));
     when(repository.metadataCatalog())
         .thenReturn(List.of(new MetadataCatalogRow("DENG", 2026, List.of(1), false)));
@@ -144,8 +144,25 @@ class EpidemiologyControllerIntegrationIT {
   }
 
   @Test
+  void rejectsAnonymousHumanMapWhenPublicFlagIsDisabled() throws Exception {
+    mockMvc.perform(get("/api/v1/diseases")).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void permitsAnonymousHumanMapWhenFeatureAuthorizationIsEnabled() throws Exception {
+    when(grantScope.isPublicOrAllowed(any())).thenReturn(true);
+    when(grantScope.canReadPublicMetadata(any())).thenReturn(true);
+    when(repository.diseases()).thenReturn(List.of(new DiseaseRow("DENG", "Dengue")));
+
+    mockMvc
+        .perform(get("/api/v1/diseases"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0]").value("DENG"));
+  }
+
+  @Test
   void administratorRoleReceivesTheAutomaticHumanMapAuthority() throws Exception {
-    when(grantScope.isAllowed(
+    when(grantScope.isQueryAllowed(
             any(Authentication.class), any(Geography.class), any(EpidemiologyFilterRequest.class)))
         .thenReturn(true);
     when(repository.temporalScopePublished(any())).thenReturn(true);

@@ -32,6 +32,8 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -49,7 +51,7 @@ public class EpidemiologyService {
     this.cache = cache;
   }
 
-  @PreAuthorize("@humanAnalyticsAuthorization.isAllowed(authentication, #p0, #p1)")
+  @PreAuthorize("@humanAnalyticsAuthorization.isQueryAllowed(authentication, #p0, #p1)")
   public AnalyticsResponse query(Geography geography, EpidemiologyFilterRequest filter) {
     return analyticsSnapshot.execute(
         status -> querySnapshot(geography, filter, repository.publicationFingerprint()));
@@ -167,7 +169,7 @@ public class EpidemiologyService {
   }
 
   @PreAuthorize(
-      "@humanAnalyticsAuthorization.isAllowed(authentication, @analyticsMapperImpl.toGeography(#p0), #p1)")
+      "@humanAnalyticsAuthorization.isQueryAllowed(authentication, @analyticsMapperImpl.toGeography(#p0), #p1)")
   public AnalyticsResponse query(String geography, EpidemiologyFilterRequest request) {
     return query(mapper.toGeography(geography), request);
   }
@@ -201,18 +203,25 @@ public class EpidemiologyService {
   }
 
   private String cacheKey(Geography geography, EpidemiologyFilterRequest f) {
-    return String.join(
-        "|",
-        geography.name(),
-        String.valueOf(f.disease()),
-        String.valueOf(f.year()),
-        String.valueOf(f.month()),
-        String.valueOf(f.sex()),
-        String.valueOf(f.ageBand()),
-        String.valueOf(f.municipalityCode()),
-        String.valueOf(f.districtCode()),
-        String.valueOf(f.ufCode()),
-        String.valueOf(f.regionCode()));
+    String visibility =
+        SecurityContextHolder.getContext().getAuthentication()
+                instanceof AnonymousAuthenticationToken
+            ? "public"
+            : "private";
+    return visibility
+        + "|"
+        + String.join(
+            "|",
+            geography.name(),
+            String.valueOf(f.disease()),
+            String.valueOf(f.year()),
+            String.valueOf(f.month()),
+            String.valueOf(f.sex()),
+            String.valueOf(f.ageBand()),
+            String.valueOf(f.municipalityCode()),
+            String.valueOf(f.districtCode()),
+            String.valueOf(f.ufCode()),
+            String.valueOf(f.regionCode()));
   }
 
   private List<TerritoryCatalog.Entry> areaEntries(
@@ -293,12 +302,12 @@ public class EpidemiologyService {
     };
   }
 
-  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
+  @PreAuthorize("@humanAnalyticsAuthorization.canReadPublicMetadata(authentication)")
   public List<String> diseases() {
     return repository.diseases().stream().map(row -> row.code()).toList();
   }
 
-  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
+  @PreAuthorize("@humanAnalyticsAuthorization.canReadPublicMetadata(authentication)")
   public DiseaseListResponse diseaseResponse() {
     return new DiseaseListResponse(diseases());
   }
@@ -317,7 +326,7 @@ public class EpidemiologyService {
         repository.publicationFingerprint());
   }
 
-  @PreAuthorize("@humanAnalyticsAuthorization.canRead(authentication)")
+  @PreAuthorize("@humanAnalyticsAuthorization.canReadPublicMetadata(authentication)")
   public MetadataResponse metadata() {
     return analyticsSnapshot.execute(status -> metadataSnapshot());
   }

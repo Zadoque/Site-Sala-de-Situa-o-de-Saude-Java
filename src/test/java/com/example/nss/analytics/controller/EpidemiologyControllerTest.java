@@ -9,12 +9,15 @@ import static org.mockito.Mockito.when;
 import com.example.nss.analytics.dto.request.EpidemiologyFilterRequest;
 import com.example.nss.analytics.dto.response.AnalyticsResponse;
 import com.example.nss.analytics.service.EpidemiologyService;
+import com.example.nss.shared.security.ratelimit.AuthRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 
 class EpidemiologyControllerTest {
   private final EpidemiologyService service = mock(EpidemiologyService.class);
-  private final EpidemiologyController controller = new EpidemiologyController(service);
+  private final AuthRateLimiter rateLimiter = mock(AuthRateLimiter.class);
+  private final EpidemiologyController controller =
+      new EpidemiologyController(service, rateLimiter);
 
   @Test
   void bindsAndDelegatesFilterWithoutMappingInController() {
@@ -23,7 +26,7 @@ class EpidemiologyControllerTest {
     var response = mock(AnalyticsResponse.class);
     when(service.query("REGION", request)).thenReturn(response);
 
-    assertEquals(response, controller.region(request));
+    assertEquals(response, controller.region(null, request));
     verify(service).query("REGION", request);
   }
 

@@ -77,6 +77,9 @@ api:
       ip-per-minute: ${AUTH_RATE_LIMIT_IP_PER_MINUTE:60}
 
 nss:
+  public:
+    human-analytics-enabled: ${NSS_PUBLIC_HUMAN_ANALYTICS_ENABLED:false}
+    veterinary-analytics-enabled: ${NSS_PUBLIC_VETERINARY_ANALYTICS_ENABLED:false}
   outbox:
     enabled: ${NSS_OUTBOX_ENABLED:false}
     poll-ms: ${NSS_OUTBOX_POLL_MS:5000}

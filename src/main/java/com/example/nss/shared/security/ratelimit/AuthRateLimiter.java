@@ -125,6 +125,10 @@ public class AuthRateLimiter implements AutoCloseable {
     admit("postal-code", account, postalCodeMaximum);
   }
 
+  public void registerPublicAnalyticsAttempt() {
+    admit("public-analytics", null, 0);
+  }
+
   private void admit(String route, String account, int maximum) {
     long started = System.nanoTime();
     try {
