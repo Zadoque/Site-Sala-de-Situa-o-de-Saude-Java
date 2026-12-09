@@ -2,30 +2,31 @@ package com.example.nss.cms.dto.mapper;
 
 import com.example.nss.cms.dto.response.PublicPostResponse;
 import com.example.nss.cms.repository.PublicPostRow;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@Component
-@RequiredArgsConstructor
-public class PublicPostMapper {
-  private final ObjectMapper objectMapper;
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public abstract class PublicPostMapper {
+  private ObjectMapper objectMapper;
+
+  @Autowired
+  public void setObjectMapper(ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+  }
 
   public PublicPostResponse toResponse(PublicPostRow row) {
     try {
       JsonNode content = objectMapper.readTree(row.body());
-      return new PublicPostResponse(
-          row.id(),
-          row.slug(),
-          row.title(),
-          row.summary(),
-          row.subtitle(),
-          row.coverAssetId(),
-          content,
-          row.publishedAt());
+      return mapResponse(row, content);
     } catch (Exception exception) {
       throw new IllegalStateException("conteúdo editorial inválido no banco", exception);
     }
   }
+
+  @Mapping(target = "content", source = "content")
+  protected abstract PublicPostResponse mapResponse(PublicPostRow row, JsonNode content);
 }

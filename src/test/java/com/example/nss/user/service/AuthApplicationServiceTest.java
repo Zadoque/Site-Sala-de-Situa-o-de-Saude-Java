@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -43,7 +44,7 @@ class AuthApplicationServiceTest {
   @Mock JwtService jwtService;
   @Mock CustomUserDetailsService userDetailsService;
   @Mock UserMapper userMapper;
-  @Spy AuthMapper authMapper = new AuthMapper();
+  @Spy AuthMapper authMapper = Mappers.getMapper(AuthMapper.class);
   @Mock FirstAccessService firstAccessService;
   @Mock RefreshSessionService refreshSessions;
   @Mock AuthRateLimiter rateLimiter;

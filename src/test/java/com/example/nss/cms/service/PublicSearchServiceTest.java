@@ -15,6 +15,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -24,7 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class PublicSearchServiceTest {
   @Mock PublicPostService posts;
   @Mock PublicBulletinQuery bulletins;
-  @Spy PublicSearchMapper mapper = new PublicSearchMapper();
+  @Spy PublicSearchMapper mapper = Mappers.getMapper(PublicSearchMapper.class);
   @InjectMocks PublicSearchService service;
 
   @Test

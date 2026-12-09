@@ -5,15 +5,21 @@ import com.example.nss.cms.dto.response.PostResponse;
 import com.example.nss.cms.entity.CreditMode;
 import com.example.nss.cms.repository.CmsPostRow;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@Component
-@RequiredArgsConstructor
-public class PostMapper {
-  private final ObjectMapper objectMapper;
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public abstract class PostMapper {
+  private ObjectMapper objectMapper;
+
+  @Autowired
+  public void setObjectMapper(ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+  }
 
   public PostPageResponse toPage(List<CmsPostRow> rows, int page, int size, long total) {
     int pages = (int) ((total + size - 1) / size);
@@ -24,28 +30,14 @@ public class PostMapper {
   public PostResponse toResponse(CmsPostRow row) {
     try {
       JsonNode body = objectMapper.readTree(row.body());
-      return new PostResponse(
-          row.id(),
-          row.title(),
-          row.slug(),
-          row.summary(),
-          row.subtitle(),
-          row.coverAssetId(),
-          row.state(),
-          row.publishedAt(),
-          row.version(),
-          row.revisionId(),
-          row.revisionNumber(),
-          row.authorId(),
-          row.authorName(),
-          row.reviewerId(),
-          row.reviewedAt(),
-          row.publishedById(),
-          row.reason(),
-          CreditMode.valueOf(row.creditMode()),
-          body);
+      return mapResponse(row, CreditMode.valueOf(row.creditMode()), body);
     } catch (Exception exception) {
       throw new IllegalStateException("conteúdo editorial inválido no banco", exception);
     }
   }
+
+  @Mapping(target = "creditMode", source = "creditMode")
+  @Mapping(target = "content", source = "content")
+  protected abstract PostResponse mapResponse(
+      CmsPostRow row, CreditMode creditMode, JsonNode content);
 }
