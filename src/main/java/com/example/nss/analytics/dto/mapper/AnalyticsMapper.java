@@ -12,11 +12,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.stereotype.Component;
+import org.mapstruct.BeanMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.NullValueMappingStrategy;
+import org.mapstruct.ReportingPolicy;
 
-@Component
-public class AnalyticsMapper {
-  public Geography toGeography(String value) {
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface AnalyticsMapper {
+  default Geography toGeography(String value) {
     try {
       return Geography.valueOf(value.trim().toUpperCase(Locale.ROOT));
     } catch (RuntimeException e) {
@@ -24,22 +28,30 @@ public class AnalyticsMapper {
     }
   }
 
-  public TerritoryItemResponse toTerritoryItem(
-      String code, String name, Long total, String parentDistrictId) {
-    return new TerritoryItemResponse(code, name, total, parentDistrictId);
-  }
+  @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+  @Mapping(target = "notificationsTotal", source = "total")
+  TerritoryItemResponse toTerritoryItem(
+      String code, String name, Long total, String parentDistrictId);
 
-  public TerritoryItemResponse toUnmappedNeighborhood(
+  FilterResponse toFilterResponse(EpidemiologyFilterRequest filter);
+
+  @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+  @Mapping(target = "mappedNotificationsTotal", source = "mapped")
+  @Mapping(target = "unmappedNotificationsTotal", source = "unmapped")
+  CoverageResponse toCoverage(
+      CoverageStatus status, long mapped, long unmapped, String territorialLevel, String reason);
+
+  default TerritoryItemResponse toUnmappedNeighborhood(
       String code, Long total, String parentDistrictId) {
     String[] parts = code.split(":", 3);
     String name =
         parts.length < 3 || parts[2].isBlank()
             ? "Bairro informado no CNES"
             : URLDecoder.decode(parts[2], StandardCharsets.UTF_8);
-    return new TerritoryItemResponse(code, name, total, parentDistrictId);
+    return toTerritoryItem(code, name, total, parentDistrictId);
   }
 
-  public AnalyticsResponse toAnalyticsResponse(
+  default AnalyticsResponse toAnalyticsResponse(
       Geography geography,
       EpidemiologyFilterRequest filter,
       Long total,
@@ -55,18 +67,9 @@ public class AnalyticsMapper {
     return new AnalyticsResponse(
         "notifications",
         geography,
-        new FilterResponse(
-            filter.disease(),
-            filter.year(),
-            filter.month(),
-            filter.sex(),
-            filter.ageBand(),
-            filter.municipalityCode(),
-            filter.districtCode(),
-            filter.ufCode(),
-            filter.regionCode()),
+        toFilterResponse(java.util.Objects.requireNonNull(filter)),
         total,
-        new CoverageResponse(status, mapped, unmapped, territorialLevel, reason),
+        toCoverage(status, mapped, unmapped, territorialLevel, reason),
         items,
         sourceExtractedAt,
         addedAt,

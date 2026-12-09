@@ -7,9 +7,10 @@ import com.example.nss.analytics.entity.CoverageStatus;
 import com.example.nss.analytics.entity.Geography;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 
 class AnalyticsMapperTest {
-  private final AnalyticsMapper mapper = new AnalyticsMapper();
+  private final AnalyticsMapper mapper = Mappers.getMapper(AnalyticsMapper.class);
 
   @Test
   void geographyInputIsCaseInsensitive() {

@@ -26,6 +26,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -36,7 +37,7 @@ import org.springframework.transaction.support.TransactionOperations;
 class EpidemiologyServiceTest {
   @Mock EpidemiologyRepository repository;
   @Mock TerritoryCatalog catalog;
-  @Spy AnalyticsMapper mapper = new AnalyticsMapper();
+  @Spy AnalyticsMapper mapper = Mappers.getMapper(AnalyticsMapper.class);
   @Mock AnalyticsResponseCache cache;
   @Spy TransactionOperations analyticsSnapshot = TransactionOperations.withoutTransaction();
   @InjectMocks EpidemiologyService service;

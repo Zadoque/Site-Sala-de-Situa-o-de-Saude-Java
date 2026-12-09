@@ -20,9 +20,13 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.transaction.support.TransactionOperations;
 
 class AnimalEpidemiologyServiceTest {
+  private static final AnimalEpidemiologyMapper MAPPER =
+      Mappers.getMapper(AnimalEpidemiologyMapper.class);
+
   @Test
   void verifiedSummaryReadsPublishedGoldAndReportsPartialCoverage() {
     var repository = mock(AnimalEpidemiologyRepository.class);
@@ -35,7 +39,7 @@ class AnimalEpidemiologyServiceTest {
     var response =
         new AnimalEpidemiologyService(
                 repository,
-                new AnimalEpidemiologyMapper(),
+                MAPPER,
                 metadata,
                 mock(AnimalHistoricalRepository.class),
                 TransactionOperations.withoutTransaction())
@@ -58,7 +62,7 @@ class AnimalEpidemiologyServiceTest {
         new String(
             new AnimalEpidemiologyService(
                     repository,
-                    new AnimalEpidemiologyMapper(),
+                    MAPPER,
                     metadata,
                     mock(AnimalHistoricalRepository.class),
                     TransactionOperations.withoutTransaction())
@@ -76,7 +80,7 @@ class AnimalEpidemiologyServiceTest {
     var response =
         new AnimalEpidemiologyService(
                 mock(AnimalEpidemiologyRepository.class),
-                new AnimalEpidemiologyMapper(),
+                MAPPER,
                 metadata,
                 mock(AnimalHistoricalRepository.class),
                 TransactionOperations.withoutTransaction())
@@ -98,7 +102,7 @@ class AnimalEpidemiologyServiceTest {
             () ->
                 new AnimalEpidemiologyService(
                         mock(AnimalEpidemiologyRepository.class),
-                        new AnimalEpidemiologyMapper(),
+                        MAPPER,
                         metadata,
                         mock(AnimalHistoricalRepository.class),
                         TransactionOperations.withoutTransaction())
@@ -120,7 +124,7 @@ class AnimalEpidemiologyServiceTest {
     var response =
         new AnimalEpidemiologyService(
                 repository,
-                new AnimalEpidemiologyMapper(),
+                MAPPER,
                 metadata,
                 mock(AnimalHistoricalRepository.class),
                 TransactionOperations.withoutTransaction())
@@ -144,7 +148,7 @@ class AnimalEpidemiologyServiceTest {
     var response =
         new AnimalEpidemiologyService(
                 repository,
-                new AnimalEpidemiologyMapper(),
+                MAPPER,
                 metadata,
                 mock(AnimalHistoricalRepository.class),
                 TransactionOperations.withoutTransaction())
@@ -166,7 +170,7 @@ class AnimalEpidemiologyServiceTest {
     var service =
         new AnimalEpidemiologyService(
             mock(AnimalEpidemiologyRepository.class),
-            new AnimalEpidemiologyMapper(),
+            MAPPER,
             metadata,
             mock(AnimalHistoricalRepository.class),
             TransactionOperations.withoutTransaction());
@@ -189,7 +193,7 @@ class AnimalEpidemiologyServiceTest {
     var service =
         new AnimalEpidemiologyService(
             mock(AnimalEpidemiologyRepository.class),
-            new AnimalEpidemiologyMapper(),
+            MAPPER,
             metadata,
             historical,
             TransactionOperations.withoutTransaction());
@@ -212,7 +216,7 @@ class AnimalEpidemiologyServiceTest {
     var response =
         new AnimalEpidemiologyService(
                 repository,
-                new AnimalEpidemiologyMapper(),
+                MAPPER,
                 metadata,
                 mock(AnimalHistoricalRepository.class),
                 TransactionOperations.withoutTransaction())
@@ -226,7 +230,7 @@ class AnimalEpidemiologyServiceTest {
     var service =
         new AnimalEpidemiologyService(
             mock(AnimalEpidemiologyRepository.class),
-            new AnimalEpidemiologyMapper(),
+            MAPPER,
             mock(AnimalMetadataRepository.class),
             mock(AnimalHistoricalRepository.class),
             TransactionOperations.withoutTransaction());
@@ -248,7 +252,7 @@ class AnimalEpidemiologyServiceTest {
     var response =
         new AnimalEpidemiologyService(
                 repository,
-                new AnimalEpidemiologyMapper(),
+                MAPPER,
                 metadata,
                 historical,
                 TransactionOperations.withoutTransaction())
@@ -270,7 +274,7 @@ class AnimalEpidemiologyServiceTest {
             () ->
                 new AnimalEpidemiologyService(
                         repository,
-                        new AnimalEpidemiologyMapper(),
+                        MAPPER,
                         mock(AnimalMetadataRepository.class),
                         mock(AnimalHistoricalRepository.class),
                         TransactionOperations.withoutTransaction())
@@ -296,7 +300,7 @@ class AnimalEpidemiologyServiceTest {
         new String(
             new AnimalEpidemiologyService(
                     mock(AnimalEpidemiologyRepository.class),
-                    new AnimalEpidemiologyMapper(),
+                    MAPPER,
                     metadata,
                     historical,
                     TransactionOperations.withoutTransaction())
@@ -337,7 +341,7 @@ class AnimalEpidemiologyServiceTest {
         new String(
             new AnimalEpidemiologyService(
                     repository,
-                    new AnimalEpidemiologyMapper(),
+                    MAPPER,
                     metadata,
                     mock(AnimalHistoricalRepository.class),
                     TransactionOperations.withoutTransaction())
@@ -361,7 +365,7 @@ class AnimalEpidemiologyServiceTest {
     var service =
         new AnimalEpidemiologyService(
             repository,
-            new AnimalEpidemiologyMapper(),
+            MAPPER,
             metadata,
             mock(AnimalHistoricalRepository.class),
             TransactionOperations.withoutTransaction());
@@ -384,7 +388,7 @@ class AnimalEpidemiologyServiceTest {
     var service =
         new AnimalEpidemiologyService(
             repository,
-            new AnimalEpidemiologyMapper(),
+            MAPPER,
             metadata,
             mock(AnimalHistoricalRepository.class),
             TransactionOperations.withoutTransaction());
